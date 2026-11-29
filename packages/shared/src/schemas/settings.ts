@@ -1,5 +1,8 @@
 import { z } from 'zod'
+import { BrainSettings } from './brain'
 import { Id, IsoDateTime, Sensitivity } from './common'
+import { JobsSettings, NotificationsSettings } from './proactive'
+import { VoiceSettings } from './voice'
 import { NewsTopic } from './world'
 
 /** A place picked from the weather service's place search. Only these coordinates go to the forecast service. */
@@ -60,9 +63,16 @@ export const Persona = z.object({
   boundaries: z.array(z.string()),
   quietHours: z.object({ from: z.string(), to: z.string() }),
   voice: z.object({
-    provider: z.enum(['kokoro', 'elevenlabs', 'off']),
+    /** zonos: the local ZONOS3 server (phase 4). */
+    provider: z.enum(['kokoro', 'elevenlabs', 'zonos', 'off']),
     voiceName: z.string(),
     pushToTalk: z.boolean(),
+    /** Listen without holding the key (voice activity detection). Absent: off. */
+    handsFree: z.boolean().optional(),
+    /** Short spoken fillers ("mm-hm", "let me look") while she thinks. Absent: off. */
+    fillers: z.boolean().optional(),
+    /** The ZONOS3 voice (one of the local voices, e.g. "Imogen"). */
+    zonosVoice: z.string().min(1).max(40).optional(),
   }),
 })
 export type Persona = z.infer<typeof Persona>
@@ -207,5 +217,14 @@ export const SettingsSnapshot = z.object({
   vault: z
     .object({ path: z.string(), commits: z.number().int(), lastCommitAt: IsoDateTime })
     .optional(),
+  // --- phases 4 to 6: each feature's own settings, absent until that feature exists (daemon mode) ---
+  /** Voice service switch and providers (phase 4). */
+  voice: VoiceSettings.optional(),
+  /** The live vault switch and folder (phase 5). */
+  brain: BrainSettings.optional(),
+  /** Background jobs (phase 6). */
+  jobs: JobsSettings.optional(),
+  /** Notifications (phase 6). */
+  notifications: NotificationsSettings.optional(),
 })
 export type SettingsSnapshot = z.infer<typeof SettingsSnapshot>

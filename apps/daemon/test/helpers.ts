@@ -1,8 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createServer, type IncomingMessage } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import type { Approval, BudgetGuard, ChatMessage, LaneId, LaneState, LaneStatus, SecretaryLane, ServerEvent, UserTurn } from '@ai-assistant/shared'
-import { createDaemon, type CreateDaemonOptions, type Daemon, type LaneContext } from '../src/app'
+import { dirname, join } from 'node:path'
+import type { Approval, BudgetGuard, ChatMessage, JobClock, LaneId, LaneState, LaneStatus, SecretaryLane, ServerEvent, UserTurn } from '@ai-assistant/shared'
+import { createDaemon, type CreateDaemonOptions, type Daemon, type FeatureFactories, type LaneContext, type LaneExtras } from '../src/app'
+import type { Logger } from '../src/log'
+import type { BrainPort, JobRegistry } from '../src/ports/brain'
+import type { SttProvider } from '../src/voice/stt'
 import { loadConfig, type DaemonConfig } from '../src/config'
 import type { FsLike } from '../src/hooks/projects'
 import { createProjectResolver } from '../src/hooks/projects'
@@ -190,6 +195,115 @@ export interface TestDaemonOptions {
   accountsFetch?: HttpFetch
   /** The connector discovery. Default: one that refuses (no test ever spawns claude). */
   connectorsProbe?: () => Promise<DiscoveredConnector[]>
+  // --- feature bags (plan phases 4 to 6). Each does NOTHING unless set; none switches its feature on unless `enabled`. ---
+  /** Voice: fake text-to-speech and speech-to-text servers on 127.0.0.1 (true for a default answer, or a handler). */
+  voice?: { enabled?: boolean; fakeTts?: boolean | FakeServerHandler; fakeStt?: boolean | FakeServerHandler; stt?: SttProvider }
+  /** The live vault: a temporary vault folder (true for an empty one, or files by vault-relative path), the brain port. */
+  brain?: { enabled?: boolean; vault?: boolean | Record<string, string>; port?: BrainPort }
+  /** Background jobs: a fake job clock (driven by the test clock, timers run on advance()), the registry. */
+  jobs?: { enabled?: boolean; fakeClock?: boolean; registry?: JobRegistry }
+  /** Replace a feature's factory (tests of the feature seams). */
+  featureFactories?: FeatureFactories
+  /** The daemon's logger (default: its own, silent in tests). */
+  log?: Logger
+}
+
+// ---------------------------------------------------------------- feature fakes
+
+export interface FakeServerRequest {
+  method: string
+  path: string
+  headers: IncomingMessage['headers']
+  body: Buffer
+}
+
+/** What a fake model server answers. Default: 200 with {"ok":true}. */
+export type FakeServerHandler = (req: FakeServerRequest) => { status?: number; body?: string | Buffer; contentType?: string } | Promise<{ status?: number; body?: string | Buffer; contentType?: string }>
+
+/** A tiny HTTP server on 127.0.0.1 (an ephemeral port) that records every request. Never reachable from outside. */
+export interface FakeServer {
+  url: string
+  readonly requests: FakeServerRequest[]
+  close(): Promise<void>
+}
+
+export async function startFakeServer(handler: FakeServerHandler = () => ({ body: '{"ok":true}' })): Promise<FakeServer> {
+  const requests: FakeServerRequest[] = []
+  const server = createServer((req, res) => {
+    const chunks: Buffer[] = []
+    req.on('data', (c: Buffer) => chunks.push(c))
+    req.on('end', () => {
+      const r: FakeServerRequest = { method: req.method ?? 'GET', path: req.url ?? '/', headers: req.headers, body: Buffer.concat(chunks) }
+      requests.push(r)
+      Promise.resolve(handler(r)).then(
+        (out) => {
+          const body = out.body ?? ''
+          res.writeHead(out.status ?? 200, { 'Content-Type': out.contentType ?? 'application/json', 'Content-Length': Buffer.byteLength(body) })
+          res.end(body)
+        },
+        () => {
+          res.writeHead(500)
+          res.end()
+        },
+      )
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+  const port = (server.address() as AddressInfo).port
+  return {
+    url: `http://127.0.0.1:${port}`,
+    requests,
+    close: () =>
+      new Promise<void>((resolve) => {
+        server.close(() => resolve())
+        server.closeAllConnections()
+      }),
+  }
+}
+
+/** A JobClock on the test clock: setTimeout only queues; advance(ms) moves the test clock and runs what fell due, in order. */
+export interface FakeJobClock extends JobClock {
+  advance(ms: number): void
+  pending(): number
+}
+
+export function makeFakeJobClock(clock: TestClock): FakeJobClock {
+  let nextId = 1
+  const timers = new Map<number, { at: number; fn: () => void }>()
+  return {
+    now: () => new Date(clock.now()),
+    setTimeout(fn, ms) {
+      const id = nextId++
+      timers.set(id, { at: clock.now() + Math.max(0, ms), fn })
+      return id
+    },
+    clearTimeout(handle) {
+      timers.delete(handle as number)
+    },
+    advance(ms) {
+      const end = clock.now() + ms
+      for (;;) {
+        const due = [...timers.entries()].filter(([, t]) => t.at <= end).sort((a, b) => a[1].at - b[1].at || a[0] - b[0])[0]
+        if (!due) break
+        timers.delete(due[0])
+        if (due[1].at > clock.now()) clock.advance(due[1].at - clock.now())
+        due[1].fn()
+      }
+      if (end > clock.now()) clock.advance(end - clock.now())
+    },
+    pending: () => timers.size,
+  }
+}
+
+/** A temporary vault folder with the given files (vault-relative paths, forward slashes). */
+export function makeVault(files: Record<string, string> = {}): { dir: string; cleanup: () => void } {
+  const tmp = makeTmp('vault-test-')
+  for (const [rel, text] of Object.entries(files)) {
+    const file = join(tmp.dir, ...rel.split('/'))
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, text, 'utf8')
+  }
+  return tmp
 }
 
 /** The default World fetch in tests: any call is a test bug (the feature is off unless a test turns it on). */
@@ -214,6 +328,8 @@ export interface CallInit {
 export interface TestDaemon {
   daemon: Daemon
   lane: FakeLane
+  /** What the lane factory received besides its context (stage tools, feature tools, situation, ...). */
+  laneExtras: LaneExtras
   clock: TestClock
   dataDir: string
   port: number
@@ -224,6 +340,11 @@ export interface TestDaemon {
   hookAndDrain(event: string, payload: unknown): Promise<void>
   signIn(): Promise<string>
   cookie: string | undefined
+  /** Set only when the matching feature bag asked for it. */
+  fakeTts?: FakeServer
+  fakeStt?: FakeServer
+  vaultDir?: string
+  jobClock?: FakeJobClock
   cleanup(): Promise<void>
 }
 
@@ -231,12 +352,38 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
   const tmp = opts.dataDir ? { dir: opts.dataDir, cleanup: () => {} } : makeTmp()
   const clock = opts.clock ?? makeClock()
   const config = testConfig(tmp.dir, { demo: opts.demo ?? false, ...opts.config })
+  // Feature bags: each starts or creates something only when the test asked for it.
+  const toCleanUp: Array<() => Promise<void> | void> = []
+  const handlerOf = (v: boolean | FakeServerHandler | undefined): FakeServerHandler | undefined => (v === true ? () => ({ body: '{"ok":true}' }) : typeof v === 'function' ? v : undefined)
+  const ttsHandler = handlerOf(opts.voice?.fakeTts)
+  const sttHandler = handlerOf(opts.voice?.fakeStt)
+  const fakeTts = ttsHandler ? await startFakeServer(ttsHandler) : undefined
+  if (fakeTts) toCleanUp.push(() => fakeTts.close())
+  const fakeStt = sttHandler ? await startFakeServer(sttHandler) : undefined
+  if (fakeStt) toCleanUp.push(() => fakeStt.close())
+  const vault = opts.brain?.vault ? makeVault(opts.brain.vault === true ? {} : opts.brain.vault) : undefined
+  if (vault) toCleanUp.push(() => vault.cleanup())
+  const jobClock = opts.jobs?.fakeClock ? makeFakeJobClock(clock) : undefined
+  const voiceOpts: CreateDaemonOptions['voice'] = opts.voice
+    ? { ...(opts.voice.enabled !== undefined ? { enabled: opts.voice.enabled } : {}), ...(fakeTts ? { ttsUrl: fakeTts.url } : {}), ...(fakeStt ? { sttUrl: fakeStt.url } : {}), ...(opts.voice.stt ? { stt: opts.voice.stt } : {}) }
+    : undefined
+  const brainOpts: CreateDaemonOptions['brain'] = opts.brain
+    ? { ...(opts.brain.enabled !== undefined ? { enabled: opts.brain.enabled } : {}), ...(vault ? { vaultDir: vault.dir } : {}), ...(opts.brain.port ? { port: opts.brain.port } : {}) }
+    : undefined
+  const jobsOpts: CreateDaemonOptions['jobs'] = opts.jobs
+    ? { ...(opts.jobs.enabled !== undefined ? { enabled: opts.jobs.enabled } : {}), ...(jobClock ? { clock: jobClock } : {}), ...(opts.jobs.registry ? { registry: opts.jobs.registry } : {}) }
+    : undefined
   let lane!: FakeLane
+  let laneExtras!: LaneExtras
   const daemon = createDaemon({
     config,
     budget: opts.budget ?? createTestBudget(),
     clock: clock.fn,
-    lane: (ctx) => (lane = new FakeLane(ctx, opts.laneOptions)),
+    lane: (ctx, extras) => {
+      laneExtras = extras
+      return (lane = new FakeLane(ctx, opts.laneOptions))
+    },
+    ...(opts.log ? { log: opts.log } : {}),
     resolver: createProjectResolver(opts.fs ?? { existsSync: () => false, readFileSync: () => '', isDirectory: () => false }),
     ...(opts.scheduler ? { scheduler: opts.scheduler } : {}),
     ...(opts.projection ? { projection: opts.projection } : {}),
@@ -244,6 +391,10 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     secrets: opts.secrets ?? createMemorySecretStore(),
     accounts: { fetch: opts.accountsFetch ?? (async (url) => { throw new Error(`network disabled in tests (${url})`) }) },
     connectorsProbe: opts.connectorsProbe ?? (async () => { throw new Error('connector discovery disabled in tests') }),
+    ...(voiceOpts ? { voice: voiceOpts } : {}),
+    ...(brainOpts ? { brain: brainOpts } : {}),
+    ...(jobsOpts ? { jobs: jobsOpts } : {}),
+    ...(opts.featureFactories ? { featureFactories: opts.featureFactories } : {}),
   })
   const events: ServerEvent[] = []
   daemon.bus.subscribe((e) => void events.push(e))
@@ -253,11 +404,16 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
   const td: TestDaemon = {
     daemon,
     lane,
+    laneExtras,
     clock,
     dataDir: tmp.dir,
     port,
     events,
     cookie: undefined,
+    ...(fakeTts ? { fakeTts } : {}),
+    ...(fakeStt ? { fakeStt } : {}),
+    ...(vault ? { vaultDir: vault.dir } : {}),
+    ...(jobClock ? { jobClock } : {}),
 
     async call(path, init = {}) {
       const method = (init.method ?? (init.json !== undefined || init.body !== undefined ? 'POST' : 'GET')).toUpperCase()
@@ -304,6 +460,8 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
 
     async cleanup() {
       await daemon.stop()
+      // The feature fakes after the daemon (it may still talk to them while stopping), last created first.
+      for (const done of toCleanUp.reverse()) await done()
       if (!opts.keepDir) tmp.cleanup()
     },
   }

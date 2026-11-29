@@ -1,8 +1,9 @@
 import { mkdirSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
 import type { AgentEvent, AgentNode, Approval, AuditEntry, ChatMessage, LaneId, Project, Session, Task } from '@ai-assistant/shared'
-import { LATEST_VERSION, migrate } from './migrations'
+import { preMigrationBackupFile, writeScrubbedBackup } from './backup'
+import { LATEST_VERSION, MigrationError, migrate, pendingMigrations } from './migrations'
 
 /** Where an approval came from; it decides how a decision is routed. */
 export type ApprovalOrigin = 'lane' | 'hook' | 'demo' | 'local'
@@ -41,6 +42,13 @@ export interface OpenStoreOptions {
   file: string
   /** Defaults to 5000 ms. */
   busyTimeoutMs?: number
+  /**
+   * Where the backup taken before a pending migration goes. Defaults to `backups` next to the database file
+   * (DATA_DIR/backups for the daemon's app.db). No backup is taken for a new (version 0) or an in-memory database.
+   */
+  backupDir?: string
+  /** The clock for the backup's file name. Defaults to the system clock. */
+  now?: () => Date
 }
 
 type Row = Record<string, unknown>
@@ -86,10 +94,14 @@ export class Store {
     return Number(this.db.pragma('user_version', { simple: true }))
   }
 
-  /** Consistent online copy through the SQLite backup API. Never copy the file under WAL. */
+  /**
+   * Consistent online copy (serialized into memory, scrubbed there, then VACUUM INTO; never copy the file itself) WITHOUT the
+   * private rows: her memory, the mail cache and private approval previews never go into a backup, where Forget could not
+   * reach them, and never touch the disk on the way (backup.ts BACKUP_EXCLUSIONS). Refuses an existing `destFile`. Must not
+   * be called inside a transaction.
+   */
   async backup(destFile: string): Promise<void> {
-    mkdirSync(dirname(destFile), { recursive: true })
-    await this.db.backup(destFile)
+    writeScrubbedBackup(this.db, destFile)
   }
 
   close(): void {
@@ -617,6 +629,17 @@ export function openStore(opts: OpenStoreOptions): Store {
     // the file's free space until something overwrites it. With it, deleted content is zeroed. It does not reach backups, a
     // write-ahead log that has not been checkpointed yet, Claude Code's own transcripts, or what the drive itself retains.
     db.pragma('secure_delete = ON')
+    const { from, pending } = pendingMigrations(db)
+    if (pending && from > 0 && opts.file !== ':memory:') {
+      // A copy of the data as the older daemon left it, before anything changes; no migration runs without one.
+      const dir = opts.backupDir ?? join(dirname(opts.file), 'backups')
+      const dest = preMigrationBackupFile(dir, opts.file, from, (opts.now ?? (() => new Date()))())
+      try {
+        writeScrubbedBackup(db, dest)
+      } catch (err) {
+        throw new MigrationError(`could not back up the database before migrating from schema version ${from}; nothing was changed (${(err as Error).message})`)
+      }
+    }
     migrate(db)
   } catch (err) {
     db.close()

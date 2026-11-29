@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { AvatarEvent, Briefing, ChatMessage, LearnedFact } from './assistant'
-import { BrainLayer, MemoryEntry, Note, Proposal } from './brain'
+import { BrainLayer, MemoryEntry, Note, Proposal, VaultStatus } from './brain'
+import { AppNotification } from './proactive'
+import { VoiceState, VoiceStatus } from './voice'
 import { StageLive, TerminalInfo } from '../daemon'
 import { StageSnapshot } from '../stage'
 import { Id, IsoDateTime } from './common'
@@ -53,6 +55,13 @@ export const Snapshot = z.object({
   /** The Communication tab: connected accounts, overview, VIPs, quick links (daemon mode). */
   comms: CommsSnapshot.optional(),
   settings: SettingsSnapshot,
+  // --- phases 4 to 6, each absent until its feature is on ---
+  /** The live vault (phase 5). Absent: the Brain screen shows samples. */
+  brain: VaultStatus.optional(),
+  /** Recent, unacknowledged notifications, newest first (phase 6). */
+  notifications: z.array(AppNotification).max(100).optional(),
+  /** The voice loop and its local servers (phase 4). */
+  voice: VoiceStatus.optional(),
 })
 export type Snapshot = z.infer<typeof Snapshot>
 
@@ -89,6 +98,15 @@ export const ServerEvent = z.discriminatedUnion('type', [
   z.object({ ...base, type: z.literal('learned.update'), learned: z.array(LearnedFact) }),
   /** Live state of the stage backend (mood, posture, gaze, connection). `live.rev` changes when GET /api/stage should be refetched. */
   z.object({ ...base, type: z.literal('stage.live'), live: StageLive }),
+  // --- phase 6: notifications ---
+  /** A new notification (the list in the snapshot holds the unacknowledged ones). */
+  z.object({ ...base, type: z.literal('notification'), notification: AppNotification }),
+  // --- phase 4: voice ---
+  /** The voice loop changed state. The transcript itself arrives as a chat.message with modality 'voice'. */
+  z.object({ ...base, type: z.literal('voice.state'), state: VoiceState, detail: z.string().max(200).optional() }),
+  // --- phase 5: brain ---
+  /** The live vault changed (a write, a commit, a reindex, an edit outside the app). `paths`: the notes that changed, if known. */
+  z.object({ ...base, type: z.literal('brain.update'), status: VaultStatus, paths: z.array(z.string()).max(200).optional() }),
   /** The client refetched the snapshot (reconnect after sleep, daemon restart, sequence gap). Replace everything. */
   z.object({ ...base, type: z.literal('snapshot.reset'), snapshot: Snapshot }),
 ])

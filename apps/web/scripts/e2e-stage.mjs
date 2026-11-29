@@ -141,9 +141,12 @@ const MEMORY_ROWS = [
 ]
 
 async function startDaemon({ port, dataDir, webDist }) {
-  const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'warn', WEB_DIST: webDist }
+  // MIRA_SECRETS=memory: a throwaway daemon never opens the owner's Credential Manager entries (nothing here needs a secret
+  // to survive the restart: the sign-in and the stage token live in DATA_DIR). It is refused in container mode.
+  const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'warn', WEB_DIST: webDist, MIRA_SECRETS: 'memory' }
   delete env.ANTHROPIC_API_KEY
   delete env.DEMO
+  delete env.MIRA_CONTAINER
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], { cwd: daemonDir, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const d = { child, out: '', exited: false }
   daemons.add(d)

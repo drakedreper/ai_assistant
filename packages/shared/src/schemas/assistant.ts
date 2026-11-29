@@ -59,6 +59,11 @@ export const BriefingThread = z.object({
   /** Which module the thread touches, used for the colored chip and click-through. */
   area: z.enum(['work', 'brain', 'life', 'money', 'world']),
   actionLabel: z.string().optional(),
+  /** The data the thread was built from (a mail, an event, a story, a session), labels only. Phase 6, optional. */
+  sources: z
+    .array(z.object({ kind: z.enum(['mail', 'event', 'news', 'session']), id: z.string().min(1).max(200), label: z.string().max(200) }))
+    .max(20)
+    .optional(),
 })
 export type BriefingThread = z.infer<typeof BriefingThread>
 
@@ -69,6 +74,8 @@ export const Briefing = z.object({
   greeting: z.string(),
   summary: z.string(),
   threads: z.array(BriefingThread),
+  /** Who wrote it, for an honest badge: sample data, the rule-based builder, or the Reader lane. Absent: sample. Phase 6. */
+  origin: z.enum(['sample', 'rules', 'reader']).optional(),
 })
 export type Briefing = z.infer<typeof Briefing>
 

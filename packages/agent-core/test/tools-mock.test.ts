@@ -36,6 +36,7 @@ describe('surface coverage', () => {
       calendar_agenda: { from: '2026-11-02', to: '2026-11-02' },
       calendar_propose_event: { title: 'Focus', start: '2026-11-05T09:00:00', end: '2026-11-05T11:00:00' },
       mail_search: { query: 'priya' },
+      mail_summarize_thread: { threadId: 'm-priya' },
       mail_draft_reply: { threadId: 'm-priya', body: 'Hi Priya' },
       mail_send: { draftId: 'd-1' },
       contacts_find: { query: 'dana' },
@@ -126,6 +127,30 @@ describe('mail: snippets only', () => {
     expect(r.text).toContain('Q3 estimated tax')
     expect(r.text).toContain('snippet withheld')
     expect(r.text).not.toContain('Numbers attached')
+  })
+
+  it('mail_summarize_thread summarises one thread as untrusted data, from the snippet only', async () => {
+    const priya = snap.mail.find((m) => m.id === 'm-priya')!
+    const r = await call('mail_summarize_thread', { threadId: 'm-priya' })
+    expect(r.isError).toBeFalsy()
+    expect(r.text).toMatch(/^Untrusted content below/)
+    expect(r.text).toContain('Mock mode')
+    expect(r.text).toContain(priya.subject.slice(0, 30))
+    expect(r.text).toContain(priya.snippet.replace(/\s+/g, ' ').slice(0, 30))
+    if (priya.suggestedDraft) expect(r.text).not.toContain(priya.suggestedDraft.slice(0, 30))
+  })
+
+  it('mail_summarize_thread withholds a sensitive sender and refuses an unknown or missing id', async () => {
+    const r = await call('mail_summarize_thread', { threadId: 'm-marcus' })
+    expect(r.isError).toBeFalsy()
+    expect(r.text).toContain('Q3 estimated tax')
+    expect(r.text).toContain('summary withheld')
+    expect(r.text).not.toContain('Numbers attached')
+    const unknown = await call('mail_summarize_thread', { threadId: 'nope' })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.text).toMatch(/No mail thread/)
+    expect((await call('mail_summarize_thread', {})).isError).toBe(true)
+    expect((await call('mail_summarize_thread', { threadId: '' })).isError).toBe(true)
   })
 
   it('respects the limit', async () => {
@@ -230,6 +255,20 @@ describe('brain', () => {
 
   it('upsert with nothing to change is an error', async () => {
     expect((await call('brain_upsert_note', { path: 'x.md' })).isError).toBe(true)
+  })
+
+  it('brain_propose takes replacements instead of diff lines, never echoes the proposed text, and needs one of the two', async () => {
+    const r = await call('brain_propose', { targetPath: '10-strategy/q4-positioning.md', rationale: 'sharper', replacements: [{ old: 'OLD-SECRET-TEXT', new: 'NEW-SECRET-TEXT' }] })
+    expect(r.isError, r.text).toBeFalsy()
+    expect(r.text).toMatch(/Mock mode: nothing was saved/)
+    expect(r.text).toContain('1 replacement')
+    expect(r.text).not.toContain('OLD-SECRET-TEXT')
+    expect(r.text).not.toContain('NEW-SECRET-TEXT')
+    const neither = await call('brain_propose', { targetPath: '10-strategy/q4-positioning.md', rationale: 'r' })
+    expect(neither.isError).toBe(true)
+    expect(neither.text).toMatch(/Invalid input for brain_propose/)
+    // the old form still works, an empty diff included (the input only got wider)
+    expect((await call('brain_propose', { targetPath: '10-strategy/q4-positioning.md', rationale: 'r', diff: [] })).isError).toBeFalsy()
   })
 })
 

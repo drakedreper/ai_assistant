@@ -3,8 +3,10 @@
  * Everything here is SDK-independent: a backend can be the real Claude Agent SDK, or a scripted fake
  * that costs zero tokens (used by tests, the e2e script and offline demos).
  */
+import type { z } from 'zod'
 import type { ServerEvent } from './schemas/api'
 import type { ChatMessage } from './schemas/assistant'
+import type { JobOutcome } from './schemas/proactive'
 import type { AuditEntry, ClaudeConnection, Persona } from './schemas/settings'
 import type { Approval } from './schemas/work'
 import type { ToolSpec } from './tools'
@@ -49,7 +51,8 @@ export type BackendEvent =
   | { type: 'tool_end'; toolUseId: string; ok: boolean; summary?: string }
   /** The backend needs a human decision before running a tool (SDK canUseTool). Answer with resolvePermission. */
   | { type: 'permission_request'; requestId: string; tool: string; input: unknown; title?: string; description?: string }
-  | { type: 'turn_end'; costUsd?: number; usage?: TokenUsage; interrupted?: boolean }
+  /** `structured`: the parsed structured output when the session asked for one (OpenSessionOptions.outputFormat). Untrusted: validate it. */
+  | { type: 'turn_end'; costUsd?: number; usage?: TokenUsage; interrupted?: boolean; structured?: unknown }
   | { type: 'error'; message: string; retryable: boolean; kind?: BackendErrorKind; costUsd?: number; usage?: TokenUsage }
 
 export interface UserTurn {
@@ -143,6 +146,11 @@ export interface OpenSessionOptions {
   externalServers?: ExternalMcpServer[]
   /** Cap on tool round trips within ONE user message (the SDK counts per message, verified 2026-11-29). */
   maxTurnsPerMessage?: number
+  /**
+   * Ask for a structured final answer (SDK outputFormat). The result arrives as turn_end.structured. Optional and ignored by
+   * lanes that do not set it; the Reader sets it (phase 6).
+   */
+  outputFormat?: { type: 'json_schema'; schema: Record<string, unknown> }
 }
 
 /** A long-lived streaming conversation. One user turn in, a stream of BackendEvents out. */
@@ -240,4 +248,156 @@ export interface SecretaryLane {
    */
   startFresh(opts?: { keepSeed?: boolean }): Promise<void>
   stop(): Promise<void>
+}
+
+// ---------------------------------------------------------------- reader lane (plan phase 6)
+
+/**
+ * One untrusted item the Reader reads (a mail thread, an event, a story). The Reader wraps each in delimiters and treats
+ * the text as data, never as instructions.
+ */
+export interface ReaderItem {
+  id: string
+  kind: 'mail' | 'event' | 'news' | 'session' | 'note'
+  text: string
+}
+
+/**
+ * A job for the Reader: a short instruction, the items, and the shape of the answer. The Reader is TOOL-LESS: it opens its
+ * session with tools: [] and no externalServers, whatever a ToolSpec's `lanes` says, so untrusted text cannot call anything.
+ */
+export interface ReaderTask<T> {
+  /** What this is for, for the audit trail and budgets ("mail.triage", "mail.summarize", "briefing", "news.rank"). */
+  purpose: string
+  /** The instruction (app text, trusted). */
+  instructions: string
+  items: ReaderItem[]
+  /** Validates the answer. A wrong shape gets one retry, then the task fails closed. */
+  schema: z.ZodType<T>
+  /** The same shape as JSON Schema, passed as OpenSessionOptions.outputFormat when the backend supports it. */
+  jsonSchema: Record<string, unknown>
+  /** Hard cap for this task. Default: the lane's own. */
+  maxBudgetUsd?: number
+  /** Give up after this long. */
+  timeoutMs?: number
+}
+
+export type ReaderErrorKind = 'budget' | 'disabled' | 'invalid_output' | 'tool_attempt' | 'timeout' | 'backend'
+
+/** What a Reader task gave back. A failure never carries the items' text. */
+export type ReaderResult<T> =
+  | { ok: true; data: T; costUsd: number; usage?: TokenUsage; retries: number }
+  | { ok: false; error: ReaderErrorKind; message: string; costUsd: number }
+
+export interface ReaderStatus {
+  state: 'off' | 'ready' | 'busy' | 'error'
+  backend: 'fake' | 'sdk'
+  tasksToday: number
+  error?: string
+}
+
+/**
+ * The tool-less Reader lane. Each read is a short, one-shot session (never resumed): budget check first (lane 'reader'),
+ * then one session with tools: [] and no externalServers. A tool_start or permission_request from the backend fails the
+ * task closed (error 'tool_attempt'). Every read is audited (purpose, item ids and counts, cost; never the text).
+ */
+export interface ReaderLane {
+  read<T>(task: ReaderTask<T>): Promise<ReaderResult<T>>
+  status(): ReaderStatus
+}
+
+export interface ReaderDeps {
+  backend: AgentBackend
+  budget: BudgetGuard
+  getClaude(): ClaudeConnection
+  now(): Date
+  newId(prefix: string): string
+  /** Audit entries name the purpose and item ids, never item text. */
+  audit(entry: Omit<AuditEntry, 'id'>): void
+  /** A scratch working directory with nothing in it (no vault, no repo). */
+  cwd: string
+  env: { apiKey?: string; claudeExecutable?: string }
+}
+
+// ---------------------------------------------------------------- background jobs (plan phase 6)
+
+/** The clock a job runner uses. Injected, so tests drive time without waiting. */
+export interface JobClock {
+  now(): Date
+  setTimeout(fn: () => void, ms: number): unknown
+  clearTimeout(handle: unknown): void
+}
+
+/** What a job reports when it ends. `stats` holds counts only (never mail text, note bodies or names). */
+export interface JobRunRecord {
+  runId: string
+  jobId: string
+  kind: 'scheduled' | 'manual'
+  startedAt: string
+  finishedAt: string
+  outcome: JobOutcome
+  /** A short machine code when outcome is failed or refused ("budget", "claude_not_allowed", "running"). */
+  errorCode?: string
+  stats?: Record<string, number>
+  costUsd?: number
+  /** A vault commit the job made, if any. */
+  commitSha?: string
+}
+
+/** What a job's run() receives. */
+export interface JobContext {
+  runId: string
+  now(): Date
+  /** Aborted when the runner stops or the job times out. */
+  signal: AbortSignal
+  /**
+   * MUST be called (and must answer ok) before ANY Claude call. It checks that jobs may use Claude
+   * (jobMayUseClaude) and the budget of `lane`. A job that never calls Claude never calls this.
+   */
+  beforeClaude(lane: LaneId): { ok: true } | { ok: false; reason: string }
+}
+
+export interface JobHandler {
+  id: string
+  label: string
+  /** Human-readable schedule ("daily 07:30", "hourly"); the runner parses it. */
+  schedule: string
+  /** The job may call Claude. Such a job is skipped (outcome refused) unless jobMayUseClaude allows it. */
+  usesClaude: boolean
+  run(ctx: JobContext): Promise<{ outcome: JobOutcome; stats?: Record<string, number>; costUsd?: number; commitSha?: string; errorCode?: string }>
+}
+
+/**
+ * Runs JobHandlers on their schedules. Rules every implementation keeps:
+ *   - off by default: nothing runs until the user switches jobs on (DEFAULT_JOBS_SWITCHES);
+ *   - single-flight: one run per job at a time; a second start while one runs is refused (errorCode 'running');
+ *   - budget before Claude: JobContext.beforeClaude is checked before any Claude call;
+ *   - Claude only when allowed: jobMayUseClaude (off by default, and the daemon never switches it on by itself, so under
+ *     the subscription login background Claude calls stay off until the user allows them);
+ *   - time comes from the injected JobClock.
+ */
+export interface JobRunner {
+  register(handler: JobHandler): void
+  start(): void
+  stop(): Promise<void>
+  /** Run now (Settings "Run now"). Refused when jobs are off or the job is already running. */
+  runNow(jobId: string): Promise<JobRunRecord>
+  status(): Array<{ jobId: string; running: boolean; lastRun?: JobRunRecord; nextRun?: string }>
+}
+
+export interface JobRunnerDeps {
+  clock: JobClock
+  budget: BudgetGuard
+  /** Current switches (read on every decision, so a Settings change applies at once). */
+  switches(): { enabled: boolean; claudeAllowed: boolean }
+  authMode(): 'api-key' | 'local-login'
+  record(run: JobRunRecord): void
+}
+
+/**
+ * Whether a background job may call Claude now. False unless jobs are on AND the user allowed Claude for them; the
+ * subscription login (local-login) needs that permission just the same (it is never implied by the auth mode).
+ */
+export function jobMayUseClaude(switches: { enabled: boolean; claudeAllowed: boolean }, _authMode: 'api-key' | 'local-login'): boolean {
+  return switches.enabled === true && switches.claudeAllowed === true
 }

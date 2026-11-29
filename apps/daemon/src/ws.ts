@@ -97,6 +97,11 @@ export function attachWebSocket(opts: {
    * server): it is allowed to read the feed, but not the details of the embedded terminals (src/app.ts hides them).
    */
   transform?: (event: ServerEvent, ownOrigin: boolean) => ServerEvent
+  /**
+   * Feature sockets (src/featureSockets.ts): true for a path another listener answers right now (its feature is on). Such
+   * a path is left alone here; any other unknown path, including a feature socket whose feature is off, gets 404.
+   */
+  otherPath?: (pathname: string) => boolean
 }): WsHub {
   const { server, bus, security, log } = opts
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024, perMessageDeflate: false })
@@ -117,6 +122,7 @@ export function attachWebSocket(opts: {
     if (url.pathname !== DaemonRoutes.ws) {
       // Other WebSocket endpoints (embedded terminals) attach their own 'upgrade' listener and answer for their paths.
       if (OTHER_WS_PREFIXES.some((p) => url.pathname.startsWith(p))) return
+      if (opts.otherPath?.(url.pathname) === true) return
       stats.rejected++
       return rejectUpgrade(socket, 404, 'not_found')
     }

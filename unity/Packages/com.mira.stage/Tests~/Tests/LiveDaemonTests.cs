@@ -66,6 +66,9 @@ namespace Mira.Stage.Tests
             psi.Environment["DATA_DIR"] = DataDir;
             psi.Environment["CLAUDE_BACKEND"] = "fake";
             psi.Environment["LOG_LEVEL"] = "warn";
+            // A throwaway daemon never opens the owner's Credential Manager entries ("Athena local assistant"): secrets stay
+            // in memory. The daemon refuses this in container mode, which is why MIRA_CONTAINER is removed above.
+            psi.Environment["MIRA_SECRETS"] = "memory";
             _proc = Process.Start(psi);
             _proc.OutputDataReceived += (s, e) => { if (e.Data != null) lock (_gate) _output.AppendLine(e.Data); };
             _proc.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (_gate) _output.AppendLine(e.Data); };

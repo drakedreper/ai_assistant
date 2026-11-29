@@ -95,7 +95,7 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T23:43:00+01:00",
+  "updated": "2026-11-29T23:53:31+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 4,
@@ -126,13 +126,12 @@
         "s": "done"
       },
       {
-        "t": "B: daemon feature slots and config; E: web slots and store slices (after A)",
-        "s": "active",
-        "min": 60
+        "t": "B: daemon feature slots and config; E: web slots and store slices",
+        "s": "done"
       },
       {
-        "t": "Review of the setup-safety work, fixes, verify, commit Wave 0",
-        "s": "todo",
+        "t": "Setup review done (2 medium, 4 small): fixes, docs and a recheck running; then verify and commit Wave 0",
+        "s": "active",
         "min": 45
       },
       {
@@ -144,7 +143,7 @@
         "s": "todo"
       },
       {
-        "t": "Atlas: one-time sign-in token and headless lock patch (builder + review); synthetic test data from a throwaway Atlas",
+        "t": "Atlas patch done (79 tests, 18/18 mutations); 4 small review fixes running; synthetic test data recorded (16 files)",
         "s": "active",
         "min": 40
       }
@@ -305,6 +304,10 @@
   ],
   "log": [
     {
+      "at": "2026-11-29T23:48:57+01:00",
+      "text": "Wave 0 builds done (all mutation checks caught); review fixes running. Atlas one-time-token patch built; test data recorded."
+    },
+    {
       "at": "2026-11-29T23:43:00+01:00",
       "text": "Speech-to-text verified on your RTX 5070 Ti (speaches, distil-small.en, ~0.5 s warm). ZONOS3 was not running."
     },
@@ -331,10 +334,6 @@
     {
       "at": "2026-11-29T22:45:31+01:00",
       "text": "Parallel plan for phases 4 to 6 ready (plan page updated): about 10 to 14 h in 5 waves instead of 14 to 22 h one after another. Waiting for your go."
-    },
-    {
-      "at": "2026-11-29T22:32:58+01:00",
-      "text": "Atlas: fixes committed (2124dd0), Atlas.exe rebuilt and running. Push held: the public repo would get account-like numbers from older commits."
     }
   ]
 }

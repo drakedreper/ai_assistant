@@ -3,11 +3,14 @@ import { homedir } from 'node:os'
 import * as nodePath from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_DAEMON_PORT } from '@ai-assistant/shared'
+import { ConfigError } from './configError'
+import { parseBrainConfig, type BrainConfig } from './brain/config'
+import { parseJobsConfig, type JobsConfig } from './jobs/config'
+import { parseVoiceConfig, type VoiceConfig } from './voice/config'
 
-/** Raised for an invalid environment. The message never contains secret values. */
-export class ConfigError extends Error {
-  override name = 'ConfigError'
-}
+/** Raised for an invalid environment. The message never contains secret values. (Defined in configError.ts.) */
+export { ConfigError }
+export type { BrainConfig, JobsConfig, VoiceConfig }
 
 export interface BudgetConfig {
   secretaryDailyUsd: number
@@ -130,6 +133,13 @@ export interface DaemonConfig {
   version: string
   terminals: TerminalConfig
   stage: StageConfig
+  // --- features of plans phases 4 to 6, each parsed in its own folder and OFF by default ---
+  /** Voice (src/voice/config.ts). */
+  voice: VoiceConfig
+  /** The live vault (src/brain/config.ts). */
+  brain: BrainConfig
+  /** Background jobs (src/jobs/config.ts). */
+  jobs: JobsConfig
 }
 
 export interface ConfigContext {
@@ -319,6 +329,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
       constructsEveryMs: 4000,
       moodPersistEveryMs: 30_000,
     },
+    voice: parseVoiceConfig(env, c.platform),
+    brain: parseBrainConfig(env, c.platform),
+    jobs: parseJobsConfig(env, c.platform),
   }
   if (apiKey) Object.defineProperty(config, 'apiKey', { value: apiKey, enumerable: false, writable: true, configurable: true })
   return config

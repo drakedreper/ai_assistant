@@ -11,6 +11,10 @@ import { create } from 'zustand'
 import { api, apiMode, apiReady } from '../api'
 import { startStageFeed } from '../stage/feed'
 import type { View } from '../lib/areas'
+import { routeDomainEvent } from './handlers'
+import { createBrainSlice, type BrainSlice } from './slices/brain'
+import { createProactiveSlice, type ProactiveSlice } from './slices/proactive'
+import { createVoiceSlice, type VoiceSlice } from './slices/voice'
 
 export type RoomMode = 'mini' | 'quarter' | 'half' | 'full'
 export type Preset = 'briefing' | 'deepwork' | 'companion'
@@ -28,7 +32,11 @@ export interface ViewParams {
   mail?: string
 }
 
-export interface AppState {
+/**
+ * The one app store. Core fields are below; each feature domain owns a slice in ./slices (voice, brain, proactive) and
+ * handles its own live events in ./handlers, so feature work adds fields and events there without editing this file.
+ */
+export interface AppState extends VoiceSlice, BrainSlice, ProactiveSlice {
   ready: boolean
   data: Snapshot | null
   /** Link to whatever serves the data (the daemon). The fixture client is always online. */
@@ -52,7 +60,6 @@ export interface AppState {
   lookAt: Extract<AvatarEvent, { type: 'lookAt' }>['target']
   asleep: boolean
   dayOverride: DayOverride
-  micOn: boolean
   /** True while a streamed reply is in flight. */
   streaming: boolean
 
@@ -64,7 +71,6 @@ export interface AppState {
   applyPreset: (p: Preset) => void
   setDayOverride: (d: DayOverride) => void
   setAsleep: (a: boolean) => void
-  setMic: (on: boolean) => void
   setPalette: (open: boolean) => void
   applyEvent: (e: ServerEvent) => void
   send: (text: string, modality?: 'text' | 'voice') => Promise<void>
@@ -92,7 +98,11 @@ function upsertById<T extends { id: string }>(list: T[], item: T): T[] {
   return next
 }
 
-export const useStore = create<AppState>((set, get) => ({
+export const useStore = create<AppState>((set, get, store) => ({
+  ...createVoiceSlice(set, get, store),
+  ...createBrainSlice(set, get, store),
+  ...createProactiveSlice(set, get, store),
+
   ready: false,
   data: null,
   connection: 'online',
@@ -111,7 +121,6 @@ export const useStore = create<AppState>((set, get) => ({
   lookAt: 'user',
   asleep: false,
   dayOverride: 'auto',
-  micOn: false,
   streaming: false,
 
   // One shared promise: React StrictMode (dev) calls init twice, and a second subscription would apply every event twice.
@@ -148,7 +157,6 @@ export const useStore = create<AppState>((set, get) => ({
   },
   setDayOverride: (dayOverride) => set({ dayOverride }),
   setAsleep: (asleep) => set({ asleep }),
-  setMic: (micOn) => set({ micOn, assistantState: micOn ? 'listening' : 'idle' }),
   setPalette: (paletteOpen) => set({ paletteOpen }),
 
   send: async (text, modality = 'text') => {
@@ -227,7 +235,8 @@ export const useStore = create<AppState>((set, get) => ({
         case 'snapshot.reset':
           return { data: e.snapshot, now: new Date(e.snapshot.now) }
         default:
-          return s
+          // Feature domains (voice, brain, proactive) handle their own events in ./handlers; anything else is ignored.
+          return routeDomainEvent(s, e, { get, set }) ?? s
       }
     }),
 }))

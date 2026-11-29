@@ -6,6 +6,9 @@ import { z } from 'zod'
  * designed around the real surface from day one.
  *
  * lane: which Claude lane may call it (Reader lane never gets write/send tools).
+ *   NOTE: 'reader' in `lanes` is never passed to the tool-less Reader lane (plan phase 6, ReaderLane in agent.ts): the
+ *   Reader always opens with tools: [] and no externalServers. The 'reader' entries only say a tool is read-only enough
+ *   for a reader-style lane; they grant nothing.
  * tier: autonomy tier of the action (T0 read freely .. T4 outward action, always an approval card until promoted).
  */
 export interface ToolSpec {
@@ -28,20 +31,35 @@ export interface ToolSpec {
 
 const q = z.object({ query: z.string(), limit: z.number().int().min(1).max(20).default(8) })
 
+/**
+ * brain_propose input. Phase 5 widens it: `replacements` (str_replace style; the daemon builds the diff from them) or the
+ * old `diff` lines, at least one of the two. The tool name and tier stay.
+ */
+const brainProposeInput = z
+  .object({
+    targetPath: z.string(),
+    rationale: z.string(),
+    diff: z.array(z.string()).optional(),
+    replacements: z.array(z.object({ old: z.string(), new: z.string() })).min(1).max(50).optional(),
+  })
+  .refine((v) => v.diff !== undefined || v.replacements !== undefined, { message: 'give replacements or diff lines' })
+
 export const TOOL_SURFACE: ToolSpec[] = [
   // --- brain (second brain) ---
   { name: 'brain_search', server: 'brain', description: 'Hybrid search over the vault; returns cited snippets.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: q },
   { name: 'brain_read', server: 'brain', description: 'Read a note (optionally one section).', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ path: z.string(), section: z.string().optional() }) },
   { name: 'brain_list', server: 'brain', description: 'List notes by layer/type/status.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ layer: z.string().optional(), type: z.string().optional(), status: z.string().optional() }) },
   { name: 'brain_today', server: 'brain', description: "Today's journal note and open loops.", lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({}) },
-  { name: 'brain_journal_append', server: 'brain', description: 'Append to the daily journal (append-only).', lanes: ['secretary'], tier: 'T1', readOnly: false, input: z.object({ text: z.string() }) },
-  { name: 'brain_capture', server: 'brain', description: 'Drop a raw capture into the inbox layer.', lanes: ['secretary'], tier: 'T1', readOnly: false, input: z.object({ text: z.string(), source: z.string().optional() }) },
-  { name: 'brain_upsert_note', server: 'brain', description: 'Create/patch a knowledge or project note (str_replace semantics, git commit per write).', lanes: ['secretary'], tier: 'T2', readOnly: false, input: z.object({ path: z.string(), frontmatterPatch: z.record(z.string(), z.unknown()).optional(), bodyPatch: z.string().optional() }) },
-  { name: 'brain_propose', server: 'brain', description: 'Propose a change to a core/strategy note. Never writes directly; you review the diff.', lanes: ['secretary'], tier: 'T3', readOnly: false, input: z.object({ targetPath: z.string(), rationale: z.string(), diff: z.array(z.string()) }) },
+  { name: 'brain_journal_append', server: 'brain', description: 'Append to the daily journal (append-only).', lanes: ['secretary'], tier: 'T1', readOnly: false, privateInput: true, input: z.object({ text: z.string() }) },
+  { name: 'brain_capture', server: 'brain', description: 'Drop a raw capture into the inbox layer.', lanes: ['secretary'], tier: 'T1', readOnly: false, privateInput: true, input: z.object({ text: z.string(), source: z.string().optional() }) },
+  { name: 'brain_upsert_note', server: 'brain', description: 'Create/patch a knowledge or project note (str_replace semantics, git commit per write).', lanes: ['secretary'], tier: 'T2', readOnly: false, privateInput: true, input: z.object({ path: z.string(), frontmatterPatch: z.record(z.string(), z.unknown()).optional(), bodyPatch: z.string().optional() }) },
+  { name: 'brain_propose', server: 'brain', description: 'Propose a change to a core/strategy note. Never writes directly; you review the diff.', lanes: ['secretary'], tier: 'T3', readOnly: false, privateInput: true, input: brainProposeInput },
   // --- calendar / mail / contacts ---
   { name: 'calendar_agenda', server: 'calendar', description: 'Events in a date range.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ from: z.string(), to: z.string() }) },
   { name: 'calendar_propose_event', server: 'calendar', description: 'Propose creating an event. Needs your approval.', lanes: ['secretary'], tier: 'T4', readOnly: false, input: z.object({ title: z.string(), start: z.string(), end: z.string() }) },
   { name: 'mail_search', server: 'mail', description: 'Search mail (snippets by default; full bodies on demand).', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: q },
+  // Phase 6: the full bodies of one thread go to the tool-less Reader lane only (on demand, audited); she gets its summary.
+  { name: 'mail_summarize_thread', server: 'mail', description: 'Summarise one mail thread (read on demand by the tool-less Reader; you get the summary, never the raw text).', lanes: ['secretary'], tier: 'T1', readOnly: true, input: z.object({ threadId: z.string().min(1).max(200) }) },
   { name: 'mail_draft_reply', server: 'mail', description: 'Create a draft reply. Sending is a separate approval.', lanes: ['secretary'], tier: 'T4', readOnly: false, input: z.object({ threadId: z.string(), body: z.string() }) },
   { name: 'mail_send', server: 'mail', description: 'Send a drafted email.', lanes: ['secretary'], tier: 'T4', readOnly: false, input: z.object({ draftId: z.string() }) },
   { name: 'contacts_find', server: 'contacts', description: 'Find people.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ query: z.string() }) },

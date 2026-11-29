@@ -96,5 +96,19 @@ export function buildSettings(now: Date): SettingsSnapshot {
     guestMode: false,
     webcam: { enabled: false, retention: 'none' },
     vault: { path: 'C:\\Users\\you\\Vault', commits: 412, lastCommitAt: ago(now, 14) },
+    // Phases 4 to 6: samples for the Settings sections. Everything new is off by default, so the samples are off too.
+    voice: { enabled: false, tts: 'zonos', stt: 'whisper' },
+    brain: { enabled: true, folder: 'C:\\Users\\you\\Vault', defaultFolder: 'C:\\Users\\you\\Mira\\brain' },
+    jobs: {
+      enabled: false,
+      claudeAllowed: false,
+      list: [
+        { id: 'daily-briefing', label: 'Morning briefing', schedule: 'daily 07:30', enabled: true, usesClaude: false, lastRun: ago(now, 60 * 2), outcome: 'ok' },
+        { id: 'inbox-triage', label: 'Inbox triage', schedule: 'hourly', enabled: true, usesClaude: false },
+        { id: 'nightly-dream', label: 'Nightly memory consolidation', schedule: 'daily 03:00', enabled: false, usesClaude: true },
+        { id: 'weekly-review', label: 'Weekly review', schedule: 'Sun 18:00', enabled: false, usesClaude: true },
+      ],
+    },
+    notifications: { enabled: false, urgentSenders: [], categories: { mail: true, calendar: true, jobs: false } },
   }
 }

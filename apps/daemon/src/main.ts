@@ -1,10 +1,10 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createBudgetGuard, createFakeBackend, createMockToolBindings, createSdkBackend, createSecretaryLane, createSwitchableBackend } from '@ai-assistant/agent-core'
-import { guardSampleAccountTools } from './accounts/toolGuard'
 import { createDaemon } from './app'
 import { formatBanner } from './banner'
 import { ConfigError, describeConfig, loadConfig } from './config'
+import { composeLaneTools, joinDigest } from './features'
 import { createLogger } from './log'
 import { looksLikeContainer } from './net/peer'
 import { ensurePrivateDir } from './security'
@@ -50,10 +50,12 @@ async function main(): Promise<void> {
     // Her persistent character memory goes into the persona prompt too, for the cloud audience only (never private or sensitive items).
     // The backend is chosen when each conversation opens (Settings can switch between the stand-in and real Claude).
     // With a real mail account connected, the sample mail, calendar and contacts tools say they are not wired yet.
-    lane: (ctx, { stageTools, memoryDigest, accountsLive }) =>
+    // The features (voice, brain, jobs; src/features.ts) add their tools to the same ONE list: a feature tool takes the place
+    // of the sample tool of the same name while its feature is on. With every feature off the list is exactly the old one.
+    lane: (ctx, { stageTools, memoryDigest, accountsLive, featureTools, situation }) =>
       createSecretaryLane(
-        { ...ctx, backend: createSwitchableBackend(backends, () => ctx.getClaude().backend ?? config.backend), tools: [...guardSampleAccountTools(tools, accountsLive), ...stageTools] },
-        { digest: memoryDigest, conversation: config.conversation },
+        { ...ctx, backend: createSwitchableBackend(backends, () => ctx.getClaude().backend ?? config.backend), tools: composeLaneTools(tools, { stageTools, accountsLive, featureTools }) },
+        { digest: () => joinDigest(memoryDigest(), situation?.()), conversation: config.conversation },
       ),
   })
 

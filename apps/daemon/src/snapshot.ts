@@ -27,6 +27,7 @@ import { SDK_VERSION, type DaemonConfig } from './config'
 import type { EventBus } from './bus'
 import type { Store } from './store'
 import type { ClaudeSettings } from './claude/settings'
+import { FEATURE_SETTINGS_KEYS, FEATURE_SNAPSHOT_KEYS, MOCK_SECTIONS, type DaemonFeature, type MockSection, type SettingsFragment, type SnapshotFragment } from './features'
 
 /** Lane model defaults (the mockup's numbers). Only the Secretary lane exists in Phase 1. */
 export const LANE_DEFAULTS: Record<LaneId, { model: string; effort: 'low' | 'medium' | 'high'; enabled: boolean }> = {
@@ -102,6 +103,13 @@ export interface SnapshotDeps {
   auth?: () => SettingsSnapshot['auth']
   /** Google and Microsoft accounts: live mail and calendars (null while nothing is connected) and the Communication tab. */
   comms?: () => { mail(): MailThread[] | null; calendar(): CalendarEvent[] | null; snapshot(): CommsSnapshot } | undefined
+  /**
+   * The features (src/features.ts: voice, brain, jobs, ...). Their snapshot fragments, Integrations rows and live sections
+   * are read only while they are on; their Settings fragments always. Absent or empty: nothing changes.
+   */
+  features?: () => readonly DaemonFeature[]
+  /** A feature callback threw: the snapshot carries on without it. app.ts logs it (feature id and where, never data). */
+  onFeatureError?: (featureId: string, where: string, err: unknown) => void
 }
 
 function addInto(into: Record<string, number>, from: Record<string, number>): void {
@@ -119,6 +127,66 @@ export class SnapshotBuilder {
 
   private fixtures(): Snapshot {
     return buildSnapshot(this.deps.now())
+  }
+
+  // ---------------------------------------------------------------- features (src/features.ts)
+
+  /** Run one feature callback; if it throws, report it and use the fallback (a feature's error stays inside it). */
+  private safely<T>(f: DaemonFeature, where: string, fn: () => T, fallback: T): T {
+    try {
+      return fn()
+    } catch (err) {
+      this.deps.onFeatureError?.(f.id, where, err)
+      return fallback
+    }
+  }
+
+  private allFeatures(): readonly DaemonFeature[] {
+    return this.deps.features?.() ?? []
+  }
+
+  /** The features that are on right now. */
+  private liveFeatures(): DaemonFeature[] {
+    return this.allFeatures().filter((f) => this.safely(f, 'enabled', () => f.enabled() === true, false))
+  }
+
+  /** Copy the allowed keys of each fragment in order; the first feature to supply a key keeps it. */
+  private static pick<K extends string>(keys: readonly K[], fragments: Array<Partial<Record<K, unknown>>>): Partial<Record<K, unknown>> {
+    const out: Partial<Record<K, unknown>> = {}
+    for (const frag of fragments) {
+      for (const k of keys) {
+        if (frag[k] !== undefined && out[k] === undefined) out[k] = frag[k]
+      }
+    }
+    return out
+  }
+
+  private featureSnapshotFields(fx: Snapshot, live: readonly DaemonFeature[]): SnapshotFragment {
+    const frags = live.filter((f) => f.snapshotFragment).map((f) => this.safely<SnapshotFragment>(f, 'snapshotFragment', () => f.snapshotFragment!(fx) ?? {}, {}))
+    return SnapshotBuilder.pick(FEATURE_SNAPSHOT_KEYS, frags) as SnapshotFragment
+  }
+
+  private featureSettingsFields(fx: SettingsSnapshot): SettingsFragment {
+    const frags = this.allFeatures()
+      .filter((f) => f.settingsFragment)
+      .map((f) => this.safely<SettingsFragment>(f, 'settingsFragment', () => f.settingsFragment!(fx) ?? {}, {}))
+    return SnapshotBuilder.pick(FEATURE_SETTINGS_KEYS, frags) as SettingsFragment
+  }
+
+  private featureIntegrations(list: IntegrationStatus[]): IntegrationStatus[] {
+    let out = list
+    for (const f of this.liveFeatures()) {
+      if (!f.integrations) continue
+      const before = out
+      out = this.safely(f, 'integrations', () => f.integrations!(before) ?? before, before)
+    }
+    return out
+  }
+
+  /** The sections that still show sample data: every section that no live-check claims. */
+  private mockSections(core: Array<(s: MockSection) => boolean>, live: readonly DaemonFeature[]): MockSection[] {
+    const checks = [...core, ...live.filter((f) => f.isLive).map((f) => (s: MockSection) => this.safely(f, 'isLive', () => f.isLive!(s) === true, false))]
+    return MOCK_SECTIONS.filter((s) => !checks.some((isLive) => isLive(s)))
   }
 
   persona(fx?: Persona): Persona {
@@ -221,10 +289,10 @@ export class SnapshotBuilder {
     const audit = config.demo ? [...stored, ...fx.settings.audit].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : stored
     const world = this.deps.world?.()
     const integrations = fx.settings.integrations.map((i) => (i.id === 'int-claude' ? this.claudeIntegration() : i))
-    return {
+    const base: SettingsSnapshot = {
       persona: this.persona(fx.settings.persona),
       claude: this.claude(),
-      integrations: this.commsIntegrations(world ? world.integrations(integrations) : integrations),
+      integrations: this.featureIntegrations(this.commsIntegrations(world ? world.integrations(integrations) : integrations)),
       ...(world ? { world: world.settings() } : {}),
       ...(this.deps.connectors?.() ? { connectors: this.deps.connectors()!.snapshot() } : {}),
       ...(this.deps.auth ? { auth: this.deps.auth() } : {}),
@@ -236,6 +304,9 @@ export class SnapshotBuilder {
       terminals: { enabled: this.deps.terminals?.()?.enabled() ?? store.kvGet<boolean>(KV.terminals) === true },
       ...(config.demo && fx.settings.vault ? { vault: fx.settings.vault } : {}),
     }
+    // The features' own Settings fields (voice, brain, jobs, notifications, vault). None while no feature supplies any.
+    const extra = this.featureSettingsFields(fx.settings)
+    return Object.keys(extra).length ? { ...base, ...extra } : base
   }
 
   /** The mail and calendar rows in Settings, Integrations, from the real account state (daemon mode). */
@@ -334,11 +405,13 @@ export class SnapshotBuilder {
     const liveCalendar = comms?.calendar() ?? null
     // Life counts as real once a calendar is connected; its People tab still says it is sample data.
     const lifeLive = liveCalendar !== null
-    return {
+    const live = this.liveFeatures()
+    const snap: Snapshot = {
       now: now().toISOString(),
       seq: bus.latestSeq,
-      // Chat, Work and approvals are real. Everything below still comes from mock providers until Phase 2.
-      mockSections: (['briefing', 'brain', 'life', 'money', 'world'] as const).filter((s) => !(s === 'world' && worldLive) && !(s === 'life' && lifeLive)),
+      // Chat, Work and approvals are real. A section leaves this list once something makes it real: the core's own checks
+      // (World, Life) or a feature that is on and says so (isLive).
+      mockSections: this.mockSections([(s) => s === 'world' && worldLive, (s) => s === 'life' && lifeLive], live),
       briefing: fx.briefing,
       learned: this.learned(fx),
       chat: store.recentChat(200),
@@ -363,5 +436,8 @@ export class SnapshotBuilder {
       ...(this.deps.stage?.() ? { stage: this.deps.stage()!.snapshot() } : {}),
       settings: this.settings(fx),
     }
+    // The fields the features that are on supply (src/features.ts FEATURE_SNAPSHOT_KEYS). None while every feature is off.
+    const extra = this.featureSnapshotFields(fx, live)
+    return Object.keys(extra).length ? { ...snap, ...extra } : snap
   }
 }

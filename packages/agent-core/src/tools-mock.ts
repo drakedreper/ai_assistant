@@ -2,7 +2,7 @@
  * Mock handlers for the whole TOOL_SURFACE, backed by the shared fixtures. They let the persona "use" tools before
  * any real provider exists, and they behave the way the real ones must:
  *   - read tools return concise text and validate their input with the spec's zod schema;
- *   - mail returns SNIPPETS only, never bodies; sensitive senders' snippets are withheld;
+ *   - mail returns SNIPPETS only, never bodies; sensitive senders' snippets are withheld (mail_summarize_thread too);
  *   - finance returns AGGREGATES; raw transactions come as a small redacted sample marked as audited;
  *   - write tools acknowledge but say plainly that they are mock and persisted nothing;
  *   - finance_move_money is locked and always errors;
@@ -206,9 +206,14 @@ const HANDLERS: Record<string, Handler> = {
     return ok(`${MOCK_NOTE} I would have ${exists ? 'patched' : 'created'} ${truncate(path, 100)} with ${parts.join(' and ')} (and made a git commit).`)
   },
 
-  brain_propose({ targetPath, rationale, diff }: { targetPath: string; rationale: string; diff: string[] }, { snap }) {
+  brain_propose(
+    { targetPath, rationale, diff, replacements }: { targetPath: string; rationale: string; diff?: string[]; replacements?: Array<{ old: string; new: string }> },
+    { snap },
+  ) {
     const target = snap.notes.find((n) => n.path === targetPath)
-    return ok(`${MOCK_NOTE} A proposal for ${truncate(targetPath, 100)}${target ? ` (${target.title})` : ''} would have been queued for your review: ${diff.length} diff lines. Reason: ${truncate(stripEmotionTags(rationale), 160)}`)
+    // Counts only: the proposed text is private input (ToolSpec.privateInput) and is never echoed back.
+    const change = replacements ? `${replacements.length} replacement${replacements.length === 1 ? '' : 's'}` : `${diff?.length ?? 0} diff lines`
+    return ok(`${MOCK_NOTE} A proposal for ${truncate(targetPath, 100)}${target ? ` (${target.title})` : ''} would have been queued for your review: ${change}. Reason: ${truncate(stripEmotionTags(rationale), 160)}`)
   },
 
   // ---------------------------------------------------------------- calendar
@@ -256,6 +261,23 @@ const HANDLERS: Record<string, Handler> = {
       return `- [${m.id}] ${dayLabel(at)} ${hhmm(at)} | ${m.from} | ${truncate(m.subject, 100)} | ${m.triage}${m.unread ? ', unread' : ''} | ${snippet}`
     })
     return ok([`${UNTRUSTED}`, `${Math.min(limit, rows.length)} of ${rows.length} threads (snippets only; I never see full bodies unless you ask):`, ...lines].join('\n'))
+  },
+
+  mail_summarize_thread({ threadId }: { threadId: string }, { snap }) {
+    const m = snap.mail.find((t) => t.id === threadId)
+    if (!m) return fail(`No mail thread with id "${truncate(threadId, 40)}". Use mail_search to find the id.`)
+    // The real tool sends the full bodies to the tool-less Reader and returns its summary; the mock only has the snippet.
+    // A sensitive sender's text is withheld here exactly as in mail_search.
+    const at = new Date(m.receivedAt)
+    const gist = m.sensitivity === 'sensitive' ? '[sensitive sender: summary withheld]' : `"${truncate(m.snippet.replace(/\s+/g, ' '), 300)}"`
+    return ok(
+      [
+        UNTRUSTED,
+        `Mock mode: a summary built from the snippet only (no Reader ran, no full body was read).`,
+        `[${m.id}] ${dayLabel(at)} ${hhmm(at)} | ${m.from} | ${truncate(m.subject, 100)} | ${m.messageCount ?? 1} message${(m.messageCount ?? 1) === 1 ? '' : 's'} | ${m.triage}`,
+        `Gist: ${gist}`,
+      ].join('\n'),
+    )
   },
 
   mail_draft_reply({ threadId, body }: { threadId: string; body: string }, { snap }) {

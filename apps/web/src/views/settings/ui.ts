@@ -5,9 +5,21 @@ import { create } from 'zustand'
  * leave and come back, and the chosen section, lane switches and snoozed promotions should survive that.
  * Domain data (persona, trust rules, privacy switches) stays in the snapshot and changes through the ApiClient.
  */
-export type SettingsSection = 'persona' | 'claude' | 'integrations' | 'trust' | 'privacy' | 'stage' | 'audit' | 'memory'
+export type SettingsSection =
+  | 'persona'
+  | 'claude'
+  | 'integrations'
+  | 'trust'
+  | 'privacy'
+  | 'stage'
+  | 'voice'
+  | 'brain'
+  | 'proactive'
+  | 'audit'
+  | 'memory'
 
-export const SECTIONS: SettingsSection[] = ['persona', 'claude', 'integrations', 'trust', 'privacy', 'stage', 'audit', 'memory']
+/** The order of the sub-navigation. voice, brain and proactive are placeholders until plan phases 4 to 6 build them. */
+export const SECTIONS: SettingsSection[] = ['persona', 'claude', 'integrations', 'trust', 'privacy', 'stage', 'voice', 'brain', 'proactive', 'audit', 'memory']
 
 /** Deep links from other screens may use friendlier names. */
 const ALIASES: Record<string, SettingsSection> = {
@@ -25,6 +37,15 @@ const ALIASES: Record<string, SettingsSection> = {
   room: 'stage',
   character: 'stage',
   wardrobe: 'stage',
+  voice: 'voice',
+  mic: 'voice',
+  speech: 'voice',
+  brain: 'brain',
+  vault: 'brain',
+  'second-brain': 'brain',
+  proactive: 'proactive',
+  jobs: 'proactive',
+  notifications: 'proactive',
   audit: 'audit',
   'audit-log': 'audit',
   memory: 'memory',

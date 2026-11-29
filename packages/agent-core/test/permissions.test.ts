@@ -376,7 +376,8 @@ describe('a tool whose input is personal text (character_remember)', () => {
   it('is flagged in the shared tool surface, and nothing else is', () => {
     expect(hasPrivateInput('character_remember')).toBe(true)
     expect(STAGE_TOOL_SURFACE.filter((s) => s.privateInput).map((s) => s.name)).toEqual(['character_remember'])
-    expect(TOOL_SURFACE.some((s) => s.privateInput)).toBe(false)
+    // Phase 5 (Wave 0 contract): the brain tools that write her text are private too, and nothing else on the surface is.
+    expect(TOOL_SURFACE.filter((s) => s.privateInput).map((s) => s.name)).toEqual(['brain_journal_append', 'brain_capture', 'brain_upsert_note', 'brain_propose'])
   })
 
   it('auditTarget names the tool and the kind, never the text; other tools keep the usual form', () => {
@@ -442,7 +443,7 @@ describe('a tool whose input is personal text (character_remember)', () => {
 
   it('a tool that is not private keeps its preview after the decision (the card is still a record of what was approved)', () => {
     const { broker, store } = setup()
-    const out = broker.request(req('brain_upsert_note', { path: '50-inbox/a.md', bodyPatch: 'some words' }))
+    const out = broker.request(req('worklog_create_task', { title: 'some words' }))
     if (out.kind !== 'pending') throw new Error('pending expected')
     expect(out.approval.sensitive).toBeUndefined()
     broker.decide(out.approval.id, 'approved')

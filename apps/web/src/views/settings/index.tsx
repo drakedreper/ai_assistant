@@ -1,16 +1,19 @@
-import { Brain, Cpu, Drama, Plug, ScrollText, ShieldCheck, UserRound, Lock, type LucideIcon } from 'lucide-react'
+import { Brain, Cpu, Drama, Mic, Network, Plug, ScrollText, ShieldCheck, Sparkles, UserRound, Lock, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { StatusDot } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { useSnap, useStore } from '../../state/store'
 import { AuditSection } from './components/AuditSection'
+import { BrainSection } from './components/BrainSection'
 import { ClaudeSection } from './components/ClaudeSection'
 import { IntegrationsSection } from './components/IntegrationsSection'
 import { MemorySection } from './components/MemorySection'
 import { PersonaSection } from './components/PersonaSection'
 import { PrivacySection } from './components/PrivacySection'
+import { ProactiveSection } from './components/ProactiveSection'
 import { StageNavBadge, StageSection } from './components/StageSection'
 import { TrustSection } from './components/TrustSection'
+import { VoiceSection } from './components/VoiceSection'
 import { SECTIONS, toSection, useSettingsUi, type SettingsSection } from './ui'
 
 const NAV: Record<SettingsSection, { label: string; icon: LucideIcon }> = {
@@ -20,6 +23,9 @@ const NAV: Record<SettingsSection, { label: string; icon: LucideIcon }> = {
   trust: { label: 'Trust ladder', icon: Lock },
   privacy: { label: 'Privacy', icon: ShieldCheck },
   stage: { label: 'Stage', icon: Drama },
+  voice: { label: 'Voice', icon: Mic },
+  brain: { label: 'Second brain', icon: Network },
+  proactive: { label: 'Proactive', icon: Sparkles },
   audit: { label: 'Audit log', icon: ScrollText },
   memory: { label: 'Memory', icon: Brain },
 }
@@ -50,6 +56,11 @@ function NavBadge({ id }: { id: SettingsSection }): ReactNode {
       ) : null
     case 'stage':
       return <StageNavBadge />
+    case 'voice':
+    case 'brain':
+    case 'proactive':
+      // Not built yet (plan phases 4 to 6): say so in the navigation too.
+      return <span className="text-[11px] text-faint">off</span>
     case 'audit':
       return <span className="text-[11px] text-faint tabular-nums">{audit}</span>
     case 'memory':
@@ -67,13 +78,22 @@ function Body({ section }: { section: SettingsSection }) {
     case 'trust': return <TrustSection />
     case 'privacy': return <PrivacySection />
     case 'stage': return <StageSection />
+    case 'voice': return <VoiceSection />
+    case 'brain': return <BrainSection />
+    case 'proactive': return <ProactiveSection />
     case 'audit': return <AuditSection />
     case 'memory': return <MemorySection />
+    default: {
+      // Every section needs a body: a new SettingsSection without a case here fails to compile.
+      const missing: never = section
+      return missing
+    }
   }
 }
 
 /**
- * SETTINGS: persona, Claude connection, integrations, the trust ladder, privacy, audit and memory. A left
+ * SETTINGS: persona, Claude connection, integrations, the trust ladder, privacy, the stage, voice, the second brain,
+ * proactive jobs and notifications (those three are placeholders until they are built), audit and memory. A left
  * sub-navigation (a strip on narrow stages) switches sections; deep links pass { tab } to open one directly.
  */
 export function SettingsView() {

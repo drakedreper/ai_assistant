@@ -3,6 +3,9 @@ import { IsoDateTime } from './schemas/common'
 import { Persona, WorldLocation, WorldSettings } from './schemas/settings'
 import { TaskColumn } from './schemas/work'
 import { Affect, GazeTarget, Posture, PresenceStyle, StageEngine, WardrobeSlot } from './stage'
+import { BrainRoutes } from './routes/brain'
+import { JobsRoutes } from './routes/jobs'
+import { VoiceRoutes } from './routes/voice'
 
 /**
  * The daemon's wire contract. The web DaemonClient and the daemon both import this, so they cannot drift.
@@ -11,7 +14,8 @@ import { Affect, GazeTarget, Posture, PresenceStyle, StageEngine, WardrobeSlot }
  */
 export const DEFAULT_DAEMON_PORT = 7421
 
-export const DaemonRoutes = {
+/** The routes that existed before the phase 4 to 6 groups (routes/*.ts). New routes go into a group file, not here. */
+const CoreRoutes = {
   health: '/api/health',
   snapshot: '/api/snapshot',
   authExchange: '/api/auth/exchange',
@@ -133,6 +137,19 @@ export const DaemonRoutes = {
   ws: '/ws',
   /** Claude Code http hooks POST here. Bearer = hook token. Always answers 200 fast (fail-open). */
   hook: (event: string) => `/hooks/${encodeURIComponent(event)}`,
+} as const
+
+/**
+ * Each route group on its own, so a test can check that no group overrides another's key (a spread would hide that).
+ * voice: phase 4 (content and the voice socket), brain: phase 5 (the live vault), jobs: phase 6 (jobs and notifications).
+ */
+export const DAEMON_ROUTE_GROUPS = { core: CoreRoutes, voice: VoiceRoutes, brain: BrainRoutes, jobs: JobsRoutes } as const
+
+export const DaemonRoutes = {
+  ...CoreRoutes,
+  ...VoiceRoutes,
+  ...BrainRoutes,
+  ...JobsRoutes,
 } as const
 
 export const AuthExchangeRequest = z.object({ code: z.string().min(16) })

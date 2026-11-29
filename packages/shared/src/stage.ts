@@ -219,6 +219,36 @@ export const MorphParam = z.object({
 })
 export type MorphParam = z.infer<typeof MorphParam>
 
+/**
+ * Whole-model outfit variants: outfit id -> locator. String keys (Zod 4 z.record(enum, ...) is exhaustive), ids of
+ * 1-64 characters, locators of 1-512, at most 32 entries.
+ */
+export const OutfitVariants = z
+  .record(z.string().min(1).max(64), z.string().min(1).max(512))
+  .refine((r) => Object.keys(r).length <= 32, { message: 'at most 32 outfit variants' })
+export type OutfitVariants = z.infer<typeof OutfitVariants>
+
+/**
+ * Licence fields of a VRM 1.0 model (VRMC_vrm.meta), as read from the file. VRM 0.x files are refused by the reader, so
+ * only the 1.0 vocabulary appears. All optional: a file may leave fields out (the VRM defaults are the restrictive ones).
+ */
+export const VrmMeta = z.object({
+  name: z.string().max(200).optional(),
+  version: z.string().max(64).optional(),
+  authors: z.array(z.string().max(200)).max(20).optional(),
+  licenseUrl: z.string().max(500).optional(),
+  avatarPermission: z.enum(['onlyAuthor', 'onlySeparatelyLicensedPerson', 'everyone']).optional(),
+  commercialUsage: z.enum(['personalNonProfit', 'personalProfit', 'corporation']).optional(),
+  allowRedistribution: z.boolean().optional(),
+  allowExcessivelySexualUsage: z.boolean().optional(),
+  allowExcessivelyViolentUsage: z.boolean().optional(),
+  allowPoliticalOrReligiousUsage: z.boolean().optional(),
+  allowAntisocialOrHateUsage: z.boolean().optional(),
+  creditNotation: z.enum(['required', 'unnecessary']).optional(),
+  modification: z.enum(['prohibited', 'allowModification', 'allowModificationRedistribution']).optional(),
+})
+export type VrmMeta = z.infer<typeof VrmMeta>
+
 export const Asset = z.object({
   id: z.string(),
   kind: AssetKind,
@@ -237,6 +267,13 @@ export const Asset = z.object({
   /** Another asset id this one is a color/material variant of. */
   variantOf: z.string().optional(),
   license: AssetLicense,
+  /**
+   * character_base only (phase 4): whole-model outfit variants, outfit id -> locator of a complete model wearing it (VRM
+   * characters ship one file per outfit). Every locator is checked like `locator`. Optional; no mira-stage/1 change.
+   */
+  outfitVariants: OutfitVariants.optional(),
+  /** The licence fields read from a VRM 1.0 file's meta (VRMC_vrm.meta), kept next to the judged `license`. */
+  vrmMeta: VrmMeta.optional(),
 })
 export type Asset = z.infer<typeof Asset>
 
@@ -245,7 +282,8 @@ export type Asset = z.infer<typeof Asset>
 // ---------------------------------------------------------------------------------------------------------------
 
 export const VoiceProfile = z.object({
-  provider: z.enum(['kokoro', 'elevenlabs', 'xtts', 'custom']),
+  /** zonos: the local ZONOS3 server (phase 4). */
+  provider: z.enum(['kokoro', 'elevenlabs', 'xtts', 'zonos', 'custom']),
   voiceId: z.string(),
   speed: z.number().min(0.5).max(2).default(1),
   pitchSemitones: z.number().min(-12).max(12).default(0),

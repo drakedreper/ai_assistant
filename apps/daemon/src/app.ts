@@ -29,10 +29,15 @@ import { ClaudeSettings } from './claude/settings'
 import { registerClaudeRoutes } from './claude/routes'
 import { registerAuthRoutes } from './auth/routes'
 import { createConnectorsFeature, type ConnectorsFeature } from './connectors/feature'
-import { createOsSecretStore, type SecretStore } from './secrets/store'
+import { createDaemonSecretStore, type SecretStore } from './secrets/store'
 import { createWorldFeature, type WorldFeature } from './world/feature'
 import { createAccountsFeature, type AccountsFeature } from './accounts/feature'
 import type { HttpFetch } from './accounts/http'
+import { collectFeatureTools, featureSituation, mountFeatureRoutes, type DaemonFeature, type FeatureDeps, type FeatureToolBinding } from './features'
+import { createFeatureUpgrades, type FeatureUpgrades } from './featureSockets'
+import { createVoiceFeature, type VoiceFeature, type VoiceFeatureOptions } from './voice/feature'
+import { createBrainFeature, type BrainFeature, type BrainFeatureOptions } from './brain/feature'
+import { createJobsFeature, type JobsFeature, type JobsFeatureOptions } from './jobs/feature'
 
 /** What a lane needs from the daemon: LaneDeps minus the parts the composition root chooses (backend, tools). */
 export type LaneContext = Omit<LaneDeps, 'backend' | 'tools'>
@@ -47,6 +52,31 @@ export interface LaneExtras {
   memoryDigest: () => string | undefined
   /** True while a real Gmail or Outlook.com account is connected: the sample mail, calendar and contacts tools must step aside (`guardSampleAccountTools`). */
   accountsLive: () => boolean
+  /**
+   * The features' tools (src/features.ts), read once when the lane is built. main.ts merges ONE list with
+   * mergeToolBindings(base, featureTools): a feature tool replaces the sample tool of the same name while its feature is on.
+   * Empty while every feature is off.
+   */
+  featureTools: FeatureToolBinding[]
+  /** What the features that are on are doing right now, for her prompt (one line each), or undefined. */
+  situation?: () => string | undefined
+}
+
+/** The features (src/features.ts), each OFF by default. Replace a factory in tests to exercise the seams. */
+export interface FeatureFactories {
+  voice?: (deps: FeatureDeps, opts: VoiceFeatureOptions) => VoiceFeature
+  brain?: (deps: FeatureDeps, opts: BrainFeatureOptions) => BrainFeature
+  jobs?: (deps: FeatureDeps, opts: JobsFeatureOptions) => JobsFeature
+}
+
+export interface DaemonFeatures {
+  readonly voice: VoiceFeature
+  readonly brain: BrainFeature
+  readonly jobs: JobsFeature
+  /** Every feature, in lifecycle order. */
+  readonly all: readonly DaemonFeature[]
+  /** The feature WebSocket doors (claimed only while their feature is on). */
+  readonly upgrades: FeatureUpgrades
 }
 
 export interface CreateDaemonOptions {
@@ -78,6 +108,14 @@ export interface CreateDaemonOptions {
   secrets?: SecretStore
   /** Lists the account's claude.ai connectors. Default: agent-core probeClaudeConnectors with the user's claude program. */
   connectorsProbe?: () => Promise<DiscoveredConnector[]>
+  /** Voice (plan phase 4, off by default): fake model servers' addresses, the STT provider (tests). */
+  voice?: VoiceFeatureOptions
+  /** The live vault (plan phase 5, off by default): a temporary vault folder, the brain port (tests). */
+  brain?: BrainFeatureOptions
+  /** Background jobs (plan phase 6, off by default): a fake clock, the registry (tests). */
+  jobs?: JobsFeatureOptions
+  /** Replace a feature's factory (tests of the seams). */
+  featureFactories?: FeatureFactories
 }
 
 export interface StartInfo {
@@ -108,6 +146,8 @@ export interface Daemon {
   readonly claude: ClaudeSettings
   /** Google and Microsoft accounts: mail, calendars, the Communication tab. */
   readonly accounts: AccountsFeature
+  /** Voice, the live vault and background jobs (src/features.ts), each off by default. */
+  readonly features: DaemonFeatures
   /** Listen on 127.0.0.1 (config.port, 0 for an ephemeral port), attach the WebSocket hub, start the lane. */
   start(): Promise<StartInfo>
   /** Graceful shutdown: interrupt and stop the lane, stop timers, close sockets, drain hooks, close the DB. */
@@ -153,7 +193,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   // Exact secrets the daemon holds; every log line and stored summary is masked against them: the hook and stage tokens,
   // the pending sign-in code, the session tokens issued by this run and the API key. main.ts does NOT inject its own
   // logger any more (the one it used knew only the API key): this is the logger of the daemon.
-  const secrets = opts.secrets ?? createOsSecretStore()
+  // A daemon whose DATA_DIR is not the default data folder files its entries under its own service name (never the real one).
+  const secrets = opts.secrets ?? createDaemonSecretStore({ dataDir: config.dataDir, containerMode: config.containerMode })
   const claude = new ClaudeSettings({ config, store, secrets, now })
   // `accounts` is created further down; until then it has no tokens to mask.
   let accounts: AccountsFeature | undefined
@@ -163,6 +204,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     return [...security.secretLiterals(), ...(key ? [key] : []), ...(accounts?.oauth.secretLiterals() ?? [])]
   }
   const log = opts.log ?? createLogger({ level: config.logLevel, literals })
+  // One line naming where secrets are kept (the service name; never a secret).
+  if (!opts.secrets) log.info('secret store', { store: secrets.describe() })
 
   const bus = new EventBus({ bufferSize: config.busBufferSize, now })
 
@@ -184,8 +227,12 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   let world: WorldFeature | undefined
   let connectors: ConnectorsFeature | undefined
   let unsubscribeRevoked: (() => void) | undefined
+  // ---------------------------------------------------------------- features: the list (filled in below, before the lane)
+  let featureList: readonly DaemonFeature[] = []
+  const featureError = (featureId: string, where: string, err: unknown): void =>
+    log.warn('feature callback failed', { feature: featureId, where, error: err instanceof Error ? err.message.slice(0, 200) : 'unknown' })
 
-  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, comms: () => (accounts ? { mail: () => accounts!.service.mail(), calendar: () => accounts!.service.calendar(), snapshot: () => accounts!.service.snapshot((p) => accounts!.oauth.redirectUri(p)) } : undefined), auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
+  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, features: () => featureList, onFeatureError: featureError, comms: () => (accounts ? { mail: () => accounts!.service.mail(), calendar: () => accounts!.service.calendar(), snapshot: () => accounts!.service.snapshot((p) => accounts!.oauth.redirectUri(p)) } : undefined), auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
 
   const announceReset = (): void => {
     bus.publishLazy((seq) => ({ type: 'snapshot.reset', snapshot: { ...snapshots.build(), seq } }))
@@ -263,6 +310,33 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   })
   const theConnectors = connectors
 
+  // ---------------------------------------------------------------- features: construction (voice, brain, jobs)
+  // Each lives in its own folder and is OFF by default; while off it changes nothing anyone can see (src/features.ts).
+  // They are built before the lane, because their tools are merged into the lane's tools.
+  const featureDeps: FeatureDeps = {
+    config,
+    store,
+    bus,
+    security,
+    log,
+    now,
+    clock,
+    newId,
+    budget,
+    announceReset,
+    publishSettings: () => commands?.publishSettings(),
+    claudeMode: () => snapshots.claudeMode(),
+  }
+  const factories = opts.featureFactories ?? {}
+  const features: Omit<DaemonFeatures, 'upgrades' | 'all'> = {
+    voice: (factories.voice ?? createVoiceFeature)(featureDeps, opts.voice ?? {}),
+    brain: (factories.brain ?? createBrainFeature)(featureDeps, opts.brain ?? {}),
+    jobs: (factories.jobs ?? createJobsFeature)(featureDeps, opts.jobs ?? {}),
+  }
+  featureList = [features.voice, features.brain, features.jobs]
+  // Their WebSocket doors: validated now, attached when the server listens, claimed only while their feature is on.
+  const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode })
+
   const laneStore = createLaneStore(store, { now, newId, onOwnedSession })
   const laneCtx: LaneContext = {
     store: laneStore,
@@ -301,12 +375,17 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     containerMode: config.containerMode,
     // Forgetting something she remembered also ends the old Claude conversation (it holds what she wrote down).
     onMemoryForgotten: () => void lane?.startFresh().catch(() => undefined),
-    ...(opts.stage ? { overrides: opts.stage } : {}),
+    // features: the knowledge graph draws the brain port's notes (the sample notes until the live vault lands, the same
+    // mapping the stage used before). An explicit `stage.notes` override (tests) still wins.
+    overrides: { notes: () => features.brain.port.graphNotes(), ...(opts.stage ?? {}) },
   })
   const theLane: SecretaryLane = typeof opts.lane === 'function' ? opts.lane(laneCtx, {
           stageTools: stage.toolBindings(),
           memoryDigest: () => stage?.hub.memoryDigest(),
           accountsLive: () => (accounts?.service.connectedProviders().length ?? 0) > 0,
+          // ------------------------------------------------ features: tools and situation
+          featureTools: collectFeatureTools(featureList),
+          situation: () => featureSituation(featureList, (id, err) => featureError(id, 'situation', err)),
         }) : opts.lane
   lane = theLane
 
@@ -390,6 +469,9 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     renewConversation: () => void theLane.startFresh({ keepSeed: true }).catch(() => undefined),
     publishSettings: () => commands?.publishSettings(),
   })
+  // ---------------------------------------------------------------- features: routes
+  // Cookie-guarded /api routes only; a feature's `whenOn` routes answer 404 (as if absent) while it is off.
+  for (const f of featureList) mountFeatureRoutes(app, f)
   const serveStatic = createStaticHandler({ root: config.webDist, security })
   app.get('*', serveStatic)
 
@@ -409,6 +491,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     connectors: theConnectors,
     claude,
     accounts: theAccounts,
+    features: { ...features, all: featureList, upgrades: featureUpgrades },
 
     address: () => (server?.address() as AddressInfo | null) ?? undefined,
 
@@ -440,17 +523,29 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
         log,
         // A dev-origin page (Vite) may read the feed but not the details of the embedded terminals.
         transform: (event, ownOrigin) => hideTerminals(event, ownOrigin, config.terminals.allowDevOrigins),
+        // A feature socket path is left to the feature hook only while its feature is on; otherwise /ws answers 404.
+        otherPath: (pathname) => featureUpgrades.claims(pathname),
       })
       // Signing out (this browser or every browser, or `revoke` on the command line) also closes what that session had open.
       unsubscribeRevoked = security.onSessionsRevoked(() => {
         wsHub?.dropRevoked()
         terminals?.upgrade.dropRevoked()
+        featureUpgrades.dropRevoked()
       })
       terminals?.attach(s)
       stage?.attach(s)
+      featureUpgrades.attach(s)
       stage?.start()
       world?.start()
       accounts?.start()
+      // ------------------------------------------------ features: start (an error is logged; the daemon stays up)
+      for (const f of featureList) {
+        try {
+          await f.start()
+        } catch (err) {
+          featureError(f.id, 'start', err)
+        }
+      }
       hooks.start()
 
       try {
@@ -473,6 +568,15 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
       hooks.stop()
       await world?.stop().catch(() => undefined)
       await accounts?.stop().catch(() => undefined)
+      // ------------------------------------------------ features: stop (their sockets first, then each feature, newest first)
+      await featureUpgrades.close().catch(() => undefined)
+      for (const f of [...featureList].reverse()) {
+        try {
+          await f.stop()
+        } catch (err) {
+          featureError(f.id, 'stop', err)
+        }
+      }
       // Terminals first: every PTY and its whole process tree is killed before the sockets and the database go away.
       await terminals?.shutdown().catch((err: unknown) => log.warn('terminal shutdown failed', { error: err instanceof Error ? err.message : 'unknown' }))
       // The stage next: its socket is closed (going away) and the mood is saved before the database goes.

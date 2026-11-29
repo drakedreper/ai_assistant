@@ -39,6 +39,8 @@ function labels(tool: string, input: unknown): Labels {
       return s(input, 'title') ? [`proposing "${s(input, 'title')}"`, `proposed "${s(input, 'title')}"`] : ['proposing an event', 'proposed an event']
     case 'mail_search':
       return ['searching your mail', 'searched your mail']
+    case 'mail_summarize_thread':
+      return ['summarising the thread', 'summarised the thread']
     case 'mail_draft_reply':
       return ['drafting a reply', 'drafted a reply']
     case 'mail_send':
@@ -74,6 +76,7 @@ const CLOUD: Record<string, string> = {
   brain_today: "Today's journal note and open loops",
   calendar_agenda: 'Event titles and times',
   mail_search: 'Mail snippets (no full bodies)',
+  mail_summarize_thread: 'A summary of one thread, written by the tool-less Reader (it read the full text)',
   contacts_find: 'Names and roles of the people asked about',
   finance_summary: 'Aggregates only: balances by kind, budget totals, upcoming bills',
   finance_transactions: 'A redacted sample of raw transactions (merchant, category, amount, date)',

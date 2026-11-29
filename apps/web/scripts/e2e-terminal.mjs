@@ -166,9 +166,11 @@ function hostsOf(daemonPid) {
 
 const daemons = new Set()
 async function startDaemon({ port, dataDir, env: extra }) {
-  const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'warn', ...extra }
+  // MIRA_SECRETS=memory: a throwaway daemon never opens the owner's Credential Manager entries. Refused in container mode.
+  const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'warn', MIRA_SECRETS: 'memory', ...extra }
   delete env.ANTHROPIC_API_KEY
   delete env.DEMO
+  delete env.MIRA_CONTAINER
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], { cwd: daemonDir, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const d = { child, out: '', exited: false }
   daemons.add(d)
