@@ -95,7 +95,7 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T23:23:21+01:00",
+  "updated": "2026-11-29T23:43:00+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 4,
@@ -111,27 +111,23 @@
       },
       {
         "t": "A: shared contracts (routes, schemas, tools, Reader and job interfaces, stubs)",
-        "s": "active",
-        "min": 45
+        "s": "done"
       },
       {
         "t": "C: migrations one file each, backups without her memory or the mail cache, job_runs table",
-        "s": "active",
-        "min": 40
+        "s": "done"
       },
       {
         "t": "D: test daemons never touch your Credential Manager tokens",
-        "s": "active",
-        "min": 30
+        "s": "done"
       },
       {
         "t": "Reader structured-output test under your subscription login",
-        "s": "active",
-        "min": 10
+        "s": "done"
       },
       {
         "t": "B: daemon feature slots and config; E: web slots and store slices (after A)",
-        "s": "todo",
+        "s": "active",
         "min": 60
       },
       {
@@ -140,13 +136,17 @@
         "min": 45
       },
       {
-        "t": "You: start Docker Desktop with the GPU (Whisper test on the RTX 5070 Ti)",
-        "s": "you",
-        "min": 5
+        "t": "Speech-to-text works on your GPU: speaches (pinned), about 0.5 s per short clip, +0.74 GB",
+        "s": "done"
       },
       {
         "t": "Wave 1: up to 7 builders in worktrees",
         "s": "todo"
+      },
+      {
+        "t": "Atlas: one-time sign-in token and headless lock patch (builder + review); synthetic test data from a throwaway Atlas",
+        "s": "active",
+        "min": 40
       }
     ]
   },
@@ -189,8 +189,8 @@
       "n": 3,
       "name": "Money: Atlas sidecar and IBKR",
       "c": "--money",
-      "status": "next",
-      "pct": 0,
+      "status": "active",
+      "pct": 5,
       "est": [
         4,
         6.5
@@ -201,10 +201,8 @@
         "Two builders in Wave 1, service in Wave 2, review and PC check in Wave 3"
       ],
       "you": [
-        "Before Wave 1: Atlas.exe or the app runs Atlas; set ATLAS_HOME; approve a throwaway Atlas run; aggregates-only to Claude",
-        "Optional: 15-minute one-time-token patch in the Atlas repo",
         "Before Wave 3: IBKR Flex query includes Open Positions, auto sync on",
-        "Wave 3: close Atlas.exe for the PC check"
+        "Close Atlas.exe when asked (rebuild after the patch; the app runs Atlas)"
       ]
     },
     {
@@ -307,6 +305,22 @@
   ],
   "log": [
     {
+      "at": "2026-11-29T23:43:00+01:00",
+      "text": "Speech-to-text verified on your RTX 5070 Ti (speaches, distil-small.en, ~0.5 s warm). ZONOS3 was not running."
+    },
+    {
+      "at": "2026-11-29T23:30:21+01:00",
+      "text": "ATLAS_HOME set for your account; Atlas one-time-token patch and synthetic test data started (approved)."
+    },
+    {
+      "at": "2026-11-29T23:27:47+01:00",
+      "text": "Your decisions: the app runs Atlas; Docker started (GPU speech-to-text test running)."
+    },
+    {
+      "at": "2026-11-29T23:23:49+01:00",
+      "text": "Wave 0: shared contracts, store safety, secret isolation and the Reader test finished; daemon and web seams building now."
+    },
+    {
       "at": "2026-11-29T23:23:21+01:00",
       "text": "Phase 3 (Money: Atlas sidecar and IBKR) back in the plan as its own track; total now about 11.5 to 16 h in parallel."
     },
@@ -321,22 +335,6 @@
     {
       "at": "2026-11-29T22:32:58+01:00",
       "text": "Atlas: fixes committed (2124dd0), Atlas.exe rebuilt and running. Push held: the public repo would get account-like numbers from older commits."
-    },
-    {
-      "at": "2026-11-29T22:23:39+01:00",
-      "text": "Gmail live on your PC (353bd9a): Phase 2 done for Gmail, Outlook later. Planning phases 4, 5 and 6 in parallel."
-    },
-    {
-      "at": "2026-11-29T22:01:12+01:00",
-      "text": "Gmail first, Outlook later. App checked: no Google client saved yet. A disabled Google API is now named and calendar trouble never blocks mail (ad18e83)."
-    },
-    {
-      "at": "2026-11-29T21:46:46+01:00",
-      "text": "Atlas: 7 fixes (sideways scrolling at 1024 px, English month names, percentages and chart numbers in your number format, no -0.0 %, readable statuses, honest privacy line); smoke test now covers Connections and catches each one."
-    },
-    {
-      "at": "2026-11-29T21:32:07+01:00",
-      "text": "Atlas side track started: 71 of 71 Atlas tests pass, the exe matches the last commit; 5 Atlas commits were never pushed to GitHub."
     }
   ]
 }
