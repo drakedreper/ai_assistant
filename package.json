@@ -4,11 +4,17 @@
   "version": "0.0.0",
   "description": "Local-first personal AI assistant: living room-window assistant + Claude Code mission control + second brain.",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22.14" },
+  "engines": {
+    "node": ">=22.14"
+  },
   "scripts": {
     "dev": "pnpm --filter @ai-assistant/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "catalog:",
+    "playwright": "catalog:"
   }
 }

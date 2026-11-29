@@ -21,9 +21,12 @@
     "@napi-rs/keyring": "^1.3.0",
     "@simplewebauthn/server": "^13.3.3",
     "better-sqlite3": "^13.0.3",
+    "diff": "catalog:",
     "hono": "^4.7.0",
+    "isomorphic-git": "catalog:",
     "node-pty": "^1.1.0",
     "ws": "^8.18.0",
+    "yaml": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
