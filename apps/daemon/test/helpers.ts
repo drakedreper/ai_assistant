@@ -8,6 +8,7 @@ import type { FsLike } from '../src/hooks/projects'
 import { createProjectResolver } from '../src/hooks/projects'
 import type { Scheduler } from '../src/hooks/service'
 import type { FetchLike } from '../src/world/fetch'
+import type { HttpFetch } from '../src/accounts/http'
 import { createMemorySecretStore, type SecretStore } from '../src/secrets/store'
 import type { DiscoveredConnector } from '@ai-assistant/agent-core'
 
@@ -185,6 +186,8 @@ export interface TestDaemonOptions {
   worldFetch?: FetchLike
   /** Where the API key is kept. Default: a fresh memory store (tests never touch the real Credential Manager). */
   secrets?: SecretStore
+  /** Google and Microsoft requests. Default: one that refuses (no test ever reaches the network). */
+  accountsFetch?: HttpFetch
   /** The connector discovery. Default: one that refuses (no test ever spawns claude). */
   connectorsProbe?: () => Promise<DiscoveredConnector[]>
 }
@@ -239,6 +242,7 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     ...(opts.projection ? { projection: opts.projection } : {}),
     world: { fetch: opts.worldFetch ?? refuseFetch },
     secrets: opts.secrets ?? createMemorySecretStore(),
+    accounts: { fetch: opts.accountsFetch ?? (async (url) => { throw new Error(`network disabled in tests (${url})`) }) },
     connectorsProbe: opts.connectorsProbe ?? (async () => { throw new Error('connector discovery disabled in tests') }),
   })
   const events: ServerEvent[] = []

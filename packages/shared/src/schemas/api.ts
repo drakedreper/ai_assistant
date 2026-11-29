@@ -4,7 +4,7 @@ import { BrainLayer, MemoryEntry, Note, Proposal } from './brain'
 import { StageLive, TerminalInfo } from '../daemon'
 import { StageSnapshot } from '../stage'
 import { Id, IsoDateTime } from './common'
-import { CalendarEvent, Contact, MailThread } from './life'
+import { CalendarEvent, CommsSnapshot, Contact, MailThread } from './life'
 import { FinanceSnapshot } from './money'
 import { SettingsSnapshot, TrustRule } from './settings'
 import {
@@ -50,6 +50,8 @@ export const Snapshot = z.object({
   contacts: z.array(Contact),
   finance: FinanceSnapshot,
   world: WorldSnapshot,
+  /** The Communication tab: connected accounts, overview, VIPs, quick links (daemon mode). */
+  comms: CommsSnapshot.optional(),
   settings: SettingsSnapshot,
 })
 export type Snapshot = z.infer<typeof Snapshot>

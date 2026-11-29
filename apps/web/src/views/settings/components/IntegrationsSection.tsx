@@ -6,6 +6,7 @@ import { useSnap } from '../../../state/store'
 import { Tip } from '../../money/components/Tip'
 import { useSettingsUi } from '../ui'
 import { SectionHeader } from './Atoms'
+import { AccountsPanel } from './AccountsPanel'
 import { WorldSetup } from './WorldSetup'
 
 const KIND_ICON: Record<IntegrationStatus['kind'], LucideIcon> = {
@@ -39,9 +40,9 @@ const WHY: Record<string, string> = {
   'int-eleven': 'Cloud voice would send each sentence she speaks to the provider. Choose it under Persona when it exists.',
 }
 
-/** Scroll the Live World panel into view (news and weather are set up there, not with a Connect button). */
-function goWorld(): void {
-  const el = document.getElementById('world-setup')
+/** Scroll the right panel into view: news and weather in Live World, mail and calendar in the accounts panel. */
+function goPanel(id: string): void {
+  const el = document.getElementById(id)
   el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   el?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true })
 }
@@ -50,7 +51,7 @@ function Row({ i, goClaude, goPersona, worldSetup }: { i: IntegrationStatus; goC
   const Icon = KIND_ICON[i.kind]
   const st = STATE[i.state]
   const live = i.state === 'connected'
-  const viaWorld = worldSetup && (i.kind === 'news' || i.kind === 'weather')
+  const viaWorld = worldSetup && (i.kind === 'news' || i.kind === 'weather' || i.kind === 'mail' || i.kind === 'calendar')
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint/6 text-muted">
@@ -70,7 +71,7 @@ function Row({ i, goClaude, goPersona, worldSetup }: { i: IntegrationStatus; goC
         </p>
       </div>
       {viaWorld ? (
-        <Button variant="outline" onClick={goWorld}>
+        <Button variant="outline" onClick={() => goPanel(i.kind === 'mail' || i.kind === 'calendar' ? 'accounts-setup' : 'world-setup')}>
           {live ? 'Manage' : 'Set up'}
         </Button>
       ) : live ? (
@@ -117,6 +118,9 @@ export function IntegrationsSection() {
           ))}
         </ul>
       </Panel>
+      <div id="accounts-setup" className="scroll-mt-3">
+        <AccountsPanel />
+      </div>
       {world && (
         <div id="world-setup" className="scroll-mt-3">
           <WorldSetup world={world} />

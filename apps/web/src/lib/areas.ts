@@ -4,6 +4,7 @@ import {
   CalendarDays,
   Globe,
   LayoutDashboard,
+  MessagesSquare,
   Settings,
   Wallet,
   type LucideIcon,
@@ -23,13 +24,14 @@ export const AREA: Record<
   world: { label: 'World', text: 'text-world', bg: 'bg-world/12', border: 'border-world/30', dot: 'bg-world', ring: 'ring-world/40', icon: Globe, hex: '#60a5fa' },
 }
 
-export type View = 'today' | Area | 'settings'
+export type View = 'today' | Area | 'communication' | 'settings'
 
 export const VIEWS: Array<{ id: View; label: string; icon: LucideIcon; hint: string }> = [
   { id: 'today', label: 'Today', icon: LayoutDashboard, hint: 'Briefing and what needs you' },
   { id: 'work', label: 'Work', icon: Briefcase, hint: 'Claude sessions, kanban, cost' },
+  { id: 'communication', label: 'Communication', icon: MessagesSquare, hint: 'Gmail and Outlook, prioritised; drafts; quick links' },
   { id: 'brain', label: 'Brain', icon: Brain, hint: 'Second brain: notes, graph, memory' },
-  { id: 'life', label: 'Life', icon: CalendarDays, hint: 'Calendar, inbox, people' },
+  { id: 'life', label: 'Life', icon: CalendarDays, hint: 'Calendar and people' },
   { id: 'money', label: 'Money (Atlas)', icon: Wallet, hint: 'Net worth, budget, bills' },
   { id: 'world', label: 'World', icon: Globe, hint: 'News and world overview' },
   { id: 'settings', label: 'Settings', icon: Settings, hint: 'Persona, trust, privacy' },

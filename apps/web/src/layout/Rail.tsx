@@ -10,6 +10,7 @@ const ACTIVE_COLOR: Record<View, string> = {
   life: AREA.life.text + ' ' + AREA.life.bg,
   money: AREA.money.text + ' ' + AREA.money.bg,
   world: AREA.world.text + ' ' + AREA.world.bg,
+  communication: 'text-comms bg-comms/12',
   settings: 'text-fg bg-tint/10',
 }
 
@@ -27,7 +28,7 @@ export function Rail() {
         work: d.sessions.filter((x) => needsYouStatuses.includes(x.status)).length,
         brain: d.proposals.filter((p) => p.status === 'pending').length,
         // A reply is "handled" once its draft approval is decided; threads without a draft stay open.
-        life: d.mail.filter((m) => {
+        communication: d.mail.filter((m) => {
           if (m.triage !== 'needs_reply') return false
           const ap = m.approvalId ? d.approvals.find((a) => a.id === m.approvalId) : undefined
           return !ap || ap.status === 'pending'

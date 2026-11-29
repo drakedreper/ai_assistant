@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Reloads itself so an open tab shows each update Claude writes into the data block below. -->
+<meta http-equiv="refresh" content="120">
+<title>Athena: build progress</title>
+<style>
+  :root {
+    --canvas: #f5f6fa; --surface: #ffffff; --tint: rgb(15 23 42 / 0.04); --tint2: rgb(15 23 42 / 0.07);
+    --line: rgb(15 23 42 / 0.09); --line-strong: rgb(15 23 42 / 0.16);
+    --fg: #131a2c; --muted: #4a5470; --faint: #737c98;
+    --mira: #c2255c; --work: #0f766e; --brain: #6d28d9; --life: #c2410c; --money: #a16207; --world: #1d4ed8; --comms: #0e7490;
+    --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    --radius: 14px; --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.06);
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; background: var(--canvas); color: var(--fg); font: 14px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 32px 24px 72px; }
+  h1 { font-size: 28px; line-height: 1.15; margin: 8px 0 6px; letter-spacing: -0.01em; }
+  h2 { font-size: 17px; margin: 0 0 12px; }
+  p { margin: 0 0 8px; }
+  .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  section { margin-top: 28px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px 20px; }
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g2 { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+  @media (max-width: 900px) { .g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g2 { grid-template-columns: 1fr; } }
+  .stat { font-size: 30px; font-weight: 650; line-height: 1.05; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .stat small { font-size: 14px; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+  .badge { display: inline-flex; align-items: center; border-radius: 6px; padding: 1px 8px; font-size: 11px; font-weight: 650; line-height: 18px; white-space: nowrap; }
+  .b-done { color: var(--ok); background: rgb(21 128 61 / 0.1); }
+  .b-active { color: var(--comms); background: rgb(14 116 144 / 0.1); }
+  .b-next { color: var(--world); background: rgb(29 78 216 / 0.08); }
+  .b-planned { color: var(--muted); background: var(--tint2); }
+  .b-you { color: var(--warn); background: rgb(180 83 9 / 0.1); }
+
+  /* bars */
+  .track { position: relative; height: 10px; border-radius: 999px; background: var(--tint2); overflow: hidden; }
+  .fill { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--c, var(--ok)); }
+  .fill.live { background-image: linear-gradient(45deg, rgb(255 255 255 / 0.28) 25%, transparent 25%, transparent 50%, rgb(255 255 255 / 0.28) 50%, rgb(255 255 255 / 0.28) 75%, transparent 75%); background-size: 16px 16px; animation: move 1.2s linear infinite; }
+  @keyframes move { to { background-position: 16px 0; } }
+  @media (prefers-reduced-motion: reduce) { .fill.live { animation: none; } }
+  .overall { display: flex; gap: 3px; height: 18px; margin: 14px 0 8px; }
+  .seg { position: relative; height: 100%; background: var(--tint2); border-radius: 5px; overflow: hidden; }
+  .seg .fill { border-radius: 0; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; }
+
+  /* phases */
+  .phase { display: grid; grid-template-columns: 34px minmax(0, 1fr) 150px; gap: 14px; align-items: start; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .phase:last-child { border-bottom: 0; }
+  .num { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #fff; background: var(--c); }
+  .phase h3 { font-size: 15px; margin: 2px 0 2px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .phase .what { color: var(--muted); font-size: 13px; margin: 0 0 8px; }
+  .phase .time { text-align: right; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .phase .time b { display: block; font-size: 15px; color: var(--fg); }
+  details { margin-top: 8px; font-size: 13px; }
+  summary { cursor: pointer; color: var(--muted); }
+  details ul { margin: 6px 0 0; padding-left: 18px; } details li { margin: 2px 0; }
+
+  /* checklist */
+  ul.steps { list-style: none; margin: 10px 0 0; padding: 0; }
+  ul.steps li { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  ul.steps li:last-child { border-bottom: 0; }
+  .mark { width: 18px; flex: none; text-align: center; font-weight: 700; }
+  .s-done .mark { color: var(--ok); } .s-done span.t { color: var(--muted); }
+  .s-active .mark { color: var(--comms); } .s-active span.t { font-weight: 600; }
+  .s-todo .mark { color: var(--faint); }
+  .s-you .mark { color: var(--warn); }
+  .mins { margin-left: auto; color: var(--faint); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  tr:last-child td { border-bottom: 0; }
+  td.when { white-space: nowrap; color: var(--faint); font-variant-numeric: tabular-nums; width: 1%; }
+  .note { border: 1px solid rgb(29 78 216 / 0.2); background: rgb(29 78 216 / 0.05); color: #1e3a8a; border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-top: 14px; }
+  code { font: 12px var(--mono); background: var(--tint2); padding: 1px 5px; border-radius: 5px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><p class="faint">Loading...</p></div>
+
+<!--
+  DATA: Claude edits only this block. Times are local (W. Europe). Estimates are Claude's build time in clock hours
+  while working, calibrated on the real pace (Phase 1 took about 1.3 h, Phase 2 about 1.8 h); waiting for you is not
+  counted. "pct" is the share of a phase's work that is done.
+-->
+<script type="application/json" id="progress-data">
+{
+  "updated": "2026-11-29T21:12:00+01:00",
+  "updateEveryMin": 30,
+  "now": {
+    "phase": 2,
+    "title": "Final verification of Phase 2, then commit and push",
+    "steps": [
+      { "t": "Gmail and Google Calendar: sign-in (PKCE), sync, threads on demand, drafts", "s": "done" },
+      { "t": "Outlook.com mail and calendar through Microsoft Graph", "s": "done" },
+      { "t": "Communication tab: prioritised inbox, overview, filters, thread pane, quick links, VIPs", "s": "done" },
+      { "t": "Settings: mail and calendar accounts panel", "s": "done" },
+      { "t": "Browser check on your PC, light and dark: 4 issues found and fixed", "s": "done" },
+      { "t": "Her mail and calendar tools say \"not available yet\" once a real mailbox is connected", "s": "done" },
+      { "t": "Independent security review: 6 findings fixed, 13 of 13 mutation checks caught", "s": "done" },
+      { "t": "Setup guide (docs/ACCOUNTS-SETUP.md), privacy map, READMEs", "s": "done" },
+      { "t": "Full verification run (typecheck, all tests, build, browser checks)", "s": "active", "min": 12 },
+      { "t": "Commit and push Phase 2", "s": "todo", "min": 5 },
+      { "t": "You: create the Google Cloud client and the Azure registration (I guide you)", "s": "you", "min": 30 },
+      { "t": "Real sign-in test with your Gmail and Outlook.com", "s": "todo", "min": 15 }
+    ]
+  },
+  "phases": [
+    { "n": 1, "name": "Foundation", "c": "--work", "status": "done", "pct": 100, "est": [1.3, 1.3], "spent": 1.3,
+      "what": "Light theme, app login (password and Windows Hello), API key in Windows Credential Manager, the real-Claude switch, the IBKR connector, a turn cap per message.",
+      "left": [], "you": ["Try a Windows Hello passkey once at the PC (optional)"] },
+    { "n": 2, "name": "Email, calendar and the Communication tab", "c": "--comms", "status": "active", "pct": 90, "est": [1.8, 2.2], "spent": 1.8,
+      "what": "Gmail, Google Calendar, Outlook.com mail and calendar; one prioritised inbox; replies saved as drafts (never sent).",
+      "left": ["Verification run, commit and push", "Real sign-in test after your registrations"],
+      "you": ["Google Cloud OAuth client, Desktop app (about 15 min)", "Azure app registration for personal accounts (about 15 min)", "Sign in to both on their consent screens (about 5 min)"] },
+    { "n": 3, "name": "Money: Atlas sidecar and IBKR", "c": "--money", "status": "next", "pct": 0, "est": [2, 3],
+      "what": "The daemon starts Atlas's backend and reads it (read-only); Money tab with real numbers; IBKR positions; Atlas's own screens inside the app.",
+      "left": ["Spike: start Atlas from its venv, embed its screens", "Adapter and contract tests", "Money tab real", "IBKR positions and P&L, watchlist on World"],
+      "you": ["Close Atlas.exe while the sidecar runs", "Confirm the Atlas folder"] },
+    { "n": 4, "name": "Athena in the living room, voice", "c": "--mira", "status": "planned", "pct": 0, "est": [4, 6],
+      "what": "Athena's VRM with clothes, the Neumoon living room exported to GLB, expressions and gaze, her voice (ZONOS3) and speech-to-text (Whisper on the GPU).",
+      "left": ["Spike: export the living room from Unity with its lighting", "VRM loader, room, camera, hotspots", "Voice out with lip sync", "Speech in: push to talk, then hands-free"],
+      "you": ["Keep Docker Desktop running (voice and speech-to-text)", "Unity installed for the room export", "Try the voice and the frame rate at the PC"] },
+    { "n": 5, "name": "Independent second brain", "c": "--brain", "status": "planned", "pct": 0, "est": [2.5, 3.5],
+      "what": "A markdown vault with layers, links, history and search; real brain tools; daily notes, capture, nightly consolidation and proposals.",
+      "left": ["Vault service, index and history", "Brain tab real", "Capture and consolidation"],
+      "you": ["Pick the vault folder (default D:\\Mira\\brain)"] },
+    { "n": 6, "name": "One brain, continuous assistant", "c": "--world", "status": "planned", "pct": 0, "est": [2.5, 3.5],
+      "what": "One Secretary with real tools for every area, a tool-less Reader for mail, a scheduler (briefing, triage, review), notifications and quiet hours.",
+      "left": ["Real tool bindings", "Reader lane", "Scheduler and briefing", "Notifications"],
+      "you": ["Decide on background jobs under the subscription login (off by default)"] },
+    { "n": 7, "name": "Polish, install, final review", "c": "--life", "status": "planned", "pct": 0, "est": [2, 3],
+      "what": "Empty, loading and error states everywhere, accessibility, speed; installable app window; autostart; backups; the full end-to-end run and a final security review.",
+      "left": ["Best-practice pass", "PWA and autostart", "Backups and a restore drill", "Final review package"],
+      "you": ["Install the app in Edge or Chrome", "Allow autostart at logon"] }
+  ],
+  "log": [
+    { "at": "2026-11-29T21:12:00+01:00", "text": "Progress page created; updates every 30 minutes while the session is open, and when you ask." },
+    { "at": "2026-11-29T21:06:00+01:00", "text": "All 6 security-review findings fixed with tests; 10 of 10 mutation checks caught, plus 3 for the browser checks." },
+    { "at": "2026-11-29T20:30:00+01:00", "text": "Communication tab checked in Chrome on your PC: counters, ordering, thread scrolling and setup hints fixed." },
+    { "at": "2026-11-29T19:52:00+01:00", "text": "Phase 1 committed and pushed (95c0cc7)." },
+    { "at": "2026-11-29T18:43:00+01:00", "text": "Live World (real weather and news) and the 7-phase plan committed (d221740)." }
+  ]
+}
+</script>
+
+<script>
+(function () {
+  const D = JSON.parse(document.getElementById('progress-data').textContent)
+  const el = (tag, attrs, ...kids) => {
+    const e = document.createElement(tag)
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === 'style') e.setAttribute('style', v)
+      else if (k === 'class') e.className = v
+      else e.setAttribute(k, v)
+    }
+    for (const k of kids.flat()) if (k !== null && k !== undefined && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)))
+    return e
+  }
+  const mid = (p) => (p.est[0] + p.est[1]) / 2
+  const fmtH = (h) => (h < 1 ? `${Math.round(h * 60)} min` : `${+h.toFixed(1)} h`)
+  const range = (lo, hi) => (Math.abs(hi - lo) < 0.25 ? fmtH(lo) : `${fmtH(lo)} to ${fmtH(hi)}`)
+  const time = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  const clock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+  const total = D.phases.reduce((a, p) => a + mid(p), 0)
+  const done = D.phases.reduce((a, p) => a + (mid(p) * p.pct) / 100, 0)
+  const overallPct = Math.round((done / total) * 100)
+  const leftLo = D.phases.reduce((a, p) => a + p.est[0] * (1 - p.pct / 100), 0)
+  const leftHi = D.phases.reduce((a, p) => a + p.est[1] * (1 - p.pct / 100), 0)
+  const phasesDone = D.phases.filter((p) => p.status === 'done').length
+  const youMin = D.now.steps.filter((s) => s.s === 'you').reduce((a, s) => a + (s.min || 0), 0)
+  const youOpen = D.phases.reduce((a, p) => a + (p.status === 'done' ? 0 : p.you.length), 0)
+  const cur = D.phases.find((p) => p.n === D.now.phase)
+  const updated = new Date(D.updated)
+  const next = new Date(updated.getTime() + D.updateEveryMin * 60000)
+  const stale = Date.now() - updated.getTime() > (D.updateEveryMin + 15) * 60000
+
+  const status = { done: ['Done', 'b-done'], active: ['In progress', 'b-active'], next: ['Next', 'b-next'], planned: ['Planned', 'b-planned'] }
+  const bar = (pct, c, live) => el('div', { class: 'track' }, el('div', { class: `fill${live ? ' live' : ''}`, style: `width:${pct}%;--c:var(${c})` }))
+
+  const app = document.getElementById('app')
+  app.replaceChildren(
+    el('div', { class: 'kicker' }, 'Athena · build progress'),
+    el('h1', {}, `Phase ${cur.n} of ${D.phases.length}: ${cur.name}`),
+    el('p', { class: 'muted' },
+      `Updated ${time(D.updated)}. `,
+      stale ? el('b', { style: 'color:var(--warn)' }, 'This is older than the 30-minute schedule: the Claude session may be closed. ') : `Next automatic update around ${clock(next)}. `,
+      'Ask any time for an update. This page reloads itself every 2 minutes.'),
+
+    el('section', {},
+      el('div', { class: 'card' },
+        el('div', { style: 'display:flex;align-items:baseline;gap:12px;flex-wrap:wrap' },
+          el('span', { class: 'stat' }, `${overallPct}%`),
+          el('span', { class: 'muted' }, 'of the whole plan, weighted by estimated work')),
+        el('div', { class: 'overall', role: 'img', 'aria-label': `Overall ${overallPct} percent` },
+          D.phases.map((p) => el('div', { class: 'seg', style: `flex:${mid(p)}`, title: `Phase ${p.n}: ${p.name}, ${p.pct}%` },
+            el('div', { class: `fill${p.status === 'active' ? ' live' : ''}`, style: `width:${p.pct}%;--c:var(${p.c})` })))),
+        el('div', { class: 'legend' }, D.phases.map((p) => el('span', {}, el('i', { style: `background:var(${p.c})` }), `${p.n} ${p.name}`))),
+        el('div', { class: 'grid g4', style: 'margin-top:18px' },
+          el('div', {}, el('div', { class: 'kicker' }, 'Phases done'), el('div', { class: 'stat' }, `${phasesDone}`, el('small', {}, ` of ${D.phases.length}`))),
+          el('div', {}, el('div', { class: 'kicker' }, 'Build time left'), el('div', { class: 'stat' }, range(leftLo, leftHi).replace(' to ', '–'))),
+          el('div', {}, el('div', { class: 'kicker' }, 'Current phase'), el('div', { class: 'stat' }, `${cur.pct}%`, el('small', {}, ` · ${range(cur.est[0] * (1 - cur.pct / 100), cur.est[1] * (1 - cur.pct / 100))} left`))),
+          el('div', {}, el('div', { class: 'kicker' }, 'Waiting on you'), el('div', { class: 'stat' }, `${youMin} min`, el('small', {}, ` now · ${youOpen} tasks in all`)))),
+        el('div', { class: 'note' }, 'Time estimates are Claude\'s working time while a session runs, based on the real pace so far (Phase 1 took about 1.3 h, Phase 2 about 1.8 h). Time spent waiting for you, for sessions to resume, or on the GPU and voice checks at the PC is not included. Phase 4 is the least certain.'))),
+
+    el('section', { class: 'grid g2' },
+      el('div', { class: 'card' },
+        el('h2', {}, 'Now'),
+        el('p', { style: 'margin:0 0 6px;font-weight:600' }, D.now.title),
+        (() => {
+          const s = D.now.steps
+          const pct = Math.round((s.filter((x) => x.s === 'done').length / s.length) * 100)
+          return el('div', {}, bar(pct, cur.c, true), el('div', { class: 'faint', style: 'font-size:12px;margin-top:4px' }, `${s.filter((x) => x.s === 'done').length} of ${s.length} steps done`))
+        })(),
+        el('ul', { class: 'steps' }, D.now.steps.map((x) =>
+          el('li', { class: `s-${x.s}` },
+            el('span', { class: 'mark', 'aria-hidden': 'true' }, x.s === 'done' ? '\u2713' : x.s === 'active' ? '\u25B6' : x.s === 'you' ? '!' : '\u25CB'),
+            el('span', { class: 't' }, x.t),
+            x.min ? el('span', { class: 'mins' }, `~${x.min} min`) : null)))),
+      el('div', { class: 'card' },
+        el('h2', {}, 'Only you can do'),
+        el('ul', { class: 'steps' }, D.phases.filter((p) => p.status !== 'done' && p.you.length).flatMap((p) => p.you.map((y) =>
+          el('li', { class: 's-you' }, el('span', { class: 'mark' }, '!'), el('span', { class: 't' }, y), el('span', { class: 'mins' }, `Phase ${p.n}`))))),
+        el('h2', { style: 'margin-top:20px' }, 'Recent'),
+        el('table', {}, el('tbody', {}, D.log.slice(0, 8).map((l) => el('tr', {}, el('td', { class: 'when' }, time(l.at)), el('td', {}, l.text))))))),
+
+    el('section', {},
+      el('div', { class: 'card' },
+        el('h2', {}, 'Phases'),
+        D.phases.map((p) => {
+          const [label, cls] = status[p.status]
+          const leftH = [p.est[0] * (1 - p.pct / 100), p.est[1] * (1 - p.pct / 100)]
+          return el('div', { class: 'phase' },
+            el('div', { class: 'num', style: `--c:var(${p.c})` }, String(p.n)),
+            el('div', {},
+              el('h3', {}, p.name, el('span', { class: `badge ${cls}` }, label), p.you.length && p.status !== 'done' ? el('span', { class: 'badge b-you' }, `${p.you.length} for you`) : null),
+              el('p', { class: 'what' }, p.what),
+              bar(p.pct, p.c, p.status === 'active'),
+              (p.left.length || p.you.length) ? el('details', p.status === 'active' ? { open: '' } : {},
+                el('summary', {}, 'What is left'),
+                p.left.length ? el('ul', {}, p.left.map((x) => el('li', {}, x))) : null,
+                p.you.length ? el('ul', {}, p.you.map((x) => el('li', { style: 'color:var(--warn)' }, `You: ${x}`))) : null) : null),
+            el('div', { class: 'time' },
+              el('b', {}, `${p.pct}%`),
+              p.status === 'done' ? `took ${fmtH(p.spent)}` : p.spent ? `${fmtH(p.spent)} so far · ${range(leftH[0], leftH[1])} left` : `est. ${range(p.est[0], p.est[1])}`))
+        }))),
+  )
+})()
+</script>
+</body>
+</html>

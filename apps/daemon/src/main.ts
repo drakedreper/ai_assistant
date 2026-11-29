@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createBudgetGuard, createFakeBackend, createMockToolBindings, createSdkBackend, createSecretaryLane, createSwitchableBackend } from '@ai-assistant/agent-core'
+import { guardSampleAccountTools } from './accounts/toolGuard'
 import { createDaemon } from './app'
 import { formatBanner } from './banner'
 import { ConfigError, describeConfig, loadConfig } from './config'
@@ -48,9 +49,10 @@ async function main(): Promise<void> {
     // The stage tools (outfit, scene, gesture, camera, memory, state) join the lane's tools; the lane filters by lane and tier.
     // Her persistent character memory goes into the persona prompt too, for the cloud audience only (never private or sensitive items).
     // The backend is chosen when each conversation opens (Settings can switch between the stand-in and real Claude).
-    lane: (ctx, { stageTools, memoryDigest }) =>
+    // With a real mail account connected, the sample mail, calendar and contacts tools say they are not wired yet.
+    lane: (ctx, { stageTools, memoryDigest, accountsLive }) =>
       createSecretaryLane(
-        { ...ctx, backend: createSwitchableBackend(backends, () => ctx.getClaude().backend ?? config.backend), tools: [...tools, ...stageTools] },
+        { ...ctx, backend: createSwitchableBackend(backends, () => ctx.getClaude().backend ?? config.backend), tools: [...guardSampleAccountTools(tools, accountsLive), ...stageTools] },
         { digest: memoryDigest, conversation: config.conversation },
       ),
   })

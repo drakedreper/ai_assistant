@@ -22,7 +22,7 @@ export interface SecretStore {
   delete(name: SecretName): void
 }
 
-export type SecretName = 'anthropic-api-key'
+export type SecretName = 'anthropic-api-key' | 'google-refresh-token' | 'microsoft-refresh-token' | 'google-client-secret'
 
 export class SecretStoreError extends Error {
   override name = 'SecretStoreError'

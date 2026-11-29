@@ -13,6 +13,9 @@ export function classify(path: string): RouteClass {
   // Open (no cookie): the one-time code exchange and the sign-in routes. Host and Origin are still checked, and a POST needs
   // the daemon's own Origin and a JSON body, so another site cannot sign anyone in or probe passwords.
   if (OPEN_AUTH_ROUTES.has(path)) return 'exchange'
+  // The OAuth redirect back from Google or Microsoft: a top-level navigation, so no cookie arrives (SameSite=Strict). The
+  // route checks the one-time state itself (src/accounts/oauth.ts); only GET is served there.
+  if (path === '/oauth/google/callback' || path === '/oauth/microsoft/callback') return 'exchange'
   if (path === '/api' || path.startsWith('/api/') || path === DaemonRoutes.ws) return 'browser'
   // A plain HTTP request to a terminal socket path needs the cookie like any browser route (the real upgrade is
   // checked in src/terminal/ws.ts, which never goes through this middleware).

@@ -31,6 +31,8 @@ import { registerAuthRoutes } from './auth/routes'
 import { createConnectorsFeature, type ConnectorsFeature } from './connectors/feature'
 import { createOsSecretStore, type SecretStore } from './secrets/store'
 import { createWorldFeature, type WorldFeature } from './world/feature'
+import { createAccountsFeature, type AccountsFeature } from './accounts/feature'
+import type { HttpFetch } from './accounts/http'
 
 /** What a lane needs from the daemon: LaneDeps minus the parts the composition root chooses (backend, tools). */
 export type LaneContext = Omit<LaneDeps, 'backend' | 'tools'>
@@ -43,6 +45,8 @@ export interface LaneExtras {
    * sensitive memories are left out (docs/PRIVACY.md). Undefined while the stage backend is off or nothing is remembered.
    */
   memoryDigest: () => string | undefined
+  /** True while a real Gmail or Outlook.com account is connected: the sample mail, calendar and contacts tools must step aside (`guardSampleAccountTools`). */
+  accountsLive: () => boolean
 }
 
 export interface CreateDaemonOptions {
@@ -68,6 +72,8 @@ export interface CreateDaemonOptions {
   stage?: StageOverrides
   /** Live weather and news: replace the outbound fetch (tests never touch the network) or the refresh interval. */
   world?: { fetch?: FetchLike; intervalMs?: number }
+  /** Google and Microsoft accounts: replace the outbound fetch (tests never touch the network) or the sync intervals. */
+  accounts?: { fetch?: HttpFetch; mailIntervalMs?: number; calendarIntervalMs?: number }
   /** Where Settings keeps the API key. Default: the OS credential store. Tests pass a memory store (never the real one). */
   secrets?: SecretStore
   /** Lists the account's claude.ai connectors. Default: agent-core probeClaudeConnectors with the user's claude program. */
@@ -100,6 +106,8 @@ export interface Daemon {
   readonly connectors: ConnectorsFeature
   /** The backend choice and the API key. */
   readonly claude: ClaudeSettings
+  /** Google and Microsoft accounts: mail, calendars, the Communication tab. */
+  readonly accounts: AccountsFeature
   /** Listen on 127.0.0.1 (config.port, 0 for an ephemeral port), attach the WebSocket hub, start the lane. */
   start(): Promise<StartInfo>
   /** Graceful shutdown: interrupt and stop the lane, stop timers, close sockets, drain hooks, close the DB. */
@@ -147,9 +155,12 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   // logger any more (the one it used knew only the API key): this is the logger of the daemon.
   const secrets = opts.secrets ?? createOsSecretStore()
   const claude = new ClaudeSettings({ config, store, secrets, now })
+  // `accounts` is created further down; until then it has no tokens to mask.
+  let accounts: AccountsFeature | undefined
   const literals = () => {
     const key = claude.apiKey()
-    return [...security.secretLiterals(), ...(key ? [key] : [])]
+    // Plus every Google and Microsoft token and the Google client secret this run has handled.
+    return [...security.secretLiterals(), ...(key ? [key] : []), ...(accounts?.oauth.secretLiterals() ?? [])]
   }
   const log = opts.log ?? createLogger({ level: config.logLevel, literals })
 
@@ -174,7 +185,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   let connectors: ConnectorsFeature | undefined
   let unsubscribeRevoked: (() => void) | undefined
 
-  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
+  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, comms: () => (accounts ? { mail: () => accounts!.service.mail(), calendar: () => accounts!.service.calendar(), snapshot: () => accounts!.service.snapshot((p) => accounts!.oauth.redirectUri(p)) } : undefined), auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
 
   const announceReset = (): void => {
     bus.publishLazy((seq) => ({ type: 'snapshot.reset', snapshot: { ...snapshots.build(), seq } }))
@@ -224,6 +235,21 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   const onOwnedSession = (sessionId: string): void => {
     if (projection.dropSession(sessionId)) announceReset()
   }
+
+  accounts = createAccountsFeature({
+    store,
+    log,
+    now,
+    newId,
+    security,
+    secrets,
+    announceReset,
+    publishSettings: () => commands?.publishSettings(),
+    ...(opts.accounts?.fetch ? { fetch: opts.accounts.fetch } : {}),
+    ...(opts.accounts?.mailIntervalMs !== undefined ? { mailIntervalMs: opts.accounts.mailIntervalMs } : {}),
+    ...(opts.accounts?.calendarIntervalMs !== undefined ? { calendarIntervalMs: opts.accounts.calendarIntervalMs } : {}),
+  })
+  const theAccounts = accounts
 
   connectors = createConnectorsFeature({
     store,
@@ -277,7 +303,11 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     onMemoryForgotten: () => void lane?.startFresh().catch(() => undefined),
     ...(opts.stage ? { overrides: opts.stage } : {}),
   })
-  const theLane: SecretaryLane = typeof opts.lane === 'function' ? opts.lane(laneCtx, { stageTools: stage.toolBindings(), memoryDigest: () => stage?.hub.memoryDigest() }) : opts.lane
+  const theLane: SecretaryLane = typeof opts.lane === 'function' ? opts.lane(laneCtx, {
+          stageTools: stage.toolBindings(),
+          memoryDigest: () => stage?.hub.memoryDigest(),
+          accountsLive: () => (accounts?.service.connectedProviders().length ?? 0) > 0,
+        }) : opts.lane
   lane = theLane
 
   const ctx: DaemonContext = {
@@ -350,6 +380,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   stage.registerRoutes(app)
   world.registerRoutes(app)
   theConnectors.registerRoutes(app)
+  theAccounts.registerRoutes(app)
   registerClaudeRoutes(app, {
     claude,
     store,
@@ -377,6 +408,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     world,
     connectors: theConnectors,
     claude,
+    accounts: theAccounts,
 
     address: () => (server?.address() as AddressInfo | null) ?? undefined,
 
@@ -418,6 +450,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
       stage?.attach(s)
       stage?.start()
       world?.start()
+      accounts?.start()
       hooks.start()
 
       try {
@@ -439,6 +472,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
       unsubscribeRevoked?.()
       hooks.stop()
       await world?.stop().catch(() => undefined)
+      await accounts?.stop().catch(() => undefined)
       // Terminals first: every PTY and its whole process tree is killed before the sockets and the database go away.
       await terminals?.shutdown().catch((err: unknown) => log.warn('terminal shutdown failed', { error: err instanceof Error ? err.message : 'unknown' }))
       // The stage next: its socket is closed (going away) and the mood is saved before the database goes.

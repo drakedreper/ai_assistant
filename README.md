@@ -25,7 +25,7 @@ pnpm --filter @ai-assistant/web build
 pnpm --filter @ai-assistant/daemon start
 ```
 
-The daemon prints a one-time sign-in link (`http://127.0.0.1:7421/?code=...`); open it, then set an app password in Settings, Privacy (and Windows Hello if you like, at `http://localhost:7421`): after that the app shows a login screen instead of needing the link. Settings, Claude connection switches her between the zero-token stand-in and real Claude (your subscription login, or an API key kept in Windows Credential Manager) and lets her use claude.ai connectors such as IBKR (reads freely, alerts with your approval, orders locked). Chat, Work and approvals are then live; Today, Brain, Life and Money still show sample data and say so. World turns live once you set it up in Settings, Integrations, "Live World": real weather for your city (Open-Meteo) and real news (Hacker News and RSS feeds, ranked by your interest words); markets stay sample data. `pnpm --filter @ai-assistant/daemon hooks print` shows the Claude Code hook configuration (it changes nothing). See [apps/daemon/README.md](apps/daemon/README.md).
+The daemon prints a one-time sign-in link (`http://127.0.0.1:7421/?code=...`); open it, then set an app password in Settings, Privacy (and Windows Hello if you like, at `http://localhost:7421`): after that the app shows a login screen instead of needing the link. Settings, Claude connection switches her between the zero-token stand-in and real Claude (your subscription login, or an API key kept in Windows Credential Manager) and lets her use claude.ai connectors such as IBKR (reads freely, alerts with your approval, orders locked). Chat, Work and approvals are then live; Today, Brain and Money still show sample data and say so. Communication (one prioritised inbox across Gmail and Outlook.com, threads as plain text, replies saved as drafts in your own mailbox, never sent) and the calendar in Life turn live once you connect your accounts in Settings, Integrations, with your own Google and Microsoft app registrations ([docs/ACCOUNTS-SETUP.md](docs/ACCOUNTS-SETUP.md), about 10 minutes each). World turns live once you set it up in Settings, Integrations, "Live World": real weather for your city (Open-Meteo) and real news (Hacker News and RSS feeds, ranked by your interest words); markets stay sample data. `pnpm --filter @ai-assistant/daemon hooks print` shows the Claude Code hook configuration (it changes nothing). See [apps/daemon/README.md](apps/daemon/README.md).
 
 ### Or run the backend in Docker
 
@@ -77,7 +77,7 @@ apps/
     src/layout/           Shell, rail, top bar, "her space" column, command palette
     src/room/             The 3D Room (three + react-three-fiber), procedural placeholder character
     src/chat/             Chat panel, composer, push-to-talk UI
-    src/views/            One folder per screen: today, work, brain, life, money, world, settings
+    src/views/            One folder per screen: today, work, communication, brain, life, money, world, settings
     src/state/store.ts    Zustand store; the only place the UI holds app state
     src/api/              ApiClient wiring (index.ts) and the in-memory FixtureClient
     src/components/       Shared UI: Panel, Badge, Gauge, ApprovalCard, NoteChip, SessionMini ...
@@ -113,6 +113,7 @@ The mockup implements it with `FixtureClient` (`apps/web/src/api/fixtureClient.t
 
 | Document | Contents |
 |---|---|
+| [docs/ACCOUNTS-SETUP.md](docs/ACCOUNTS-SETUP.md) | Connecting Gmail and Outlook.com: the Google Cloud and Azure registrations step by step, what is read and kept, troubleshooting |
 | [docs/MIGRATION.md](docs/MIGRATION.md) | The latest build, the common-folder layout, and moving existing Unity work over (`migrate.cmd`) |
 | [docs/UNITY.md](docs/UNITY.md) | The Unity stage: what exists, what is tested, connecting, the content pack |
 | [docs/DOCKER.md](docs/DOCKER.md) | Running the backend in Docker |

@@ -23,6 +23,7 @@ export function LifeView() {
   const mail = useSnap((d) => d.mail)
   const contacts = useSnap((d) => d.contacts)
   const approvals = useSnap((d) => d.approvals)
+  const comms = useSnap((d) => d.comms)
   const now = useStore((s) => s.now)
   const params = useStore((s) => s.viewParams)
   const clearParams = useStore((s) => s.clearParams)
@@ -34,6 +35,11 @@ export function LifeView() {
   // Deep links from other screens: apply once, then clear.
   useEffect(() => {
     if (!params || Object.keys(params).length === 0) return
+    // In the app a thread opens in the Communication tab.
+    if (params.mail && useStore.getState().data?.comms) {
+      useStore.getState().navigate('communication', { mail: params.mail })
+      return
+    }
     const ui = useLife.getState()
     if (params.mail) {
       ui.setMailFilter('all')
@@ -127,8 +133,22 @@ export function LifeView() {
       />
 
       {tab === 'calendar' && <CalendarTab />}
-      {tab === 'inbox' && <InboxTab />}
+      {tab === 'inbox' && (comms ? <MovedToCommunication /> : <InboxTab />)}
       {tab === 'people' && <PeopleTab />}
+    </div>
+  )
+}
+
+/** In the app, mail lives in the Communication tab (both accounts, prioritised); Life keeps the calendar and people. */
+function MovedToCommunication() {
+  const navigate = useStore((s) => s.navigate)
+  return (
+    <div className="glass flex flex-wrap items-center gap-3 p-4">
+      <Inbox className="size-5 text-comms" aria-hidden />
+      <p className="min-w-0 flex-1 text-[13px] text-muted">Mail has its own tab now: Gmail and Outlook.com together, prioritised, with drafts and quick links.</p>
+      <button type="button" onClick={() => navigate('communication')} className="cursor-pointer rounded-lg border border-line-strong px-3 py-1.5 text-[12.5px] font-semibold text-fg transition hover:bg-tint/6">
+        Open Communication
+      </button>
     </div>
   )
 }

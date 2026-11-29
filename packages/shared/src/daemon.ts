@@ -61,6 +61,23 @@ export const DaemonRoutes = {
   connectorsDiscover: '/api/connectors/discover',
   /** PUT {on}: switch a known connector on or off for chat. */
   connector: (key: string) => `/api/connectors/${encodeURIComponent(key)}`,
+  /** PUT {clientId, clientSecret?}: the app registration from Google Cloud or Azure (the secret goes to the credential store). */
+  accountClient: (provider: 'google' | 'microsoft') => `/api/accounts/${provider}/client`,
+  /** POST: start signing in; answers {authUrl} to open in the browser. DELETE /api/accounts/:provider signs out. */
+  accountConnect: (provider: 'google' | 'microsoft') => `/api/accounts/${provider}/connect`,
+  account: (provider: 'google' | 'microsoft') => `/api/accounts/${provider}`,
+  /** GET (no cookie: a redirect from Google or Microsoft): finishes signing in. Checked by the one-time state. */
+  oauthCallback: (provider: 'google' | 'microsoft') => `/oauth/${provider}/callback`,
+  /** POST: sync mail and calendars now. */
+  commsRefresh: '/api/comms/refresh',
+  /** POST: the Communication tab was opened (the "new since last visit" count starts again). */
+  commsVisited: '/api/comms/visited',
+  /** PUT {vips?, quickLinks?}. */
+  commsSettings: '/api/settings/comms',
+  /** GET: the messages of a thread (plain text). */
+  commsThread: (id: string) => `/api/comms/threads/${encodeURIComponent(id)}`,
+  /** POST {body}: save a reply as a DRAFT in Gmail or Outlook (never sent). */
+  commsDraft: (id: string) => `/api/comms/threads/${encodeURIComponent(id)}/draft`,
   /** Embedded terminals (highest-risk surface: see apps/daemon/README.md). All need terminals enabled in Settings. */
   terminals: '/api/terminals',
   terminal: (id: string) => `/api/terminals/${encodeURIComponent(id)}`,
@@ -182,6 +199,19 @@ export const WorldSettingsPatch = z
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'send at least one field' })
 export type WorldSettingsPatch = z.infer<typeof WorldSettingsPatch>
+
+export const AccountClientRequest = z.object({ clientId: z.string().min(8).max(200), clientSecret: z.string().min(8).max(200).optional() }).strict()
+export const CommsSettingsPatch = z
+  .object({
+    vips: z.array(z.string().min(3).max(120)).max(100).optional(),
+    quickLinks: z.array(z.object({ id: z.string().min(1).max(40), label: z.string().min(1).max(40), url: z.string().max(500) })).max(20).optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: 'send at least one field' })
+export const DraftRequest = z.object({ body: z.string().min(1).max(20_000) }).strict()
+/** `to`: who the draft is addressed to (the sender's Reply-To when there is one), so the owner sees it before sending. */
+export const DraftResponse = z.object({ ok: z.literal(true), webLink: z.string().optional(), to: z.string().max(320).optional() })
+export type DraftResponse = z.infer<typeof DraftResponse>
 
 export const ClaudeBackendRequest = z.object({ backend: z.enum(['fake', 'sdk']) }).strict()
 /** Format checked by the daemon (sk-ant-...); the schema only bounds the size. */

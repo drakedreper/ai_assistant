@@ -7,6 +7,7 @@ import { SettingsView } from '../views/settings'
 import { TodayView } from '../views/today'
 import { WorkView } from '../views/work'
 import { WorldView } from '../views/world'
+import { CommunicationView } from '../views/communication'
 import { CommandPalette } from './CommandPalette'
 import { ConnectionBanner, useLinkDown } from './ConnectionBanner'
 import { HerSpace, MiniDock } from './HerSpace'
@@ -38,6 +39,7 @@ function Stage() {
     case 'life': return <LifeView />
     case 'money': return <MoneyView />
     case 'world': return <WorldView />
+    case 'communication': return <CommunicationView />
     case 'settings': return <SettingsView />
   }
 }

@@ -443,6 +443,40 @@ try {
   })
   await shot('signed-in today')
 
+  // ---------------------------------------------------------------- 1b. Communication with no account connected
+  log('\n-- Communication, no account connected')
+  await nav('Communication')
+  await page.getByRole('heading', { name: 'Communication' }).waitFor({ timeout: 10_000 })
+  await check('Communication without an account: sample label, a connect button, and counters that match the sample list', async () => {
+    const main = page.locator('main')
+    if (!(await main.getByText('Sample data', { exact: true }).isVisible())) throw new Error('no "Sample data" label')
+    if (!(await main.getByRole('button', { name: 'Connect Gmail or Outlook' }).isVisible())) throw new Error('no connect button')
+    const tile = Number(await page.getByTestId('comms-tile-needs-reply').innerText())
+    await main.getByRole('tablist', { name: 'Filter threads' }).getByRole('tab', { name: 'Reply', exact: true }).click()
+    const listed = await main.locator('ol[aria-label="Threads"] > li').count()
+    if (tile === 0 || tile !== listed) throw new Error(`tile says ${tile}, the Reply filter lists ${listed}`)
+    return `${tile} need a reply`
+  })
+  await check('Communication: the priority list starts with a thread that needs a reply, and an opened thread scrolls into view', async () => {
+    const main = page.locator('main')
+    await main.getByRole('tablist', { name: 'Filter threads' }).getByRole('tab', { name: 'Priority', exact: true }).click()
+    const rows = main.locator('ol[aria-label="Threads"] > li')
+    const first = await rows.first().innerText()
+    if (!first.includes('Needs reply')) throw new Error(`first row: ${first.replace(/\s+/g, ' ').slice(0, 120)}`)
+    // A laptop-sized window: the list and the thread stack in one column, so the pane opens below the list.
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.waitForTimeout(300)
+    await rows.nth(1).locator('button').click()
+    const pane = main.getByRole('button', { name: 'Close the thread' })
+    await until('the thread pane is in view', async () => {
+      const b = await pane.boundingBox()
+      const vh = page.viewportSize().height
+      return !!b && b.y >= 0 && b.y < vh
+    }, { timeout: 5_000 }).finally(() => page.setViewportSize({ width: 1600, height: 900 }))
+    await pane.click()
+  })
+  await shot('communication sample')
+
   // ---------------------------------------------------------------- 2. Work starts empty
   log('\n-- Work, before any hook')
   await nav('Work')

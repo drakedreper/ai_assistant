@@ -18,6 +18,9 @@ import type {
   WorldSettings,
   WorldSnapshot,
   ConnectorsSnapshot,
+  CalendarEvent,
+  CommsSnapshot,
+  MailThread,
 } from '@ai-assistant/shared'
 import { buildSnapshot, dateOnly } from '@ai-assistant/shared/fixtures'
 import { SDK_VERSION, type DaemonConfig } from './config'
@@ -97,6 +100,8 @@ export interface SnapshotDeps {
   connectors?: () => { snapshot(): ConnectorsSnapshot } | undefined
   /** Sign-in state for Settings (password set, passkey labels). */
   auth?: () => SettingsSnapshot['auth']
+  /** Google and Microsoft accounts: live mail and calendars (null while nothing is connected) and the Communication tab. */
+  comms?: () => { mail(): MailThread[] | null; calendar(): CalendarEvent[] | null; snapshot(): CommsSnapshot } | undefined
 }
 
 function addInto(into: Record<string, number>, from: Record<string, number>): void {
@@ -219,7 +224,7 @@ export class SnapshotBuilder {
     return {
       persona: this.persona(fx.settings.persona),
       claude: this.claude(),
-      integrations: world ? world.integrations(integrations) : integrations,
+      integrations: this.commsIntegrations(world ? world.integrations(integrations) : integrations),
       ...(world ? { world: world.settings() } : {}),
       ...(this.deps.connectors?.() ? { connectors: this.deps.connectors()!.snapshot() } : {}),
       ...(this.deps.auth ? { auth: this.deps.auth() } : {}),
@@ -231,6 +236,24 @@ export class SnapshotBuilder {
       terminals: { enabled: this.deps.terminals?.()?.enabled() ?? store.kvGet<boolean>(KV.terminals) === true },
       ...(config.demo && fx.settings.vault ? { vault: fx.settings.vault } : {}),
     }
+  }
+
+  /** The mail and calendar rows in Settings, Integrations, from the real account state (daemon mode). */
+  private commsIntegrations(list: IntegrationStatus[]): IntegrationStatus[] {
+    const comms = this.deps.comms?.()
+    if (!comms) return list
+    const accounts = comms.snapshot().accounts
+    const connected = accounts.filter((a) => a.state === 'connected' || a.state === 'error')
+    const ready = accounts.some((a) => a.state === 'needs_signin')
+    const who = connected.map((a) => a.email ?? (a.provider === 'google' ? 'Google' : 'Microsoft')).join(', ')
+    const state: IntegrationStatus['state'] = connected.length ? 'connected' : ready ? 'needs_auth' : 'off'
+    const problem = connected.find((a) => a.error)?.error
+    const leaves = 'Nothing to the cloud: mail and events are fetched from Google and Microsoft to this PC. Nothing goes to Claude: she cannot read your mail or calendar in this version'
+    return list.map((i) => {
+      if (i.id === 'int-mail') return { ...i, name: 'Mail (Gmail, Outlook.com)', state, detail: connected.length ? (problem ? `${who}. Last sync failed: ${problem}` : `${who}; prioritised in Communication; drafts only, never sent`) : 'Connect Gmail or Outlook.com below.', dataLeaves: leaves }
+      if (i.id === 'int-cal') return { ...i, name: 'Calendar (Google, Outlook)', state, detail: connected.length ? `${who}; shown in Life and Today` : 'Connect Google or Microsoft below.', dataLeaves: leaves }
+      return i
+    })
   }
 
   /** Fixture proposals with the user's decisions applied. */
@@ -306,11 +329,16 @@ export class SnapshotBuilder {
     const world = this.deps.world?.()
     // World counts as real once weather or news is live; its cards still mark any part that is sample data (markets).
     const worldLive = world?.anyLive() ?? false
+    const comms = this.deps.comms?.()
+    const liveMail = comms?.mail() ?? null
+    const liveCalendar = comms?.calendar() ?? null
+    // Life counts as real once a calendar is connected; its People tab still says it is sample data.
+    const lifeLive = liveCalendar !== null
     return {
       now: now().toISOString(),
       seq: bus.latestSeq,
       // Chat, Work and approvals are real. Everything below still comes from mock providers until Phase 2.
-      mockSections: worldLive ? ['briefing', 'brain', 'life', 'money'] : ['briefing', 'brain', 'life', 'money', 'world'],
+      mockSections: (['briefing', 'brain', 'life', 'money', 'world'] as const).filter((s) => !(s === 'world' && worldLive) && !(s === 'life' && lifeLive)),
       briefing: fx.briefing,
       learned: this.learned(fx),
       chat: store.recentChat(200),
@@ -324,11 +352,12 @@ export class SnapshotBuilder {
       notes: fx.notes,
       proposals: this.proposals(fx),
       memory: fx.memory,
-      calendar: fx.calendar,
-      mail: fx.mail,
+      calendar: liveCalendar ?? fx.calendar,
+      mail: liveMail ?? fx.mail,
       contacts: fx.contacts,
       finance: fx.finance,
       world: world ? world.compose(fx.world) : fx.world,
+      ...(comms ? { comms: comms.snapshot() } : {}),
       terminals: this.deps.terminals?.()?.list() ?? [],
       // The live 3D assistant backend: the characters, her wardrobe, the scene, her mood and the attached stage.
       ...(this.deps.stage?.() ? { stage: this.deps.stage()!.snapshot() } : {}),
