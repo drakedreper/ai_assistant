@@ -158,6 +158,16 @@
   footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
   .next { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; background: linear-gradient(135deg, rgb(194 37 92 / 0.07), rgb(29 78 216 / 0.06)); border: 1px solid rgb(194 37 92 / 0.18); border-radius: 16px; padding: 18px 20px; }
   .next .big { font-size: 17px; font-weight: 650; }
+  /* ---------- update 29 Nov: waves timeline and matrix ---------- */
+  .waves { display: grid; gap: 8px; }
+  .wave-row { display: grid; grid-template-columns: 260px minmax(0, 1fr) 90px; gap: 12px; align-items: center; font-size: 13px; }
+  .wave-track { position: relative; height: 14px; border-radius: 7px; background: var(--tint2); overflow: hidden; }
+  .wave-track i { position: absolute; top: 0; bottom: 0; }
+  .w-solid { background: var(--comms); border-radius: 7px 0 0 7px; }
+  .w-ext { background: rgb(14 116 144 / 0.32); border-radius: 0 7px 7px 0; }
+  table.matrix td { font-size: 12.5px; min-width: 150px; }
+  table.matrix td:first-child { min-width: 130px; white-space: nowrap; }
+  @media (max-width: 760px) { .wave-row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -166,14 +176,207 @@
   <!-- ===================================================== header -->
   <header>
     <div class="chips">
-      <span class="chip"><span class="dot" style="color:var(--warn)"></span><b>Draft for your review</b></span>
+      <span class="chip"><span class="dot" style="color:var(--warn)"></span><b>Updated: parallel plan for phases 4&ndash;6, waiting for your go</b></span>
       <span class="chip">29 Nov 2026</span>
+      <span class="chip"><span class="dot" style="color:var(--ok)"></span>Phases 1 and 2 done</span>
       <span class="chip">Branch <code>claude/funny-allen-fpoupb</code></span>
-      <span class="chip">Nothing is built yet: this page only</span>
     </div>
     <h1>Athena: the finished assistant and dashboard</h1>
     <p class="lede">The frame, layout and idea stay. What changes: a light theme, real connectors and real numbers on every tab, a new Communication tab, Atlas inside the app, IBKR, a deeper second brain, Athena in her living room inside the assistant window, real voice from your Speechmodels work, one brain behind everything, login, and an installable app. Seven phases, each tested on this PC before the next starts.</p>
   </header>
+
+  <!-- ===================================================== update 29 Nov: parallel phases 4, 5, 6 -->
+  <section aria-labelledby="update" style="margin-top:28px">
+    <div class="section-head"><h2 id="update">Update, 29 Nov: phases 4, 5 and 6 built in parallel</h2><p>Your request: work on 4, 5 and 6 together with subagents, keep an enterprise standard for backend and setup, minimal polish at the end. Mapped, designed and critiqued by six planning agents; nothing below is built yet.</p></div>
+
+    <div class="grid g4">
+      <div class="card key">
+        <span class="kicker">Build time, parallel</span>
+        <div class="stat">10&ndash;14 h</div>
+        <p class="muted" style="margin-top:8px">Claude's working time in 5 waves, about 1.5&times; faster than one after another. Waiting for you is not counted.</p>
+      </div>
+      <div class="card key">
+        <span class="kicker">One after another</span>
+        <div class="stat">14&ndash;22 h</div>
+        <p class="muted" style="margin-top:8px">The same work without parallel builders. Calibrated on Phase 1 (1.3 h) and Phase 2 (about 2 h).</p>
+      </div>
+      <div class="card key">
+        <span class="kicker">Builders at once</span>
+        <div class="stat">up to 7</div>
+        <p class="muted" style="margin-top:8px">Subagents in their own git worktrees. More would not shorten the critical path (voice).</p>
+      </div>
+      <div class="card key">
+        <span class="kicker">Your time</span>
+        <div class="stat">about 80 min</div>
+        <p class="muted" style="margin-top:8px">Spread over the waves: approvals, Docker and Unity, picking a voice and a vault folder, a voice test at the PC.</p>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h3>Where things stand</h3>
+        <table>
+          <tbody>
+            <tr><td><span class="badge b-ok">Done</span></td><td><b>Phase 1</b> Foundation &middot; login, key store, real Claude, IBKR connector</td></tr>
+            <tr><td><span class="badge b-ok">Done</span></td><td><b>Phase 2</b> Gmail and Google Calendar live on your PC, Communication tab, inbox on Life. Outlook.com when you want it.</td></tr>
+            <tr><td><span class="badge b-neutral">Parked</span></td><td><b>Phase 3</b> Atlas inside the app, until the app is finished. Atlas fixes run on the side (rebuilt today; push on hold).</td></tr>
+            <tr><td><span class="badge b-info">Next</span></td><td><b>Phases 4, 5, 6</b> in parallel waves (below)</td></tr>
+            <tr><td><span class="badge b-neutral">Minimal</span></td><td><b>Phase 7</b> only the polish the new parts need; the rest later</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>How the parallel build works</h3>
+        <ul class="ticks">
+          <li><b>Contracts first.</b> Wave 0 lands every shared interface, route name, setting and stub file at once, so builders never edit the same lines.</li>
+          <li><b>One integrator.</b> The main session alone merges, in a fixed order, with a test run after each merge; builders hand back short notes, not whole files.</li>
+          <li><b>Isolated builders.</b> Each in a git worktree under <code>D:\Athena 12\.worktrees</code>, with its own ports, data folder and secret store (never your real tokens).</li>
+          <li><b>Off by default.</b> Voice, vault, jobs and notifications each ship behind a setting, so a partial merge is safe and one switch rolls it back.</li>
+          <li><b>Proof, not promises.</b> Blind test writers, one security review per track, every fix shown to fail without it.</li>
+          <li><b>Fresh context per wave.</b> A handoff block in <code>progress.htm</code> (merged commits, open findings) so no state is lost.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- timeline -->
+    <div class="card" style="margin-top:14px">
+      <h3>Waves and time (Claude working hours)</h3>
+      <p class="faint" style="font-size:12px;margin:0 0 10px">Solid: low estimate. Light: up to the high estimate. Axis 0 to 14 h.</p>
+      <div class="waves">
+        <div class="wave-row"><span><b>Wave 0</b> contracts, seams, setup safety</span><div class="wave-track"><i class="w-solid" style="left:0%;width:17.9%"></i><i class="w-ext" style="left:17.9%;width:7.1%"></i></div><span class="faint">2.5&ndash;3.5 h</span></div>
+        <div class="wave-row"><span><b>Wave 1</b> cores, 7 builders + platform</span><div class="wave-track"><i class="w-solid" style="left:21.4%;width:21.4%"></i><i class="w-ext" style="left:42.9%;width:7.1%"></i></div><span class="faint">3.0&ndash;4.0 h</span></div>
+        <div class="wave-row"><span><b>Wave 2</b> dependents and wiring</span><div class="wave-track"><i class="w-solid" style="left:46.4%;width:14.3%"></i><i class="w-ext" style="left:60.7%;width:7.1%"></i></div><span class="faint">2.0&ndash;3.0 h</span></div>
+        <div class="wave-row"><span><b>Wave 3</b> reviews, fixes, PC checks</span><div class="wave-track"><i class="w-solid" style="left:64.3%;width:12.1%"></i><i class="w-ext" style="left:76.4%;width:7.1%"></i></div><span class="faint">1.7&ndash;2.7 h</span></div>
+        <div class="wave-row"><span><b>Wave 4</b> minimal polish</span><div class="wave-track"><i class="w-solid" style="left:80%;width:5%"></i><i class="w-ext" style="left:85%;width:2.1%"></i></div><span class="faint">0.7&ndash;1.0 h</span></div>
+      </div>
+      <p class="muted" style="margin:10px 0 0;font-size:13px">About a fifth of each parallel wave is integration (merges, rebases, test runs), and the critical path is voice: contracts, then the voice socket, then speech-to-text and the microphone, then its review. Phases 5 and 6 finish inside that window.</p>
+    </div>
+
+    <!-- matrix -->
+    <div class="card" style="margin-top:14px;overflow-x:auto">
+      <h3>Who builds what, wave by wave</h3>
+      <table class="matrix">
+        <thead><tr><th>Track</th><th>Wave 0</th><th>Wave 1</th><th>Wave 2</th><th>Wave 3</th><th>Wave 4</th></tr></thead>
+        <tbody>
+          <tr><td><b style="color:var(--mira)">4 &middot; Athena + voice</b></td>
+            <td>Voice and content contracts; on the PC: Whisper on the GPU and a Unity export test</td>
+            <td><b>Voice daemon</b> (<code>/ws/voice</code>, ZONOS3, content route) &middot; <b>Room export</b> tooling &middot; <b>Web avatar</b> (three-vrm, audio out, lip sync)</td>
+            <td><b>Speech-to-text + mic</b> (after the web avatar) &middot; <b>Room scene</b> &middot; content pipeline on the PC</td>
+            <td>Security review &middot; PC checks: fps, voice round trip, GPU memory</td>
+            <td>Loading and error states</td></tr>
+          <tr><td><b style="color:var(--brain)">5 &middot; Second brain</b></td>
+            <td>Brain contracts, <code>BrainPort</code>, stub files</td>
+            <td><b>Vault core</b>: notes, links, history, search, path jail &middot; blind jail tests</td>
+            <td><b>Real brain tools</b>, proposals with diffs, capture</td>
+            <td>Consolidation jobs, then security review</td>
+            <td>Brain tab states</td></tr>
+          <tr><td><b style="color:var(--world)">6 &middot; One brain</b></td>
+            <td>Reader structured-output test (your login); <code>ReaderLane</code>, <code>JobRunner</code> interfaces</td>
+            <td><b>Reader lane</b> + live mail, calendar, contacts, news tools &middot; <b>Jobs</b>, notifications, situation block</td>
+            <td><b>Briefing</b> and wiring to the real brain</td>
+            <td>Security review</td>
+            <td>Honest briefing badges</td></tr>
+          <tr><td><b>Web shell</b></td>
+            <td>Placeholder Settings sections, per-domain store slices</td>
+            <td><b>Brain and proactive screens</b> on fixtures</td>
+            <td>&mdash;</td><td>&mdash;</td><td>Hold-to-talk shortcut</td></tr>
+          <tr><td><b>Platform + setup</b></td>
+            <td>Secret-store isolation, migrations split with a safe backup, loopback validator, e2e baseline on the PC</td>
+            <td>CI gating, ESLint (warnings first), web unit tests &middot; merged last</td>
+            <td>Request log (never cookies), file log, rotating backups</td>
+            <td>Review of the setup work</td>
+            <td>Review note, plan update</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h3>Where subagents pay off</h3>
+        <table>
+          <thead><tr><th>Role</th><th>Used for</th><th>Model</th></tr></thead>
+          <tbody>
+            <tr><td><b>Builder</b> (worktree)</td><td>Each stream above; owns its folder, hands back a short note</td><td>Strong for security or algorithms, mid elsewhere</td></tr>
+            <tr><td><b>Blind test writer</b></td><td>Refusal and isolation tests written from the contracts without seeing the code (vault jail, voice socket, Reader isolation, content route)</td><td>Mid&ndash;strong</td></tr>
+            <tr><td><b>Security reviewer</b></td><td>One narrow, read-only review per track plus one for setup</td><td>Strong</td></tr>
+            <tr><td><b>Mutation checker</b></td><td>Removes each fix, watches its test fail, restores byte for byte</td><td>Cheaper</td></tr>
+            <tr><td><b>Researcher</b></td><td>Read-only questions before a design is fixed</td><td>Cheaper</td></tr>
+            <tr><td><b>Platform, docs, e2e drafts</b></td><td>CI, lint, logging; ADRs and docs from merged code; e2e scripts the integrator runs</td><td>Cheaper&ndash;mid</td></tr>
+            <tr><td><b>Main session</b></td><td>Wave 0, every merge, every test run, everything on your PC (Docker, Unity, your login), browser checks</td><td>&mdash;</td></tr>
+          </tbody>
+        </table>
+        <p class="faint" style="font-size:12px;margin:8px 0 0">Each builder stops and reports at 1.5&times; its high estimate. Strong models only where a mistake is expensive.</p>
+      </div>
+      <div class="card">
+        <h3>Enterprise standard for backend and setup</h3>
+        <ul class="clean">
+          <li><span class="badge b-info">Wave 0</span> Test daemons use their own secret store, never your Credential Manager tokens (with a test). Migrations one file each, numbered without gaps, backed up first. Local services (ZONOS3, Whisper) only on loopback addresses. A first e2e baseline on your PC.</li>
+          <li><span class="badge b-info">Wave 1</span> CI that blocks a bad merge (Node 22.14 and current, Linux and Windows). ESLint with type-aware rules. Unit tests for the web app. Exact pins for new libraries.</li>
+          <li><span class="badge b-info">Wave 2</span> Request log with ids and timings (never query strings, cookies or tokens), a size-capped log file, daily rotating backups with a restore test.</li>
+          <li><span class="badge b-info">Wave 3</span> Independent reviews (P4, P5, P6, setup); every finding closed with a test that fails without the fix, recorded in <code>docs/reviews</code>.</li>
+          <li><span class="badge b-info">Always</span> Privacy rules per data flow: audio, transcripts, note bodies and mail text only where declared, never in logs or the audit. Additive contracts. No new internet access.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h3>What you need to do, and when</h3>
+        <table>
+          <thead><tr><th>When</th><th>What</th><th>Time</th></tr></thead>
+          <tbody>
+            <tr><td>Now</td><td>Say go; enable ultracode for the build waves (up to 7 builders at once)</td><td>2 min</td></tr>
+            <tr><td>Now</td><td>Confirm defaults: background Claude jobs stay off under the subscription login (rule-based briefing and triage still run); the vault has no remote; living room only</td><td>5 min</td></tr>
+            <tr><td>Wave 0</td><td>Start Docker Desktop with the GPU, so Whisper can be tested on your RTX 5070 Ti early</td><td>10 min</td></tr>
+            <tr><td>Wave 0&ndash;1</td><td>Allow one export script in the NeuMoon project (backed up first); close the Unity Editor when asked</td><td>5 min</td></tr>
+            <tr><td>Before Wave 2</td><td>Pick the vault folder (default <code>%USERPROFILE%\Mira\brain</code>) and Athena's voice (Imogen, Meilin, Sakura, Savannah or Seoyeon)</td><td>10 min</td></tr>
+            <tr><td>Wave 2</td><td>Briefing time, weekly review day, quiet hours, urgent senders</td><td>5 min</td></tr>
+            <tr><td>Wave 3</td><td>At the PC: speak the test phrases, judge voice and lip sync, try interrupting her; allow Chrome notifications</td><td>20 min</td></tr>
+            <tr><td>Later</td><td>Write or approve the first "about me" and values notes</td><td>15 min</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Polish now, and later</h3>
+        <h4 style="margin:4px 0">Now (Wave 4, under an hour)</h4>
+        <ul class="ticks">
+          <li>Loading, empty and error states on the new parts only: room (falls back to today's diorama), voice, Brain tab, notifications</li>
+          <li>The 3D libraries in a lazy chunk; the main bundle no bigger than today</li>
+          <li>Honest labels: Sample, Rules or Written by Athena on the briefing</li>
+          <li>Hold-to-talk shortcut with visible listening state; hands-free off by default</li>
+        </ul>
+        <h4 style="margin:10px 0 4px">Later</h4>
+        <ul class="ticks">
+          <li>Installable app, taskbar icon, start with Windows; full accessibility pass; states on the older tabs</li>
+          <li>Room wing (bedroom, closet, bath), baked lighting, outfit animations, Perfect Sync</li>
+          <li>Outlook.com, calendar write access, Atlas inside the app (Phase 3)</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <h3>What the critic changed in this plan</h3>
+      <p class="muted" style="margin:0 0 8px;font-size:13px">An independent agent tried to break the first design. Its findings are already folded in above.</p>
+      <table>
+        <thead><tr><th>Found</th><th>Now in the plan</th></tr></thead>
+        <tbody>
+          <tr><td>Backups would keep what Athena was told to forget</td><td>Backups leave out her memory table (or Forget purges them too), with a test</td></tr>
+          <tr><td>"All green on the PC" can never pass: two e2e-terminal checks fail on Windows today</td><td>A baseline run in Wave 0; gates mean "no new failures"; full green runs on CI</td></tr>
+          <tr><td>The GPU and Unity questions need real runs, not reading</td><td>Docker and the Unity test move into Wave 0, on your PC</td></tr>
+          <tr><td>Speech-to-text needs the web avatar's audio setup</td><td>It starts after the web avatar merges</td></tr>
+          <tr><td>New files with no owner, hidden edits in shared files</td><td>Wave 0 creates stubs, exports and per-feature slots; builders fill in bodies only</td></tr>
+          <tr><td>Stricter compiler and lint rules would break every builder at once</td><td>Measured and fixed in Wave 0; lint starts as warnings; platform merges last</td></tr>
+          <tr><td>The setup work (secret override, backups, log file) had no review</td><td>One extra review in Wave 3</td></tr>
+          <tr><td>Wave 0 and merging were underestimated</td><td>Wave 0 now 2.5&ndash;3.5 h; total 10&ndash;14 h instead of 7.5&ndash;11.5 h</td></tr>
+          <tr><td>Smaller items</td><td>The Reader never gets connectors; audio worklets ship as files (CSP); request logs never record cookies; no placeholder model in git; a numeric search target (recall@5 &ge; 0.8)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="note info" style="margin-top:14px">
+      <b>Next step:</b> say go (and switch on ultracode for the build waves). I start with Wave 0 myself: contracts, setup safety and the PC tests. The phase cards further down are the original plan; the order and scope above replace them.
+    </div>
+  </section>
 
   <!-- ===================================================== key details -->
   <section aria-labelledby="key">
@@ -469,7 +672,7 @@
 
   <!-- ===================================================== phases -->
   <section aria-labelledby="phases">
-    <div class="section-head"><h2 id="phases">Phases</h2><p>Each one ends with tests, a run on this PC, docs and a commit. Phases 1 to 4 also get an independent security review. Click a phase for detail.</p></div>
+    <div class="section-head"><h2 id="phases">Phases</h2><p><b>Original plan.</b> The update at the top replaces the order and scope of phases 3 to 7. Each one ends with tests, a run on this PC, docs and a commit. Phases 1 to 4 also get an independent security review. Click a phase for detail.</p></div>
 
     <div class="phase"><div class="num-c" style="background:#0f766e">1</div><details open><summary><h3>Foundation</h3><span class="badge b-neutral">theme &middot; login &middot; secrets &middot; Claude</span><span class="chev">&#9656;</span><span class="what">Light theme (dark kept as a toggle), password + Windows Hello login, keys in Windows Credential Manager, subscription login with the API-key option ready, plumbing for outside tool servers (IBKR).</span></summary>
       <div class="inner">

@@ -95,11 +95,11 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T22:01:12+01:00",
+  "updated": "2026-11-29T22:45:31+01:00",
   "updateEveryMin": 30,
   "now": {
-    "phase": 2,
-    "title": "Gmail first (Outlook.com later): waiting for your Google client ID and secret in Settings",
+    "phase": 4,
+    "title": "Parallel plan for phases 4, 5 and 6 is ready in the plan page: waiting for your go",
     "steps": [
       {
         "t": "Gmail and Google Calendar: sign-in (PKCE), sync, threads on demand, drafts",
@@ -146,18 +146,30 @@
         "s": "done"
       },
       {
-        "t": "You: Google Cloud project, Gmail API (and Calendar API), Desktop app client; paste ID and secret in Settings, Integrations; Sign in",
+        "t": "Your Gmail connected: 40 threads and 13 events synced, threads open in about 0.5 s",
+        "s": "done"
+      },
+      {
+        "t": "Optional drafts and calendar at sign-in, Updates mail readable (bulk 38 to 14 of 40), the inbox back on Life (353bd9a)",
+        "s": "done"
+      },
+      {
+        "t": "Parallel plan for phases 4, 5 and 6: mapped, designed and critiqued by 6 agents",
+        "s": "done"
+      },
+      {
+        "t": "Plan page updated (section Update, 29 Nov) and opened",
+        "s": "done"
+      },
+      {
+        "t": "You: say go (and switch on ultracode for the build waves)",
         "s": "you",
-        "min": 20
+        "min": 2
       },
       {
-        "t": "Real Gmail sign-in test: sync, open a thread, save a draft",
+        "t": "Wave 0: contracts, seams, setup safety, PC tests (main session)",
         "s": "todo",
-        "min": 10
-      },
-      {
-        "t": "Outlook.com: later, when you want it",
-        "s": "todo"
+        "min": 180
       }
     ]
   },
@@ -183,22 +195,17 @@
       "n": 2,
       "name": "Email, calendar and the Communication tab",
       "c": "--comms",
-      "status": "active",
-      "pct": 95,
+      "status": "done",
+      "pct": 100,
       "est": [
         1.8,
         2.2
       ],
-      "spent": 1.9,
-      "what": "Gmail, Google Calendar, Outlook.com mail and calendar; one prioritised inbox; replies saved as drafts (never sent).",
-      "left": [
-        "Real Gmail sign-in test after your Google client",
-        "Outlook.com later (your call)"
-      ],
+      "spent": 2.6,
+      "what": "Gmail and Google Calendar live on your PC; Communication tab; inbox on Life; replies saved as drafts (never sent). Outlook.com later.",
+      "left": [],
       "you": [
-        "Google Cloud client, Desktop app, in Testing (about 15 min)",
-        "Sign in to Google on the consent screen (about 2 min)",
-        "Later: Azure registration for Outlook.com"
+        "Later, when you want it: the Azure registration for Outlook.com (about 20 min)"
       ]
     },
     {
@@ -225,34 +232,32 @@
       "name": "Atlas app: check, fix and refine (side track)",
       "c": "--money",
       "status": "active",
-      "pct": 75,
+      "pct": 90,
       "est": [
         1.5,
         2.5
       ],
-      "spent": 0.9,
+      "spent": 1.1,
       "what": "Your Atlas desktop app on its own (the integration stays parked): every screen walked on throwaway data; 7 display and layout fixes, each caught by the extended smoke test; 71 of 71 tests pass.",
       "left": [
-        "Rebuild Atlas.exe once you close the running one",
-        "Commit the fixes (needs your yes)",
+        "Push to GitHub: on hold, the public repo would get what look like real DNB account and loan numbers from older commits (your call)",
         "Small rough spots: \"—\" for a file that filled two accounts, the \"Del\" button label"
       ],
       "you": [
-        "Close Atlas.exe so I can rebuild it",
-        "Say yes to commit the fixes and push all 6 Atlas commits to GitHub"
+        "Decide how to push: make the repo private, or replace the numbers first"
       ]
     },
     {
       "n": 4,
       "name": "Athena in the living room, voice",
       "c": "--mira",
-      "status": "next",
+      "status": "active",
       "pct": 0,
       "est": [
         4,
         6
       ],
-      "what": "Athena's VRM with clothes, the Neumoon living room exported to GLB, expressions and gaze, her voice (ZONOS3) and speech-to-text (Whisper on the GPU).",
+      "what": "Built in parallel with 5 and 6 (waves 0 to 3): voice daemon, content and room export, web avatar with lip sync, speech-to-text and mic.",
       "left": [
         "Spike: export the living room from Unity with its lighting",
         "VRM loader, room, camera, hotspots",
@@ -275,7 +280,7 @@
         2.5,
         3.5
       ],
-      "what": "A markdown vault with layers, links, history and search; real brain tools; daily notes, capture, nightly consolidation and proposals.",
+      "what": "Built in parallel with 4 and 6: vault core (notes, links, history, search, path jail), real brain tools, proposals, capture, consolidation.",
       "left": [
         "Vault service, index and history",
         "Brain tab real",
@@ -295,7 +300,7 @@
         2.5,
         3.5
       ],
-      "what": "One Secretary with real tools for every area, a tool-less Reader for mail, a scheduler (briefing, triage, review), notifications and quiet hours.",
+      "what": "Built in parallel with 4 and 5: Reader lane and live tools, jobs, notifications, situation block, briefing wired to the real brain.",
       "left": [
         "Real tool bindings",
         "Reader lane",
@@ -313,23 +318,29 @@
       "status": "planned",
       "pct": 0,
       "est": [
-        2,
-        3
+        0.7,
+        1
       ],
-      "what": "Empty, loading and error states everywhere, accessibility, speed; installable app window; autostart; backups; the full end-to-end run and a final security review.",
+      "what": "Minimal for now (Wave 4): states on the new parts, lazy 3D chunk, honest labels, hold-to-talk. The rest later.",
       "left": [
-        "Best-practice pass",
-        "PWA and autostart",
-        "Backups and a restore drill",
-        "Final review package"
+        "Wave 4 after the reviews"
       ],
-      "you": [
-        "Install the app in Edge or Chrome",
-        "Allow autostart at logon"
-      ]
+      "you": []
     }
   ],
   "log": [
+    {
+      "at": "2026-11-29T22:45:31+01:00",
+      "text": "Parallel plan for phases 4 to 6 ready (plan page updated): about 10 to 14 h in 5 waves instead of 14 to 22 h one after another. Waiting for your go."
+    },
+    {
+      "at": "2026-11-29T22:32:58+01:00",
+      "text": "Atlas: fixes committed (2124dd0), Atlas.exe rebuilt and running. Push held: the public repo would get account-like numbers from older commits."
+    },
+    {
+      "at": "2026-11-29T22:23:39+01:00",
+      "text": "Gmail live on your PC (353bd9a): Phase 2 done for Gmail, Outlook later. Planning phases 4, 5 and 6 in parallel."
+    },
     {
       "at": "2026-11-29T22:01:12+01:00",
       "text": "Gmail first, Outlook later. App checked: no Google client saved yet. A disabled Google API is now named and calendar trouble never blocks mail (ad18e83)."
@@ -349,18 +360,6 @@
     {
       "at": "2026-11-29T21:13:00+01:00",
       "text": "Phase 2 committed and pushed (90b9844); the daemon on your PC restarted on it."
-    },
-    {
-      "at": "2026-11-29T21:12:00+01:00",
-      "text": "Progress page created; updates every 30 minutes while the session is open, and when you ask."
-    },
-    {
-      "at": "2026-11-29T21:06:00+01:00",
-      "text": "All 6 security-review findings fixed with tests; 10 of 10 mutation checks caught, plus 3 for the browser checks."
-    },
-    {
-      "at": "2026-11-29T20:30:00+01:00",
-      "text": "Communication tab checked in Chrome on your PC: counters, ordering, thread scrolling and setup hints fixed."
     }
   ]
 }
