@@ -187,27 +187,27 @@
 
   <!-- ===================================================== update 29 Nov: parallel phases 4, 5, 6 -->
   <section aria-labelledby="update" style="margin-top:28px">
-    <div class="section-head"><h2 id="update">Update, 29 Nov: phases 4, 5 and 6 built in parallel</h2><p>Your request: work on 4, 5 and 6 together with subagents, keep an enterprise standard for backend and setup, minimal polish at the end. Mapped, designed and critiqued by six planning agents; nothing below is built yet.</p></div>
+    <div class="section-head"><h2 id="update">Update, 29 Nov: phases 3, 4, 5 and 6 built in parallel</h2><p>Your request: work on 4, 5 and 6 together with subagents, keep an enterprise standard for backend and setup, minimal polish at the end. Mapped, designed and critiqued by six planning agents; nothing below is built yet.</p></div>
 
     <div class="grid g4">
       <div class="card key">
         <span class="kicker">Build time, parallel</span>
-        <div class="stat">10&ndash;14 h</div>
-        <p class="muted" style="margin-top:8px">Claude's working time in 5 waves, about 1.5&times; faster than one after another. Waiting for you is not counted.</p>
+        <div class="stat">11.5&ndash;16 h</div>
+        <p class="muted" style="margin-top:8px">Claude's working time in 5 waves with Phase 3 added (it adds about 1.5&ndash;2 h of integration, not builder time). Waiting for you is not counted.</p>
       </div>
       <div class="card key">
         <span class="kicker">One after another</span>
-        <div class="stat">14&ndash;22 h</div>
+        <div class="stat">18&ndash;28 h</div>
         <p class="muted" style="margin-top:8px">The same work without parallel builders. Calibrated on Phase 1 (1.3 h) and Phase 2 (about 2 h).</p>
       </div>
       <div class="card key">
         <span class="kicker">Builders at once</span>
-        <div class="stat">up to 7</div>
-        <p class="muted" style="margin-top:8px">Subagents in their own git worktrees. More would not shorten the critical path (voice).</p>
+        <div class="stat">up to 8</div>
+        <p class="muted" style="margin-top:8px">Subagents in their own git worktrees (Phase 3 uses two, one starting when the first Wave 1 builder finishes). More would not shorten the critical path (voice).</p>
       </div>
       <div class="card key">
         <span class="kicker">Your time</span>
-        <div class="stat">about 80 min</div>
+        <div class="stat">about 110 min</div>
         <p class="muted" style="margin-top:8px">Spread over the waves: approvals, Docker and Unity, picking a voice and a vault folder, a voice test at the PC.</p>
       </div>
     </div>
@@ -219,8 +219,8 @@
           <tbody>
             <tr><td><span class="badge b-ok">Done</span></td><td><b>Phase 1</b> Foundation &middot; login, key store, real Claude, IBKR connector</td></tr>
             <tr><td><span class="badge b-ok">Done</span></td><td><b>Phase 2</b> Gmail and Google Calendar live on your PC, Communication tab, inbox on Life. Outlook.com when you want it.</td></tr>
-            <tr><td><span class="badge b-neutral">Parked</span></td><td><b>Phase 3</b> Atlas inside the app, until the app is finished. Atlas fixes run on the side (rebuilt today; push on hold).</td></tr>
-            <tr><td><span class="badge b-info">Next</span></td><td><b>Phases 4, 5, 6</b> in parallel waves (below)</td></tr>
+            <tr><td><span class="badge b-info">Back in</span></td><td><b>Phase 3</b> Money with the Atlas sidecar and IBKR, its own track beside waves 1 to 3 (Atlas fixed, rebuilt and pushed today)</td></tr>
+            <tr><td><span class="badge b-info">Running</span></td><td><b>Phases 4, 5, 6</b> in parallel waves (below); Wave 0 is being built now</td></tr>
             <tr><td><span class="badge b-neutral">Minimal</span></td><td><b>Phase 7</b> only the polish the new parts need; the rest later</td></tr>
           </tbody>
         </table>
@@ -276,6 +276,12 @@
             <td><b>Briefing</b> and wiring to the real brain</td>
             <td>Security review</td>
             <td>Honest briefing badges</td></tr>
+          <tr><td><b style="color:var(--money)">3 &middot; Money</b></td>
+            <td><b>Wave 0b</b> (right after): Money contracts and a no-op Money feature, wired in</td>
+            <td><b>Sidecar supervisor</b>, then the read-only Atlas client &middot; <b>Money and Markets screens</b> on fixtures</td>
+            <td>Service, history, holdings tool</td>
+            <td>Security review &middot; PC check on a copy, then your data</td>
+            <td>Money states</td></tr>
           <tr><td><b>Web shell</b></td>
             <td>Placeholder Settings sections, per-domain store slices</td>
             <td><b>Brain and proactive screens</b> on fixtures</td>
@@ -288,6 +294,52 @@
             <td>Review note, plan update</td></tr>
         </tbody>
       </table>
+    </div>
+
+    <!-- phase 3 back in -->
+    <div class="card" style="margin-top:14px;border-color:rgb(161 98 7 / 0.35)">
+      <h3 style="color:var(--money)">Phase 3 is back: Money with the Atlas sidecar and IBKR</h3>
+      <p class="muted" style="margin:0 0 10px;font-size:13px">Atlas was fixed and rebuilt today, so Phase 3 returns as its own track beside waves 1 to 3. It stays off the voice critical path, and nothing else depends on it, so it is the track to slip if time gets tight. Mapped, fitted and critiqued by three planning agents (<code>docs/plan/2026-12-phase3-design.json</code>).</p>
+      <div class="grid g2">
+        <div>
+          <h4 style="margin:2px 0 6px">What it delivers</h4>
+          <ul class="ticks">
+            <li><b>Atlas runs in the background</b>, started and stopped by the app from Atlas's own Python environment, on a private loopback port with a fresh secret each launch. Read only: the app never writes to Atlas, and money movement and orders stay locked.</li>
+            <li><b>Money tab with your real numbers</b>: net worth, accounts, cash flow, budget, holdings and P&amp;L from Atlas (IBKR positions through Atlas's IBKR Flex sync). Each part says Live, Stale or Sample.</li>
+            <li><b>World markets</b> shows your holdings' prices and changes (never quantities or values) and blurs in guest mode.</li>
+            <li><b>Athena</b> answers money questions from aggregates by default; a redacted sample only when you ask, always audited. Live quotes, alerts and watchlists stay in chat through the IBKR connector.</li>
+          </ul>
+        </div>
+        <div>
+          <h4 style="margin:2px 0 6px">How it fits the waves</h4>
+          <table>
+            <tbody>
+              <tr><td><b>Wave 0b</b></td><td>One small contract commit right after Wave 0, before any worktree: routes, optional fields, a no-op Money feature already wired in, the Settings placeholder, currency fixes, ADR 0013 (amends ADR 0007). 0.5&ndash;0.9 h, with its own test gate.</td></tr>
+              <tr><td><b>Wave 1</b></td><td><b>Two</b> Phase 3 builders only: the daemon side (sidecar supervisor, then the read-only client and mapper) and the Money and Markets screens on fixtures. Synthetic test data recorded from a throwaway Atlas.</td></tr>
+              <tr><td><b>Wave 2</b></td><td>Service, history and the holdings tool; merged after phases 5 and 6.</td></tr>
+              <tr><td><b>Wave 3</b></td><td>Security review of the sidecar, then a PC check on a <b>copy</b> of your <code>atlas.db</code> first, your real data second.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <h4 style="margin:12px 0 6px">What the critic changed</h4>
+      <table>
+        <tbody>
+          <tr><td>The sidecar and your Atlas.exe fight over Atlas's single-instance lock</td><td>The sidecar never starts while Atlas.exe runs and never retries; a <b>Hand back to Atlas</b> button stops it; the lock is taken only for your real data folder</td></tr>
+          <tr><td>A crashed daemon could leave Atlas blocked</td><td>The sidecar stops itself when the daemon goes away (closed pipe), with a process-tree kill as backup</td></tr>
+          <tr><td>Test copies of Atlas would share your real Credential Manager entries</td><td>Every non-real launch disables Atlas's keyring; launches get an explicit environment allow-list (no stray <code>DATABASE_URL</code> or IBKR addresses)</td></tr>
+          <tr><td>Atlas source and Atlas.exe could drift apart</td><td>The sidecar refuses to start when its code differs from the built exe ("rebuild Atlas")</td></tr>
+          <tr><td>Smaller items</td><td>No widened enums; Atlas cookies and tokens masked in logs; one finance tool binding, not two; NOK formatting on Today; no made-up net-worth split or sample insights in live data; at most two Phase 3 builders so the machine is not overloaded</td></tr>
+        </tbody>
+      </table>
+      <h4 style="margin:12px 0 6px">For you</h4>
+      <ul class="ticks">
+        <li><b>Before Wave 1:</b> choose: Atlas.exe stays your desktop app and Money pauses while it is open, or the app runs Atlas and you open it in the browser (recommended). Set <code>ATLAS_HOME</code> once (your Atlas folder), then restart VS Code. Approve a throwaway Atlas run for test data. Confirm aggregates-only to Claude by default.</li>
+        <li><b>Optional, recommended:</b> a 15-minute patch in your private Atlas repo: a one-time sign-in token (so no reusable token sits in browser history) and the same lock in headless mode.</li>
+        <li><b>Any time before Wave 3:</b> in Atlas, Connections, check that the IBKR Flex query includes Open Positions and auto sync is on.</li>
+        <li><b>Wave 3:</b> close Atlas.exe for the PC check (about 15 minutes), first on a copy of your data, then on the real one.</li>
+      </ul>
+      <p class="faint" style="font-size:12px;margin:8px 0 0">Later: Atlas's own screens inside the app (needs the Atlas patch and a frame rule), bill and subscription detection. Writing to Atlas from the app is not planned: imports and reconciling stay in Atlas.</p>
     </div>
 
     <div class="grid g2" style="margin-top:14px">
@@ -330,8 +382,10 @@
             <tr><td>Wave 0</td><td>Start Docker Desktop with the GPU, so Whisper can be tested on your RTX 5070 Ti early</td><td>10 min</td></tr>
             <tr><td>Wave 0&ndash;1</td><td>Allow one export script in the NeuMoon project (backed up first); close the Unity Editor when asked</td><td>5 min</td></tr>
             <tr><td>Before Wave 2</td><td>Pick the vault folder (default <code>%USERPROFILE%\Mira\brain</code>) and Athena's voice (Imogen, Meilin, Sakura, Savannah or Seoyeon)</td><td>10 min</td></tr>
+            <tr><td>Before Wave 1</td><td>Phase 3: Atlas.exe or the app runs Atlas; set <code>ATLAS_HOME</code>; approve a throwaway Atlas run; aggregates-only to Claude; the optional Atlas patch</td><td>10 min</td></tr>
             <tr><td>Wave 2</td><td>Briefing time, weekly review day, quiet hours, urgent senders</td><td>5 min</td></tr>
             <tr><td>Wave 3</td><td>At the PC: speak the test phrases, judge voice and lip sync, try interrupting her; allow Chrome notifications</td><td>20 min</td></tr>
+            <tr><td>Wave 3</td><td>Phase 3 PC check: close Atlas.exe, compare Money with Atlas (a copy first, then your data)</td><td>15 min</td></tr>
             <tr><td>Later</td><td>Write or approve the first "about me" and values notes</td><td>15 min</td></tr>
           </tbody>
         </table>
@@ -349,7 +403,7 @@
         <ul class="ticks">
           <li>Installable app, taskbar icon, start with Windows; full accessibility pass; states on the older tabs</li>
           <li>Room wing (bedroom, closet, bath), baked lighting, outfit animations, Perfect Sync</li>
-          <li>Outlook.com, calendar write access, Atlas inside the app (Phase 3)</li>
+          <li>Outlook.com, calendar write access, Atlas's own screens inside the Money tab</li>
         </ul>
       </div>
     </div>

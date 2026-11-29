@@ -1,0 +1,793 @@
+{
+ "map:phase3": {
+  "atlas_api": "Checked: backend/atlas/app.py, config.py, security.py, db.py, models.py, routers/{core,budget,investments,connections,settings}.py, connectors/{ibkr,manager}.py, services/{fx,secrets_store}.py, frontend/js/api.js (all under D:\\atlas-personal-finance-main\\atlas-personal-finance-main).\n\nAUTH (security.py): there is no bearer or API-key auth. Every /api route depends on require_auth, which reads the Starlette signed session cookie \"atlas_session\" (SessionMiddleware, app.py:56-61; SameSite=Strict, max_age 12 h in desktop mode, secret = ATLAS_SECRET_KEY). A headless client has to: (1) GET /healthz (public, returns {ok, version:\"2.0.0\"}); (2) GET /__desktop_auth?token=<ATLAS_DESKTOP_TOKEN> with redirect:'manual'. It gets a 303 plus Set-Cookie atlas_session, and a wrong token gets 403. The token is compared with compare_digest and is NOT one-time: it can be reused for the whole process lifetime. (3) Send Cookie: atlas_session=... on every GET, and on a 401 do the exchange again. SecurityMiddleware first checks Host against ATLAS_ALLOWED_HOSTS (exact \"127.0.0.1:<port>\"; anything else gets 400). Unauthenticated /api gets 401 JSON. POST/PUT/PATCH/DELETE under /api without the \"X-Atlas: 1\" header get 403. So a client that never sends X-Atlas cannot write, even by mistake. Response headers: CSP with frame-ancestors 'none', X-Frame-Options DENY, COOP same-origin, Cache-Control no-store on /api.\n\nREAD ROUTES Money needs (all GET, prefix /api; floats in the account or base currency, base currency from settings, default NOK):\n- GET /api/dashboard returns {base_currency, net_worth, assets, liabilities, by_type{type:value}, month, month_spent, month_income, uncategorized_count, fx_estimates[], last_transaction_date}. This is the best single call (budget.py:346).\n- GET /api/accounts returns List[Account{id, name, institution, institution_id, type (checking|savings|brokerage|retirement|credit|loan|crypto|other), currency, balance, balance_mode, opening_balance, account_number, inbox_folder, archived, notes, created_at}]. account_number must never be passed on.\n- GET /api/holdings returns List[Holding{id, account_id, symbol, name, quantity, cost_basis (per unit), price, currency, security_id, source (manual|derived|snapshot), as_of}].\n- GET /api/investments/summary returns rows per symbol: {symbol, name, quantity, cost_basis, market_value, price, currency, positions, account_ids, asset_class, avg_cost, gain, gain_pct, base_currency}, values in base currency, sorted by market value. GET /api/investments/{symbol} gives detail with positions and trades. GET /api/investments/transactions?account_id and GET /api/investments/income?year also exist.\n- GET /api/transactions?account_id=&uncategorized= returns List[Transaction{id, account_id, date, description, payee, merchant_key, txn_type, category, category_id, category_source, amount (negative = out), currency, orig_amount, orig_currency, status (posted|pending), cleared, reconciled, flagged, transfer_id, notes, import_batch_id, external_id}]. UNPAGINATED: it returns the whole table (core.py:249).\n- GET /api/budgets?month=YYYY-MM returns {month, budget_start, rows[{category_id, category_name, category_parent_id, kind, assigned, activity, carry_over, available, rollover, budget_id}], totals{income, assigned, activity, uncategorized, to_be_budgeted}}.\n- GET /api/reports/cashflow?months=6 (1-36) returns {months[], rows[{month, income, expense, savings, net}], totals{..., savings_rate}}.\n- GET /api/reports/networth?months=12 (1-60) returns {base_currency, points[{month, value}]}. Net only, no assets/liabilities split per month.\n- GET /api/reports/spending?month&months&group=category|parent; GET /api/reports/trend?months&top; GET /api/reports/merchants?month&months&limit (good input for detected bills and subscriptions).\n- GET /api/categories returns List[Category{id, name, parent_id, kind income|expense|transfer|savings, color, icon, archived, sort_order}].\n- GET /api/fx returns {base_currency, latest{ccy:{rate, date, source}}}. GET /api/connections returns {connections[{id, provider ibkr|enablebanking|coinbase, name, status, consent_valid_until, auto_sync, last_sync_at, last_result, last_error, created_at, query_id?}], ibkr_set, ...}, which gives the IBKR Flex freshness.\n- GET /api/import/batches (needs-review count for the Atlas section). GET /api/settings is fine but not needed.\nThere is NO bills or recurring endpoint: no Bill model in models.py, so upcomingBills must be derived or marked unsupported.\n\nNEVER CALL (side effects or leaks, even though they are GET): /api/connections/enablebanking/banks (outbound call to Enable Banking), /api/documents/{i}/file (serves files), /api/about (prints local paths), /api/assistant/* (Atlas's own Claude). Every POST/PUT/DELETE, including /api/transactions/transfer, /api/wipe, /api/connections/{cid}/sync, /api/fx/refresh and /api/backup.\nFrontend (frontend/index.html, js/api.js) uses absolute paths /api, /js, /css and /favicon.svg, so it cannot be mounted under a sub-path of the daemon.",
+  "sidecar_launch": "Recommended: uvicorn from the Atlas venv, through a small launcher script owned by the daemon. The exe stays a fallback only.\n\nWhat exists: .venv\\pyvenv.cfg (Python 3.12.10, home C:\\Users\\drake\\AppData\\Local\\Programs\\Python\\Python312) with uvicorn 0.32.1, fastapi 0.115.5, sqlmodel 0.0.22, keyring 25.7.0 and pywebview 5.3.2. backend/main.py re-exports atlas.app:app. The config is read at import time (config.py), so env must be set before import. Without ATLAS_DESKTOP_TOKEN and without ATLAS_USER/ATLAS_PASSWORD_HASH, config raises RuntimeError.\n\nOption A (preferred): spawn <ATLAS_HOME>\\.venv\\Scripts\\python.exe -I <daemon>\\apps\\daemon\\src\\money\\atlas_sidecar.py, with cwd <ATLAS_HOME>\\backend, windowsHide, stdio piped. The launcher script:\n(1) reads one line from stdin, a JSON object {port, token, secretKey, dataDir, inboxDir}, so the token is never in argv (tasklist shows argv) nor in env;\n(2) on win32 calls kernel32.CreateMutexW(None, False, 'Local\\\\AtlasPersonalFinanceSingleInstance'). If GetLastError()==183 (Atlas.exe already running) it exits with code 3 so the daemon can say \"Close Atlas.exe\". Otherwise it HOLDS the mutex for its lifetime, and Atlas.exe then shows \"Atlas is already running.\";\n(3) sets os.environ: ATLAS_DATA_DIR (default %APPDATA%\\Atlas only in the real daemon; a throwaway dir in tests and worktrees), ATLAS_INBOX_DIR=%USERPROFILE%\\Atlas\\Inbox (it must match the desktop launcher; config's own default is DATA_DIR\\inbox), ATLAS_DESKTOP_TOKEN, ATLAS_ALLOWED_HOSTS=127.0.0.1:<p>,localhost:<p>, ATLAS_COOKIE_SECURE=0, ATLAS_SECRET_KEY (random 48 B per launch), ATLAS_FRONTEND_DIR=<ATLAS_HOME>\\frontend, pops ATLAS_AUTH_DISABLED, and keeps ATLAS_INBOX_ENABLED and ATLAS_SYNC_ENABLED on, so Atlas keeps importing and syncing IBKR Flex while the app runs it;\n(4) puts sys.path[0]=<ATLAS_HOME>\\backend and calls uvicorn.run('main:app', host='127.0.0.1', port=p, log_level='warning', access_log=False, log_config=None).\nThis mirrors desktop/atlas_desktop.py:95-111 exactly.\n\nOption B (exe), NOT recommended as is: dist\\Atlas\\Atlas.exe with ATLAS_HEADLESS=1 (atlas_desktop.py:160-166) overrides ATLAS_DATA_DIR, the port and the token itself, writes {url, token} in plaintext to %APPDATA%\\Atlas\\headless.json (the daemon would have to read a token file in the real Atlas folder), and skips _single_instance_or_exit, so a later Atlas.exe GUI starts a second writer. It is usable only after an Atlas patch (token from stdin, no headless.json, mutex held in headless mode).\n\nPort: the daemon picks a free 127.0.0.1 port (bind 0, read it, close; retry up to 3 times on EADDRINUSE or exit). It must avoid the builder ranges 7421-7491; a dynamic port does.\n\nReadiness: poll GET http://127.0.0.1:<p>/healthz every 200 ms, up to 30 s. The first start can run sync_schema plus a pre-migration SQLite backup and seed categories and rules. Then do the token exchange and check version==\"2.0.0\" (warn on mismatch). An exit code during startup is mapped: 3 = Atlas.exe is open, other = failed.\n\nStop: Windows has no SIGTERM. Also, the venv python.exe on Windows is a redirector that starts the base interpreter as a CHILD process, so child.kill() on the launcher PID can orphan the real server. Use createTreeKiller from apps/daemon/src/terminal/kill.ts (taskkill /T /F). Kill on Settings off, on daemon stop and on process exit. The lifespan shutdown (watcher and scheduler stop) does not run. SQLite in WAL mode (db.py:43-48, busy_timeout 30 s) is crash-safe, but an IBKR or bank sync in flight is abandoned and retried later (SYNC_EVERY = 6 h, manager.py:38).\n\nOrphans: write DATA_DIR\\atlas-sidecar.json {pid, port, startedAt} (no token). At startup, if that pid is alive and its command line (Get-CimInstance Win32_Process) contains atlas_sidecar.py, tree-kill it. Add a python check to the verify.sh orphan check.\n\nSupervision: restart with backoff (2, 4, 8 s, max 5 tries), then state 'failed' with one readable line. Never forward Atlas stdout or stderr to the daemon log, only exit codes.\n\nTwo processes on one SQLite file: the mutex check and hold above prevents it in both directions (GUI first gives exit 3; sidecar first makes the GUI refuse). The remaining hole is an Atlas.exe started with ATLAS_HEADLESS=1, which is an owner-only debugging mode.\n\nContainer mode (MIRA_CONTAINER=1): the sidecar is disabled (a Linux container cannot start Windows Python). Money stays sample, or later reads a host Atlas only through Wave 0's loopbackUrl() (host.docker.internal), which needs the token and therefore the Atlas patch.\n\nConfig: parseMoneyConfig(env, platform) in the feature folder: MIRA_ATLAS=off|on (off in tests, e2e scripts and every worktree), ATLAS_HOME (absolute path; must contain backend\\atlas\\app.py and .venv\\Scripts\\python.exe; NEVER settable through an HTTP route, or a cookie holder could make the daemon run arbitrary Python), ATLAS_DATA_DIR.",
+  "daemon_today": "No Atlas or sidecar code exists in the daemon (grep of apps/daemon/src for atlas or finance finds only the policies.ts comment, snapshot.ts and world/service.ts).\n\nContract: packages/shared/src/schemas/money.ts, FinanceSnapshot v0.1 {connected, contractVersion '0.1', accounts[Account{id, name, kind checking|savings|credit|loan|investment|cash|other, currency(3), institution?, isLiability, archived}], balances[BalanceSnapshot{accountId, asOf, current, available?, previous?}], categories[{id, name, parentId?, kind income|expense|transfer, fixed?}], recentTransactions[Txn{id, accountId, postedAt, amount, status, merchant?, description, categoryId?, tags}], budget[BudgetLine{categoryId, period, planned, actual, remaining}], netWorth[{date, assets, liabilities, net}], upcomingBills[Bill], cashFlow?[{month, income, expenses}], independence?, insight?{body, cites min 1}}. Money is {amountMinor: string of an int, currency} (schemas/common.ts:13). There are no holdings or investments field and no source/live/stale state. Category.kind lacks Atlas's 'savings'.\n\npackages/shared/src/providers.ts:35-58: FinanceCapabilities and the FinanceProvider interface (listAccounts, getBalances, cursor-based syncTransactions, listCategories, getBudget, getNetWorth, listUpcomingBills). It is implemented NOWHERE.\n\nFixtures: packages/shared/src/fixtures/money.ts buildFinance (USD, connected=false), wired in fixtures/index.ts:33. Also fixtures/settings.ts:37 (int-atlas state 'mock'), :72 and :81 (audit samples, one being finance_move_money blocked), :91 (privacy row pf-fin), and STORY.md.\n\nSnapshot: apps/daemon/src/snapshot.ts:358 has finance: fx.finance (always the fixture), and :339 mockSections always contains 'money'. Wave 0 is replacing this with per-feature isLive() callbacks.\n\nTools: packages/shared/src/tools.ts:48-51 has finance_summary (secretary, T0, readOnly), finance_transactions (T1, readOnly, limit max 100) and finance_move_money (lanes [], T4, locked). Handlers are in packages/agent-core/src/tools-mock.ts:283-342: they read ctx.snap.finance, so they become real automatically once the snapshot's finance is real, but they format with usd() (USD hard-coded). finance_transactions sends a 10-row redacted sample (merchant, category, amount, date, account kind). finance_move_money always fails. Also permissions.ts:172-173 (finance maps to the money area and is a sensitive server), lane.ts:606 (finance tool events marked sensitive), tool-labels.ts:48-52 and 78-79, fake-backend.ts:237 (money words trigger finance_summary) and :346 ('spend' triggers finance_move_money). agent.ts:115 RESERVED_SERVER_KEYS includes 'finance'. main.ts:35 createMockToolBindings(); accounts/toolGuard.ts guards only mail, calendar and contacts, not finance.\n\nConnectors (apps/daemon/src/connectors): policies.ts has IBKR at https://api.ibkr.com/v1/api/mcp with 49 tools: 8 account reads (T0, sensitive), 28 market and other reads (T0), 10 alert, watchlist and screener changes (T3, approval card) and 3 locked (create_order_instruction, delete_order_instruction, provide_customer_feedback). feature.ts passes it to the SDK as claudeai-proxy {url, id} only under the subscription login, only when discovered 'connected' with an id matching ^mcpsrv_; unknown tools are locked; switching renews the conversation and is audited. These tools are callable ONLY inside a Claude turn; the daemon itself cannot call IBKR.\n\nWorld: world/service.ts:256-262 sets markets = fixture and sources.markets = {state:'sample'}.\n\nSecrets: secrets/store.ts SecretName union (anthropic, google, microsoft). Phase 3 needs no stored secret: the Atlas token and cookie live in memory only.",
+  "web_today": "Money tab, apps/web/src/views/money/index.tsx (74 lines), reads only useSnap(d => d.finance): a header \"Money (Atlas)\" with \"Balances as of\" from balances[0].asOf; MockBanner (always rendered; the text is static \"Everything on this screen is a sample...\" even when connected=true; badge \"v0.1, read-only\"; a disabled \"Connect Atlas\" button); NetWorthCard(netWorth, accounts.length); MiraTake(insight) if present; IndependenceCard(independence, plus monthlySaved computed from cashFlow) if present; AccountsCard(accounts, balances); CashFlowCard(cashFlow) if present; BudgetCard(budget, categories); BillsCard(upcomingBills); TransactionsCard(recentTransactions, accounts, categories). views/money/lib.ts hard-codes USD (CUR='USD', fmtWhole and fmtK print '$'). lib/format.ts fmtMoney knows only $ and the euro sign, and prints \"NOK \" plus the number otherwise. There is no holdings or portfolio card and no live/stale state.\n\nOther readers of finance: views/today/Pulses.tsx:11-25 (net worth, budget planned vs actual, subtitle \"Connected\" or \"Mock data. Atlas not connected\"); api/chatScript.ts:119 (mockup script); layout/Shell.tsx:22 (mockSections badge).\n\nWorld Markets card, apps/web/src/views/world/components/MarketsCard.tsx, reads d.world.markets (MarketQuote{symbol, label, price, changePct, series[]} from packages/shared/src/schemas/world.ts:56-62) and d.world.sources?.markets (WorldSourceState{state live|sample, updatedAt?, error?}) for SourceBadge. The subtitle is hard-coded \"Sample quotes, last 7 sessions. Mira only reads, she never trades.\" Each tile shows price, signed change % and a sparkline.",
+  "embedding": "Atlas's own UI cannot be put in an iframe today, whatever the daemon does. Atlas sends X-Frame-Options: DENY and CSP frame-ancestors 'none' on every response (security.py:24-26, 91-93). The daemon's page CSP (apps/daemon/src/security.ts:568-583) has default-src 'self' and no frame-src, so the daemon also blocks a frame to http://127.0.0.1:<atlasPort>.\n\nA reverse proxy under the daemon origin is a bad fit. The Atlas frontend uses absolute /api, /js and /css paths that collide with the daemon's /api, so it would need HTML and JS rewriting. A proxy on a second daemon port would double the attack surface and would inject Atlas's write-capable session for anything holding the daemon cookie.\n\nCookies: browsers do not isolate cookies by port. An atlas_session cookie set for 127.0.0.1 goes to the daemon (7421) and to every other local port, and the daemon's aia_sid_<port> cookie goes to Atlas. 127.0.0.1:7421 and 127.0.0.1:<p> are same-site, so SameSite=Strict would still be sent inside an iframe. Both cookies are HttpOnly. The daemon must never log Cookie headers (the Wave 2 request-log rule).\n\nRecommendation:\n(1) Phase 3 baseline, no Atlas change: an \"Open Atlas\" button that opens a new top-level browser tab at http://127.0.0.1:<p>/__desktop_auth?token=..., the URL coming from an authenticated route (cookie, Origin, POST). Caveats: the token is reusable for the sidecar's lifetime and lands in browser history before the 303 to / (it dies when the sidecar restarts).\n(2) Optional, needs an owner-approved Atlas patch in the Atlas repo (now private): an ATLAS_FRAME_ANCESTORS env that sets frame-ancestors to http://127.0.0.1:7421 http://localhost:7421 and drops X-Frame-Options when set, and a one-time token (invalidated after the first exchange). The daemon csp() then adds frame-src http://127.0.0.1:<p> only while the sidecar runs. security.ts is P4-owned in the parallel plan, so that is a coordinated edit. This matches the plan's fallback \"Open them in their own frame\".",
+  "ibkr": "Two sources, each with a different job.\n\n(1) Atlas IBKR Flex (connectors/ibkr.py plus manager._sync_ibkr): a saved Flex Query is downloaded (SendRequest, then GetStatement, polling) every 6 h by Atlas's SyncScheduler (SYNC_EVERY=6 h, checked every 900 s). The Flex token is in Windows Credential Manager under \"Atlas Personal Finance\"/\"ibkr-flex-token\", read by Atlas only. It is imported as Holdings (symbol, quantity, cost_basis per unit, price, currency, as_of) and InvestmentTransactions (buy, sell, dividend, interest, fee, tax...), with the account balance set as of the statement date. Available to the daemon without any token: GET /api/investments/summary (market value, gain and gain % vs cost, base currency), /api/holdings, /api/investments/income, and /api/connections (last_sync_at, status and last_error of the ibkr connection). Limits: end-of-day statement data, no intraday quotes and no price history. Day or week change only works if the daemon keeps its own daily snapshot (kv, one row per day of total and per-symbol values).\n\n(2) The claude.ai IBKR connector (apps/daemon/src/connectors): live account, positions, quotes, price history and earnings. It is only reachable inside a Claude SDK turn (claudeai-proxy), so every read costs a model turn and only works under the subscription login. It was verified on the PC on 2026-11-29 answering with IBKR data in chat.\n\nRecommendation: the Money tab Portfolio card and the World Markets card use Atlas Flex data only. That is zero tokens, works offline, is labelled \"as of <statement date>\" and badged Live (Atlas). The series is the daemon's daily snapshots; until 7 points exist, show gain vs cost with changeBasis 'cost'. MarketQuote gets additive optional fields (asOf, changeBasis 'day'|'cost', source 'atlas'), and sources.markets becomes 'live' when the sidecar is up. Chat keeps the connector for live quotes, history, earnings, alerts and watchlists (T3 approval) and orders (locked). The fallback when the connector is missing or failing is a new read-only finance_holdings tool (T1, sensitive, audited, aggregates by default) bound to the Atlas data. Background jobs never call the connector (subscription terms; P6 keeps jobs off under local-login).",
+  "files_touched": [
+   {
+    "path": "apps/daemon/src/money/config.ts",
+    "change": "NEW parseMoneyConfig(env, platform): MIRA_ATLAS on/off (default off in tests, e2e scripts and worktrees), ATLAS_HOME validated (absolute; backend\\atlas\\app.py and .venv\\Scripts\\python.exe exist), ATLAS_DATA_DIR; refused in container mode"
+   },
+   {
+    "path": "apps/daemon/src/money/atlas_sidecar.py",
+    "change": "NEW launcher run by the Atlas venv python: reads {port, token, secretKey, dataDir, inboxDir} from stdin, creates and holds Local\\AtlasPersonalFinanceSingleInstance (exit 3 if Atlas.exe holds it), sets the ATLAS_* env, then uvicorn.run(main:app, 127.0.0.1, access_log=False)"
+   },
+   {
+    "path": "apps/daemon/src/money/sidecar.ts",
+    "change": "NEW supervisor: free port, spawn with injectable spawner, token over stdin, /healthz readiness (30 s), exit-code mapping, restart backoff, tree-kill stop via terminal/kill.ts createTreeKiller, pidfile and orphan cleanup, states off|starting|running|atlas_open|failed"
+   },
+   {
+    "path": "apps/daemon/src/money/atlasClient.ts",
+    "change": "NEW GET-only client: static path allowlist, /__desktop_auth exchange with redirect manual, in-memory cookie, re-auth on 401, timeout and size cap (reuse the world/fetch.ts pattern), never sends X-Atlas, token and cookie registered as logger literals"
+   },
+   {
+    "path": "apps/daemon/src/money/mapper.ts",
+    "change": "NEW Atlas JSON to FinanceSnapshot: float to amountMinor strings per currency, type to kind and isLiability (credit and loan, or negative), budgets to BudgetLine, cashflow, net worth points, last 50 transactions without account_number or notes, categories (savings mapped to expense, with flag), holdings, bills detected from recurring merchants or capability off"
+   },
+   {
+    "path": "apps/daemon/src/money/service.ts",
+    "change": "NEW refresh loop (5 min, plus on demand), last good snapshot kept and marked stale on error, daily kv history for net worth and holdings (kv only, no migration), isLive(), money alerts input for P6 situation"
+   },
+   {
+    "path": "apps/daemon/src/money/tools.ts",
+    "change": "NEW real bindings for finance_summary, finance_transactions and finance_holdings (currency-aware, audited, sensitive), merged through the Wave 0 LaneExtras.featureTools seam; finance_move_money binding untouched (locked)"
+   },
+   {
+    "path": "apps/daemon/src/money/feature.ts",
+    "change": "NEW createMoneyFeature: routes (status, settings on/off, refresh, atlas-open URL), lifecycle start/stop, snapshot provider, settings fragment, audit entries"
+   },
+   {
+    "path": "apps/daemon/test/money.*.test.ts",
+    "change": "NEW: sidecar (fake spawner and fake Atlas server on port 0), client allowlist and no-write proof, mapper contract tests on synthetic fixtures, Atlas.exe-open refusal, orphan cleanup, tests never touch %APPDATA%\\Atlas; one opt-in live test against a real sidecar on a throwaway ATLAS_DATA_DIR (PC only, skipped without ATLAS_HOME)"
+   },
+   {
+    "path": "apps/daemon/test/fixtures/atlas/*.json",
+    "change": "NEW synthetic Atlas responses (dashboard, accounts, holdings, investments/summary, transactions, budgets, cashflow, networth, categories, connections), generated from a seeded throwaway Atlas, never from the owner's atlas.db or samples/private"
+   },
+   {
+    "path": "packages/shared/src/routes/money.ts",
+    "change": "NEW route names moneyStatus, moneySettings, moneyRefresh, atlasOpen (none in OPEN_AUTH_ROUTES), spread into DaemonRoutes in daemon.ts (one line)"
+   },
+   {
+    "path": "packages/shared/src/schemas/money.ts",
+    "change": "ADDITIVE optional fields: source?{state live|stale|sample, updatedAt, error, atlasState}, baseCurrency?, holdings?[Holding{symbol, name, quantity, price, marketValue, costBasis, gain, gainPct, currency, asOf, assetClass}], ibkr?{lastSyncAt, status, error}, capabilities?; Category.savings? flag"
+   },
+   {
+    "path": "packages/shared/src/schemas/world.ts",
+    "change": "ADDITIVE optional MarketQuote fields asOf, changeBasis ('day'|'cost'), source ('atlas'|'sample')"
+   },
+   {
+    "path": "packages/shared/src/schemas/settings.ts",
+    "change": "ADDITIVE SettingsSnapshot.money?{enabled, state, port?, atlasHomeOk, lastError?}; fixtures/settings.ts updated in the same commit"
+   },
+   {
+    "path": "packages/shared/src/tools.ts",
+    "change": "ADD finance_holdings (secretary, T1, readOnly); finance_summary and finance_transactions descriptions unchanged; finance_move_money stays locked (rows owned by P6 under the Wave 0 table, so coordinated)"
+   },
+   {
+    "path": "packages/agent-core/src/tools-mock.ts",
+    "change": "finance_holdings mock handler in the same commit as the spec; currency-aware formatting instead of usd() for finance"
+   },
+   {
+    "path": "packages/agent-core/src/tool-labels.ts",
+    "change": "labels and cloud description for finance_holdings"
+   },
+   {
+    "path": "apps/daemon/src/snapshot.ts",
+    "change": "INTEGRATOR: finance from money.snapshot() ?? fx.finance; 'money' isLive callback; int-atlas integration row and privacy row from the feature"
+   },
+   {
+    "path": "apps/daemon/src/app.ts",
+    "change": "INTEGRATOR: createMoneyFeature wiring, start/stop, process-exit kill hook"
+   },
+   {
+    "path": "apps/daemon/src/main.ts",
+    "change": "INTEGRATOR: money tool bindings via featureTools"
+   },
+   {
+    "path": "apps/daemon/src/world/service.ts",
+    "change": "compose markets from money holdings when live; sources.markets live, stale or sample"
+   },
+   {
+    "path": "apps/daemon/src/security.ts",
+    "change": "OPTIONAL (iframe only, P4-owned file): csp() adds frame-src http://127.0.0.1:<atlasPort> while the sidecar runs"
+   },
+   {
+    "path": "apps/web/src/views/money/index.tsx",
+    "change": "real states (live, stale, Atlas.exe open, off), Portfolio card, Atlas section"
+   },
+   {
+    "path": "apps/web/src/views/money/components/MockBanner.tsx",
+    "change": "becomes a status banner: Live (Atlas) badge, 'Close Atlas.exe' and 'Start Atlas' states, Open Atlas button"
+   },
+   {
+    "path": "apps/web/src/views/money/components/PortfolioCard.tsx",
+    "change": "NEW IBKR holdings from Atlas Flex: value, gain vs cost, as-of date, 'Orders locked'"
+   },
+   {
+    "path": "apps/web/src/views/money/components/AtlasSection.tsx",
+    "change": "NEW last IBKR and bank sync, imports needing review, Open Atlas screens (new tab, or iframe if patched)"
+   },
+   {
+    "path": "apps/web/src/views/money/lib.ts",
+    "change": "remove the hard-coded USD and '$'; format by snapshot baseCurrency (NOK)"
+   },
+   {
+    "path": "apps/web/src/lib/format.ts",
+    "change": "fmtMoney uses Intl.NumberFormat currency formatting"
+   },
+   {
+    "path": "apps/web/src/views/money/components/BillsCard.tsx",
+    "change": "'detected' badge or a 'not available from Atlas' empty state"
+   },
+   {
+    "path": "apps/web/src/views/world/components/MarketsCard.tsx",
+    "change": "subtitle and label driven by the source (your holdings vs sample), as-of, cost-basis change label"
+   },
+   {
+    "path": "apps/web/src/views/settings/components/MoneySection.tsx",
+    "change": "NEW (or an Integrations row): Atlas on/off, state, folder check; wired into the NAV by the integrator"
+   },
+   {
+    "path": "apps/web/src/api/moneyClient.ts",
+    "change": "NEW per-domain client (commsClient.ts pattern)"
+   },
+   {
+    "path": "scripts/verify.sh + apps/web/scripts/e2e-*.mjs",
+    "change": "INTEGRATOR: MIRA_ATLAS=off in e2e; orphan check also looks for atlas_sidecar.py"
+   },
+   {
+    "path": "docs/adr/0013-atlas-sidecar.md, docs/PRIVACY.md, docs/plan/2026-12-plan.htm, docs/plan/progress.htm, CLAUDE.md",
+    "change": "ADR number reserved by the integrator; data flows (aggregates to cloud, merchant sample on demand, holdings on demand); Phase 3 un-parked"
+   }
+  ],
+  "shared_contract_changes": [
+   "All additive and optional, landed by the integrator in one small 'P3 contracts' commit AFTER the running Wave 0 lands (Wave 0 is editing packages/shared now; nothing may be written there until then)",
+   "packages/shared/src/routes/money.ts (new file): moneyStatus GET, moneySettings PUT, moneyRefresh POST, atlasOpen POST; one spread line in daemon.ts; none in OPEN_AUTH_ROUTES",
+   "schemas/money.ts: FinanceSnapshot.source? {state: 'live'|'stale'|'sample', updatedAt?, error?, atlasState?: 'off'|'starting'|'running'|'atlas_open'|'failed'}, baseCurrency?, holdings?: Holding[], ibkr? {lastSyncAt?, status?, error?}, capabilities? (mirrors FinanceCapabilities); Category gains an optional savings flag. contractVersion stays the literal '0.1'",
+   "schemas/world.ts: MarketQuote.asOf?, changeBasis?: 'day'|'cost', source?: 'atlas'|'sample'",
+   "schemas/settings.ts: SettingsSnapshot.money? {enabled, state, atlasHomeOk, lastError?}; IntegrationStatus row int-atlas becomes live, mock or error from the feature; fixtures/settings.ts updated in the same commit",
+   "tools.ts: finance_holdings {server: 'finance', lanes: ['secretary'], tier: 'T1', readOnly: true, input {symbol?: string, limit: int max 50}} plus its mock handler in tools-mock.ts in the same commit; finance_move_money unchanged (lanes [], T4, locked)",
+   "providers.ts: optionally add listHoldings() to FinanceProvider and implement the interface with the Atlas adapter (today nothing implements it)",
+   "No new migration: sidecar state, daily history and settings live in kv; the Wave 0 job_runs table can record Atlas refresh failures if wanted",
+   "Wave 0 seams reused, not changed: per-feature isLive() for mockSections, LaneExtras.featureTools, parseXConfig(env, platform), loopbackUrl(), makeDaemon test bags (add an optional money? bag with a fake spawner and a fake Atlas server)"
+  ],
+  "conflicts_with_p4_p5_p6": [
+   "Wave 0 is running in the same working tree right now (git status: packages/shared/src/schemas/brain.ts, store/*, secrets/store.ts, e2e scripts, LiveDaemonTests.cs modified; proactive.ts, voice.ts, store/migrations/ new). Phase 3 cannot write to packages/shared, store or secrets until Wave 0 is committed. P3 contracts come after the Wave 0 gate.",
+   "packages/shared/src/tools.ts: the Wave 0 ownership table gives every non-brain row to P6. finance_holdings and any finance description change need P6's agreement, or the integrator lands them in the P3 contracts commit before P6 starts Wave 1.",
+   "packages/agent-core/src/tools-mock.ts and tool-labels.ts (non-brain cases) are touched by p6-reader-and-live-tools. The finance handler and label edits must be a labelled block or land in the contracts commit.",
+   "apps/daemon/src/tools/* is owned by p6-reader-and-live-tools. Put the real finance bindings in apps/daemon/src/money/tools.ts and merge them through LaneExtras.featureTools, never in tools/.",
+   "snapshot.ts, app.ts, main.ts, web store.ts and settings index.tsx are integrator-only after Wave 0. The finance source, the money isLive, the int-atlas row, feature start/stop and the Settings NAV entry are merge-time work (about 15 min per merge, per the critique).",
+   "security.ts csp() and http/guards.ts are owned by P4 (voice). The optional iframe frame-src edit must be coordinated with p4-voice-daemon or deferred to after the P4 merge.",
+   "P6 situation block and briefing ('money alerts', 'bills and subscriptions from Atlas', the plan's Today sample lines): P6 should read finance from the snapshot or the money feature's provider, not call Atlas. The money feature exposes alerts input (unusual bill vs 6-month average) for p6-briefing-and-brain-wiring, which is a Wave 2 dependency.",
+   "views/today/Pulses.tsx is owned by P6 (views/today). It already reads finance.connected, netWorth and budget, so no edit is needed; avoid touching it.",
+   "Ports: the sidecar uses a dynamic 127.0.0.1 port, so it cannot collide with the builder ranges 7421/7431-7491. Tests use a fake Atlas on port 0, and worktrees set MIRA_ATLAS=off so no builder starts the real Atlas or opens %APPDATA%\\Atlas.",
+   "Platform stream (Wave 2 request log and file log): it must never log Cookie, because an atlas_session cookie on 127.0.0.1 would reach the daemon too. The money feature must never forward Atlas stdout or stderr.",
+   "Backups (critique issue 1): the daemon's backups copy kv. Money history in kv holds account totals and holdings values (sensitive, not character memory), so it is acceptable, but declare it in PRIVACY.md.",
+   "verify.sh, the workflows and the orphan check are owned by the integrator: MIRA_ATLAS=off in e2e, and a python orphan check.",
+   "ADR numbers 0010-0012 are reserved for P4, P5 and P6. Phase 3 takes 0013 (the integrator assigns it)."
+  ],
+  "subtasks": [
+   {
+    "name": "p3-contracts (routes/money.ts, additive money, world and settings schema fields, finance_holdings spec plus mock, money feature stub with isLive, parseMoneyConfig stub, makeDaemon money bag, fixtures updated)",
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.5,
+    "depends_on": [
+     "w0-contracts-and-seams (Wave 0 gate)"
+    ],
+    "subagent": "main session (integrator)"
+   },
+   {
+    "name": "p3-atlas-fixtures (seed a throwaway ATLAS_DATA_DIR with synthetic accounts, holdings, transactions and budgets through Atlas's own API, record the GET responses as JSON fixtures; never the owner's atlas.db or samples/private)",
+    "est_hours_low": 0.2,
+    "est_hours_high": 0.4,
+    "depends_on": [
+     "p3-contracts"
+    ],
+    "subagent": "main session on the PC (needs the Atlas venv), or a mid builder with owner approval to run Atlas on a temp dir"
+   },
+   {
+    "name": "p3-sidecar-supervisor (atlas_sidecar.py, spawn and stdin token, mutex check and hold with exit 3, readiness, restart backoff, tree-kill stop, pidfile and orphan cleanup, container-mode refusal, ATLAS_HOME validation)",
+    "est_hours_low": 0.7,
+    "est_hours_high": 1.1,
+    "depends_on": [
+     "p3-contracts"
+    ],
+    "subagent": "builder (strong model), worktree .worktrees/p3s + blind test writer for the refusal matrix (Atlas.exe open, bad ATLAS_HOME, container mode, non-loopback, the token never in argv, env, logs, kv or snapshot)"
+   },
+   {
+    "name": "p3-client-and-mapper (GET-allowlist client with cookie exchange and re-auth, size caps, mapper to FinanceSnapshot with minor units and currency, contract tests on fixtures, no-write proof: no X-Atlas and only allowlisted GETs seen by a fake server)",
+    "est_hours_low": 0.7,
+    "est_hours_high": 1.1,
+    "depends_on": [
+     "p3-contracts",
+     "p3-atlas-fixtures"
+    ],
+    "subagent": "builder (mid-strong model), worktree .worktrees/p3c"
+   },
+   {
+    "name": "p3-service-history-tools (refresh loop, stale handling, daily kv history for change and series, detected bills, real finance_summary, finance_transactions and finance_holdings bindings via featureTools, audit and sentToCloud lines, finance_move_money still locked test)",
+    "est_hours_low": 0.4,
+    "est_hours_high": 0.7,
+    "depends_on": [
+     "p3-client-and-mapper",
+     "p3-sidecar-supervisor"
+    ],
+    "subagent": "builder (mid model), continues in .worktrees/p3c"
+   },
+   {
+    "name": "p3-web-money-and-markets (status banner with Live badge, Close Atlas.exe and Start states, Portfolio card, Atlas section with Open Atlas in a new tab, currency-aware formatting instead of USD, Bills unsupported or detected, Settings Money section, World Markets from holdings, per-domain moneyClient; built on fixtures)",
+    "est_hours_low": 0.6,
+    "est_hours_high": 1,
+    "depends_on": [
+     "p3-contracts"
+    ],
+    "subagent": "builder (mid model), worktree .worktrees/p3w"
+   },
+   {
+    "name": "p3-merge-and-wiring (integrator: snapshot finance source, isLive, int-atlas row, app.ts lifecycle, main.ts featureTools, NAV entry, verify.sh MIRA_ATLAS=off and orphan check)",
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.5,
+    "depends_on": [
+     "p3-service-history-tools",
+     "p3-web-money-and-markets"
+    ],
+    "subagent": "main session (integrator)"
+   },
+   {
+    "name": "p3-security-review (sidecar spawn and path, token and cookie handling, GET allowlist, cross-port cookies, the open-Atlas route, logs, privacy of finance tools)",
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.5,
+    "depends_on": [
+     "p3-merge-and-wiring"
+    ],
+    "subagent": "security reviewer (strong model, read-only, no e2e while verification runs)"
+   },
+   {
+    "name": "p3-fixes-and-mutation-checks",
+    "est_hours_low": 0.2,
+    "est_hours_high": 0.4,
+    "depends_on": [
+     "p3-security-review"
+    ],
+    "subagent": "owning builder + mutation checker (cheaper model)"
+   },
+   {
+    "name": "p3-pc-check (real sidecar on a COPY of atlas.db in a throwaway dir first, then the real %APPDATA%\\Atlas with owner approval: numbers match Atlas's own screens, Atlas.exe refusal both ways, stop leaves no python, Money and Markets in Chrome light and dark)",
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.6,
+    "depends_on": [
+     "p3-fixes-and-mutation-checks"
+    ],
+    "subagent": "main session on the PC"
+   },
+   {
+    "name": "p3-embed-optional (Atlas repo patch: ATLAS_FRAME_ANCESTORS plus a one-time desktop token plus optional ?limit on /api/transactions; daemon frame-src while running; iframe on the Money tab)",
+    "est_hours_low": 0.4,
+    "est_hours_high": 0.7,
+    "depends_on": [
+     "p3-merge-and-wiring",
+     "owner approval for the Atlas repo change",
+     "P4 merge (security.ts)"
+    ],
+    "subagent": "builder (mid model) in the Atlas repo + main session"
+   }
+  ],
+  "owner_actions": [
+   "Say go to put Phase 3 back in. Proposed placement: a P3 track beside Waves 1 to 3 (contracts right after the Wave 0 gate). It is not on the voice critical path, so it adds about 0.8 to 1.3 h of wall time for integration, review and the PC check. Sequential it is about 3.7 to 6.8 h of Claude time without the optional embed (calibrated against Phase 2 at 2.6 h; progress.htm had it at 2 to 3 h).",
+   "Close Atlas.exe whenever the app runs Atlas (it is running now, per progress.htm). Otherwise the app shows 'Close Atlas.exe' and does not start the sidecar, and while the sidecar runs, Atlas.exe will say 'Atlas is already running.'",
+   "Confirm the Atlas folder (ATLAS_HOME = D:\\atlas-personal-finance-main\\atlas-personal-finance-main) and that its .venv stays there. If Atlas moves (for example into %USERPROFILE%\\Mira), set ATLAS_HOME.",
+   "Approve the PC check in two steps: first a copy of atlas.db in a throwaway folder (copied read-only with the SQLite backup API), then the real %APPDATA%\\Atlas. When the app runs Atlas, Atlas writes its own database exactly as Atlas.exe does (imports, syncs, its pre-migration backups). Read-only means the app and Mira never write to it.",
+   "Decide on the optional Atlas patch in the Atlas repo (push is on hold): frame-ancestors via env, a one-time desktop token, and a ?limit on /api/transactions. Without it, Atlas's screens open in a separate browser tab instead of inside the app.",
+   "Decide what Mira may send to Claude: aggregates by default (finance_summary); a merchant sample (finance_transactions) and holdings (finance_holdings) only on request and audited. Confirm NOK as the display currency.",
+   "Check in Atlas, Connections, that the IBKR Flex query includes Open Positions and that auto sync is on, so the Portfolio card has positions."
+  ],
+  "security": [
+   "The token is 32 random bytes per sidecar launch, passed on the child's stdin (not argv, which tasklist shows; not env), held in memory only, registered as a logger literal, and never in kv, the DB, the snapshot, audit or replay. The same applies to the atlas_session cookie value. The token also becomes useless when the sidecar stops (a new ATLAS_SECRET_KEY each launch).",
+   "Read-only by construction: atlasClient exposes only get(path) over a static allowlist (dashboard, accounts, holdings, investments/summary, investments/income, transactions, budgets, reports/cashflow, reports/networth, reports/spending, reports/merchants, categories, fx, connections, import/batches, healthz). It never sends X-Atlas, so Atlas itself refuses any POST, PUT or DELETE with 403 even if a bug issued one. Tests: a fake Atlas fails on any non-GET or non-allowlisted path, with a mutation check.",
+   "Excluded even though they are GET: /api/connections/enablebanking/banks (outbound network), /api/documents/{i}/file, /api/about (paths), /api/assistant/*. No tool, route or lane can reach Atlas writes (transfer, wipe, sync, reconcile, rules); finance_move_money stays lanes [] and locked; IBKR order and feedback tools stay locked (existing policies.ts).",
+   "Loopback only: uvicorn binds 127.0.0.1, ATLAS_ALLOWED_HOSTS is set to exactly 127.0.0.1:<p>,localhost:<p>, and the client URL is built by the daemon from its own port, never from input. In container mode the sidecar is disabled.",
+   "Process safety: ATLAS_HOME comes from env or config only, is validated (absolute, the expected files exist), and can never be changed through an HTTP route (otherwise anyone holding the daemon cookie could make the daemon run arbitrary Python). The spawn uses a fixed argv with shell:false, windowsHide and python -I (ignores PYTHONPATH and user site).",
+   "Every new /api/money route needs the cookie and Origin (none in OPEN_AUTH_ROUTES). atlasOpen is POST and returns the Atlas URL only to the daemon's own page.",
+   "Cross-port cookies: cookies on 127.0.0.1 are shared across ports, so Atlas receives aia_sid_<port> and the daemon would receive atlas_session. The daemon never logs Cookie (Wave 2 request-log rule); Atlas runs with access_log off and log_level warning. Document this in PRIVACY.md and the ADR.",
+   "Atlas child stdout and stderr are drained and dropped (exception traces could contain descriptions or paths); only exit codes and a one-line state reach the daemon log.",
+   "Data to the cloud: finance_summary sends aggregates; finance_transactions sends a redacted 10-row sample (no account_number, notes or descriptions); finance_holdings sends symbols and values on request. All are audited with sentToCloud and marked sensitive (permissions.ts SENSITIVE_SERVERS already includes finance). Update the PRIVACY.md row pf-fin.",
+   "Test isolation: tests and worktrees run with MIRA_ATLAS=off or a fake spawner and a fake Atlas on port 0, and never read %APPDATA%\\Atlas or the Credential Manager entries 'Atlas Personal Finance'. Fixtures are synthetic, never from the owner's atlas.db or Atlas samples/private.",
+   "Orphans: tree-kill (taskkill /T /F via terminal/kill.ts), because the venv python.exe redirector starts a child interpreter. The pidfile holds no secrets; startup cleanup verifies the command line before killing anything.",
+   "Optional iframe: frame-src is added to the daemon CSP only while the sidecar runs and only for http://127.0.0.1:<p>; Atlas frame-ancestors lists only the daemon origins; a one-time token so the token in the URL cannot be replayed from browser history."
+  ],
+  "risks": [
+   {
+    "risk": "Wave 0 is editing packages/shared, store, secrets and the e2e scripts right now; a Phase 3 builder starting early would collide",
+    "mitigation": "No Phase 3 writes until the Wave 0 gate; the P3 contracts commit is made by the integrator on the Wave 0 SHA; Phase 3 builders get their own worktrees under .worktrees/"
+   },
+   {
+    "risk": "Two writers on atlas.db (Atlas.exe GUI and the sidecar): double inbox imports, double IBKR Flex or bank syncs (IBKR throttling 1018, PSD2 daily limits)",
+    "mitigation": "The sidecar launcher checks and HOLDS Local\\AtlasPersonalFinanceSingleInstance: Atlas.exe open gives exit 3 and a 'Close Atlas.exe' state; sidecar running makes the GUI refuse. Never use ATLAS_HEADLESS=1, which skips the mutex"
+   },
+   {
+    "risk": "Killing the venv python.exe leaves the real interpreter running (the Windows venv redirector spawns a child), keeping the port and the DB open",
+    "mitigation": "Tree-kill via taskkill /T /F (terminal/kill.ts), pidfile plus startup orphan cleanup with a command-line check, python added to the verify.sh orphan check"
+   },
+   {
+    "risk": "Atlas.exe headless mode writes the token to %APPDATA%\\Atlas\\headless.json and picks its own port and data dir",
+    "mitigation": "Use the venv uvicorn path; the exe only after an Atlas patch (token on stdin, no file, mutex held)"
+   },
+   {
+    "risk": "Atlas has no bills endpoint, and net worth history has no assets/liabilities split, while NetWorthPoint requires both",
+    "mitigation": "Bills detected from recurring merchants (origin 'detected') or the capability shown as off; history points carry net with assets=net and liabilities=0 except the latest point from /api/dashboard, marked in the source; or extend the schema additively"
+   },
+   {
+    "risk": "/api/transactions returns the whole table unpaginated",
+    "mitigation": "Size cap and timeout in the client, keep the last 50 in the daemon, refresh at most every 5 min; ask for ?limit in the optional Atlas patch"
+   },
+   {
+    "risk": "Currency: Atlas is NOK, while the web (money/lib.ts CUR='USD', '$' formatters) and tools-mock usd() assume USD",
+    "mitigation": "Currency-aware formatting from snapshot.baseCurrency in web and tools, with a test using NOK fixtures"
+   },
+   {
+    "risk": "Float to minor-units rounding errors, and FX estimates ('estimate'/'missing' in dashboard.fx_estimates)",
+    "mitigation": "Math.round(x*100) per currency (JPY-style zero-decimal currencies handled), show the FX estimate note, contract tests with odd values"
+   },
+   {
+    "risk": "Flex data is end of day, every 6 h, so Markets and Portfolio look stale against live quotes",
+    "mitigation": "Label 'as of <statement date>', daily daemon snapshots for change and series, live quotes only in chat through the IBKR connector"
+   },
+   {
+    "risk": "The claude.ai IBKR connector fails or is not loaded (for example under an API key)",
+    "mitigation": "finance_holdings from Atlas as the fallback in chat; Money and Markets never depend on the connector"
+   },
+   {
+    "risk": "An Atlas update changes response shapes (the Atlas repo moves on its own)",
+    "mitigation": "Contract tests on recorded fixtures plus a /healthz version check (2.0.0) with a visible 'Atlas version not tested' state; mapper tolerant of extra fields"
+   },
+   {
+    "risk": "Docker or container mode cannot start Windows Python",
+    "mitigation": "Sidecar refused in container mode; Money stays sample with a clear note; later, a host Atlas through loopbackUrl(host.docker.internal) after the Atlas patch"
+   },
+   {
+    "risk": "Atlas's own UI cannot be framed (X-Frame-Options DENY, frame-ancestors 'none'; daemon CSP has no frame-src)",
+    "mitigation": "Open it in a new browser tab first; iframe only with the owner-approved Atlas patch plus a P4-coordinated CSP edit"
+   },
+   {
+    "risk": "The first start migrates the owner's real atlas.db (sync_schema) under the sidecar",
+    "mitigation": "Same Atlas code as Atlas.exe (backend copied 1:1), Atlas makes its own pre-migration backup; the PC check runs on a copy first"
+   },
+   {
+    "risk": "Personal finance data leaks into fixtures, logs or commits",
+    "mitigation": "Synthetic fixtures only; Atlas stdout dropped; privacy scan for a canary account name in logs, audit, kv and snapshots replay; never use Atlas samples/private"
+   }
+  ]
+ },
+ "fit:phase3": {
+  "summary": "Phase 3 (Money: Atlas sidecar and IBKR) goes back in as a separate P3 track that runs beside Waves 1 to 3. It stays off the voice critical path. The plan was built from docs/plan/2026-12-plan.htm, docs/plan/2026-12-parallel-design.json (waves, contract_first, critique) and the Phase 3 map, plus a read-only look at the working tree (Wave 0 is uncommitted; world/feature.ts and accounts/feature.ts already follow the registerRoutes/start/stop feature pattern). Nothing was edited, installed, run or tested, and %APPDATA%\\Atlas was not touched.\n\nShape of the track:\n(1) Wave 0b. Right after the Wave 0 gate and before any worktree is created, the integrator lands one small, additive \"P3 contracts\" commit. It contains the routes, the optional schema fields, the finance_holdings spec with its mock and label, a no-op money feature that is already wired into app.ts, snapshot.ts and main.ts, a markets-source seam in World, the Settings placeholder, MIRA_ATLAS=off in e2e, and the ADR 0013 reservation. Because every hotspot is pre-wired there, the later merge is a body swap, not new hotspot code.\n(2) Wave 1. Three P3 builders work in their own worktrees and folders: the sidecar supervisor with a blind refusal-test writer, the GET-only client and mapper, and the web Money and Markets screens. At the start of Wave 1, while the builders work and the integrator is free, the main session records synthetic fixtures from a throwaway Atlas.\n(3) Wave 2. The service, history and tools stream continues in the client worktree. It rebases onto the sidecar branch, which is folder-disjoint (money/** only). The integrator then merges P3 only twice: the web branch at the end of Wave 1, and one daemon branch in Wave 2 after P6. P4 always goes first if it is green.\n(4) Wave 3. One narrow P3 security review runs alongside the other reviews. Its fixes go through the shared mutation checker. Then a two-step PC check: a copy of atlas.db first, the real one only with owner approval. The docs subagent writes ADR 0013 and the PRIVACY rows.\n\nRead-only by construction:\n- The client exposes only get() over a static allowlist and never sends X-Atlas, so Atlas itself returns 403 on any write.\n- finance_move_money stays lanes [] and T4 locked. The IBKR order and feedback tools stay locked in policies.ts.\n- The daemon folder is apps/daemon/src/money/**, matching schemas/money.ts and views/money.\n\nDeferred because it does not pay off now:\n- Embedding Atlas screens in an iframe. It needs an Atlas patch plus a CSP edit in the P4-owned security.ts.\n- The Atlas.exe headless path.\n- Bill detection and unusual-bill alerts.\n- Container-mode Atlas.\n- Implementing FinanceProvider in providers.ts.\n\nThe baseline is an \"Open Atlas\" button that opens a new browser tab. That matters because Atlas.exe cannot open while the sidecar holds the single-instance mutex.\n\nTime:\n- Phase 3 alone: about 3.5 to 6 h of Claude time if built sequentially.\n- Wall time added to the plan: about 0.9 to 1.6 h, mostly integrator and PC time (Wave 0b, 2 merges, review triage, PC check).\n- New realistic parallel total: about 11 to 15.5 h, up from 10 to 14 h.\n\nNew risk found in this pass: a throwaway or test Atlas started with default settings would watch the owner's real inbox folder (%USERPROFILE%\\Atlas\\Inbox) and run its sync scheduler. That scheduler could read the real IBKR Flex token from Credential Manager and reach the network. Every non-production launch must therefore set ATLAS_DATA_DIR and ATLAS_INBOX_DIR to a throwaway folder and ATLAS_INBOX_ENABLED=0 and ATLAS_SYNC_ENABLED=0, with a test that checks this.",
+  "wave0b_contracts": [
+   "Precondition: Wave 0 is committed and its gate is green. Wave 0b is one integrator commit on that SHA, made BEFORE the Wave 1 worktrees are created, so every builder (P3, P4, P5, P6) starts from it and nobody has to rebase onto it.",
+   "packages/shared/src/routes/money.ts (new): moneyStatus GET /api/money/status, moneySettings PUT /api/money/settings ({enabled} only; ATLAS_HOME can never be set over HTTP), moneyRefresh POST /api/money/refresh, atlasOpen POST /api/money/atlas-open, with stub zod schemas. One spread line in daemon.ts and one export line in index.ts. None of them go in OPEN_AUTH_ROUTES (http/guards.ts is not touched).",
+   "packages/shared/src/schemas/money.ts, additive and optional: FinanceSnapshot.source? {state 'live'|'stale'|'sample', updatedAt?, error?, atlasState? 'off'|'starting'|'running'|'atlas_open'|'failed'}, baseCurrency?, holdings?: Holding[] {symbol, name, quantity, price, marketValue, costBasis, gain, gainPct, currency, asOf, assetClass?}, ibkr? {lastSyncAt?, status?, error?}, capabilities? {bills: boolean, ...}. Also Category.savings? and NetWorthPoint.netOnly? (Atlas history has no assets/liabilities split). contractVersion stays the literal '0.1'.",
+   "packages/shared/src/schemas/world.ts: optional MarketQuote.asOf?, changeBasis? 'day'|'cost', and source? 'atlas'|'sample'. The WorldSourceState enum is NOT widened; stale is shown through error?.",
+   "packages/shared/src/schemas/settings.ts: optional SettingsSnapshot.money? {enabled, state, atlasHomeOk, lastError?}. The int-atlas IntegrationStatus row moves from 'mock' to live, mock or error, driven by the feature. fixtures/settings.ts is updated in the same commit, including the pf-fin privacy row text.",
+   "packages/shared/src/tools.ts: ADD finance_holdings {server 'finance', lanes ['secretary'], tier 'T1', readOnly true, input {symbol?: string, limit: int max 50 default 20}}. This lands here, before P6 starts, because P6 owns the non-brain rows. finance_summary, finance_transactions and finance_move_money (lanes [], T4, locked) are unchanged.",
+   "packages/agent-core/src/tools-mock.ts, in a labelled '// --- finance (P3) ---' block: a finance_holdings mock handler, and currency-aware formatting from snap.finance.baseCurrency ?? 'USD' instead of usd() in the three finance handlers. packages/agent-core/src/tool-labels.ts gets the finance_holdings label and cloud description. Both land in the same commit, so P6 (which touches the non-brain cases) never edits these lines.",
+   "apps/daemon/src/money/feature.ts (stub): createMoneyFeature returns the Wave 0 Feature shape (registerRoutes no-op, start/stop no-op, isLive() false, snapshot() undefined, settingsFragment(), tools [], situation undefined). apps/daemon/src/money/config.ts (stub): parseMoneyConfig(env, platform) defaults MIRA_ATLAS to off and is forced off when MIRA_CONTAINER=1.",
+   "Hotspot pre-wiring (integrator only, so the Wave 2 merge just swaps the body): app.ts creates, starts and stops the money feature and adds a process-exit hook. snapshot.ts sets finance from money.snapshot() ?? fx.finance, adds 'money' to the per-feature isLive callbacks, and takes the int-atlas row from the feature. main.ts merges money tools through LaneExtras.featureTools.",
+   "World markets seam: optional WorldFeatureDeps.marketsSource?: () => {quotes: MarketQuote[], state, updatedAt?} | undefined, read in one labelled block of world/service.ts (it falls back to the fixture and 'sample' when undefined). P3 never edits world/service.ts after this.",
+   "apps/daemon/test/helpers (makeDaemon): an optional money? bag {spawner (fake), atlasBaseUrl (a fake Atlas on port 0)}. By default the money feature is off and nothing is spawned.",
+   "Web seams: a placeholder apps/web/src/views/settings/components/MoneySection.tsx, wired into settings/ui.ts SECTIONS and the index.tsx NAV and Body switch. A stub apps/web/src/api/moneyClient.ts (commsClient.ts pattern). No store slice (Money reads the snapshot).",
+   "Scripts: MIRA_ATLAS=off in e2e-daemon, e2e-stage, e2e-terminal and smoke, and in the worktree env template. The verify.sh orphan check also looks for python processes whose command line contains atlas_sidecar.py.",
+   "Reservations, appended to the Wave 0 ownership table in docs/plan: ADR 0013 (Atlas sidecar). P3 owns apps/daemon/src/money/**, apps/daemon/test/money.*.test.ts, apps/daemon/test/fixtures/atlas/**, scripts/money/**, apps/web/src/views/money/**, views/world/components/MarketsCard.tsx, views/settings/components/MoneySection.tsx, api/moneyClient.ts and fmtMoney in apps/web/src/lib/format.ts. P3 builder ports are 7501, 7511 and 7521 (outside 7421-7491). MIRA_SECRET_SERVICE is mira-p3s, mira-p3c or mira-p3w per worktree. P3 needs no migration (kv only)."
+  ],
+  "streams": [
+   {
+    "wave": "0b",
+    "name": "p3-contracts",
+    "agent_role": "main session (integrator), one commit on the Wave 0 SHA before worktrees are created",
+    "files_owned": [
+     "packages/shared/src/routes/money.ts",
+     "packages/shared/src/daemon.ts (one spread line)",
+     "packages/shared/src/index.ts (one export line)",
+     "packages/shared/src/schemas/money.ts",
+     "packages/shared/src/schemas/world.ts",
+     "packages/shared/src/schemas/settings.ts",
+     "packages/shared/src/fixtures/settings.ts",
+     "packages/shared/src/tools.ts (finance_holdings row)",
+     "packages/agent-core/src/tools-mock.ts (finance P3 block)",
+     "packages/agent-core/src/tool-labels.ts (finance_holdings)",
+     "apps/daemon/src/money/feature.ts (stub)",
+     "apps/daemon/src/money/config.ts (stub)",
+     "apps/daemon/src/app.ts",
+     "apps/daemon/src/snapshot.ts",
+     "apps/daemon/src/main.ts",
+     "apps/daemon/src/world/feature.ts + world/service.ts (marketsSource block)",
+     "apps/daemon/test/helpers (money bag)",
+     "apps/web/src/views/settings/components/MoneySection.tsx (placeholder)",
+     "apps/web/src/views/settings/ui.ts + index.tsx (NAV)",
+     "apps/web/src/api/moneyClient.ts (stub)",
+     "apps/web/scripts/e2e-*.mjs + smoke (MIRA_ATLAS=off)",
+     "scripts/verify.sh (orphan check)",
+     "docs/plan (ownership rows, ADR 0013 reserved)"
+    ],
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.5,
+    "depends_on": [
+     "w0-contracts-and-seams (Wave 0 gate)"
+    ]
+   },
+   {
+    "wave": "1",
+    "name": "p3-atlas-fixtures",
+    "agent_role": "main session on the PC, with owner approval, in the integrator's idle window at the start of Wave 1",
+    "files_owned": [
+     "scripts/money/record-atlas-fixtures.ts (dev-only seeder and recorder; never imported by the daemon)",
+     "apps/daemon/test/fixtures/atlas/*.json"
+    ],
+    "est_hours_low": 0.2,
+    "est_hours_high": 0.4,
+    "depends_on": [
+     "p3-contracts",
+     "owner approval to run the Atlas venv on a throwaway folder"
+    ]
+   },
+   {
+    "wave": "1",
+    "name": "p3-sidecar-supervisor",
+    "agent_role": "builder (strong model) in .worktrees/p3s, plus a blind test writer for the refusal matrix (Atlas.exe open gives exit 3, bad or relative ATLAS_HOME, container mode, ATLAS_HOME not settable by route, token never in argv, env, logs, kv, snapshot or audit, stdout and stderr dropped, throwaway env overrides for inbox and sync)",
+    "files_owned": [
+     "apps/daemon/src/money/atlas_sidecar.py",
+     "apps/daemon/src/money/sidecar.ts",
+     "apps/daemon/src/money/config.ts (body)",
+     "apps/daemon/src/money/orphans.ts",
+     "apps/daemon/test/money.sidecar.test.ts",
+     "apps/daemon/test/money.config.test.ts",
+     "apps/daemon/test/money.orphans.test.ts",
+     "apps/daemon/test/money.refusal.test.ts (blind)"
+    ],
+    "est_hours_low": 0.7,
+    "est_hours_high": 1.1,
+    "depends_on": [
+     "p3-contracts"
+    ]
+   },
+   {
+    "wave": "1",
+    "name": "p3-client-and-mapper",
+    "agent_role": "builder (mid-strong model) in .worktrees/p3c; starts on hand-written synthetic fixtures derived read-only from Atlas models.py and the routers, then switches to the recorded fixtures when they land",
+    "files_owned": [
+     "apps/daemon/src/money/atlasClient.ts",
+     "apps/daemon/src/money/mapper.ts",
+     "apps/daemon/test/money.client.test.ts (fake Atlas on port 0: fails on any non-GET, any non-allowlisted path or any X-Atlas header; re-auth on 401; size cap and timeout)",
+     "apps/daemon/test/money.mapper.test.ts (NOK, odd floats, zero-decimal currency, no account_number or notes)"
+    ],
+    "est_hours_low": 0.7,
+    "est_hours_high": 1.1,
+    "depends_on": [
+     "p3-contracts",
+     "p3-atlas-fixtures (soft: hand-written fixtures until then)"
+    ]
+   },
+   {
+    "wave": "1",
+    "name": "p3-web-money-and-markets",
+    "agent_role": "builder (mid model) in .worktrees/p3w, built on fixtures",
+    "files_owned": [
+     "apps/web/src/views/money/**",
+     "apps/web/src/views/money/components/MockBanner.tsx (status banner: Live (Atlas), Close Atlas.exe, Start, Off, Open Atlas in a new tab)",
+     "apps/web/src/views/money/components/PortfolioCard.tsx",
+     "apps/web/src/views/money/components/AtlasSection.tsx",
+     "apps/web/src/views/money/lib.ts (no hard-coded USD)",
+     "apps/web/src/lib/format.ts (fmtMoney via Intl.NumberFormat only)",
+     "apps/web/src/views/world/components/MarketsCard.tsx",
+     "apps/web/src/views/settings/components/MoneySection.tsx (body)",
+     "apps/web/src/api/moneyClient.ts (body)"
+    ],
+    "est_hours_low": 0.6,
+    "est_hours_high": 1,
+    "depends_on": [
+     "p3-contracts"
+    ]
+   },
+   {
+    "wave": "2",
+    "name": "p3-service-history-tools",
+    "agent_role": "builder (mid model), continuing in .worktrees/p3c after rebasing onto wt/p3s (both money/** only, so this is a folder-disjoint rebase and needs no integrator merge)",
+    "files_owned": [
+     "apps/daemon/src/money/service.ts (5-min refresh plus on demand, last good snapshot kept and marked stale, version check 2.0.0)",
+     "apps/daemon/src/money/history.ts (daily kv rows of totals and per-symbol values for Markets series and change)",
+     "apps/daemon/src/money/tools.ts (real finance_summary, finance_transactions and finance_holdings; audited, sentToCloud, sensitive)",
+     "apps/daemon/src/money/feature.ts (body: routes, lifecycle, isLive, snapshot, settings fragment, marketsSource, minimal situation fragment)",
+     "apps/daemon/test/money.service.test.ts",
+     "apps/daemon/test/money.tools.test.ts (includes the test that finance_move_money is still locked)",
+     "apps/daemon/test/money.privacy.test.ts (canary account name never in logs, audit, kv except history, or snapshot replay)",
+     "apps/daemon/test/money.live.test.ts (opt-in, PC only, skipped without ATLAS_HOME, throwaway ATLAS_DATA_DIR and inbox, sync off)"
+    ],
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.6,
+    "depends_on": [
+     "p3-sidecar-supervisor",
+     "p3-client-and-mapper"
+    ]
+   },
+   {
+    "wave": "1-2",
+    "name": "p3-merge-and-wiring",
+    "agent_role": "main session (integrator): merge 1 is p3-web at the end of Wave 1 (before platform, which merges last); merge 2 is the P3 daemon branch in Wave 2 after P6 (P4 goes first if green). Wiring is the stub-to-real swap in app.ts (already pre-wired in 0b), the markets source hookup and the verify.sh check",
+    "files_owned": [
+     "apps/daemon/src/app.ts (one line)",
+     "apps/daemon/src/snapshot.ts (only if the 0b wiring needs a fix)",
+     "scripts/verify.sh"
+    ],
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.5,
+    "depends_on": [
+     "p3-web-money-and-markets",
+     "p3-service-history-tools"
+    ]
+   },
+   {
+    "wave": "3",
+    "name": "security-review-p3",
+    "agent_role": "adversarial reviewer (strong model, read-only, narrow brief, no e2e while verification runs)",
+    "files_owned": [
+     "docs/reviews/2026-12-phase3-money.md (written by the main session from the findings)"
+    ],
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.5,
+    "depends_on": [
+     "p3-merge-and-wiring"
+    ]
+   },
+   {
+    "wave": "3",
+    "name": "p3-fixes-and-mutation-checks (inside the shared fixes-and-mutation-checks stream)",
+    "agent_role": "owning P3 builder fixes; the shared mutation checker (cheaper model) proves the GET allowlist, no-X-Atlas, token-not-in-argv, inbox and sync overrides and locked-tool tests each fail without their fix",
+    "files_owned": [
+     "apps/daemon/src/money/** (files named by findings)",
+     "apps/daemon/test/money.*.test.ts"
+    ],
+    "est_hours_low": 0.2,
+    "est_hours_high": 0.4,
+    "depends_on": [
+     "security-review-p3"
+    ]
+   },
+   {
+    "wave": "3",
+    "name": "p3-pc-check",
+    "agent_role": "main session on the PC with the owner, scheduled next to the other pc-checks",
+    "files_owned": [],
+    "est_hours_low": 0.3,
+    "est_hours_high": 0.6,
+    "depends_on": [
+     "p3-fixes-and-mutation-checks",
+     "owner approval (copy first, then real %APPDATA%\\Atlas)"
+    ]
+   },
+   {
+    "wave": "3",
+    "name": "docs-p3 (inside the docs stream)",
+    "agent_role": "documentation subagent (cheaper model) from the merged code; the main session updates CLAUDE.md, progress.htm and the plan .htm",
+    "files_owned": [
+     "docs/adr/0013-atlas-sidecar.md",
+     "docs/PRIVACY.md (pf-fin row, money history in kv and backups, cross-port cookies)",
+     "apps/daemon/README.md (money section)"
+    ],
+    "est_hours_low": 0.1,
+    "est_hours_high": 0.2,
+    "depends_on": [
+     "p3-merge-and-wiring"
+    ]
+   }
+  ],
+  "merge_order_change": "Wave 1 merge order becomes: p5-vault-core, p6-reader, p6-jobs, p4-voice-daemon, p4-content, p4-web, web-brain, p3-web, then platform-ci-lint last (the critique already moved platform last). p3-web is fixture-only and touches no hotspot (the Settings NAV entry and moneyClient stub were in Wave 0b), so it is a short merge.\n\nWave 2 merge order becomes: P5, then P6, then the P3 daemon branch (wt/p3c, which already contains the folder-disjoint sidecar work from wt/p3s), then P4. P4 is the critical path, so it jumps ahead of P3 whenever it is green first; P3 yields and never holds the queue. The integrator does 2 P3 merges in total, not 4, because the sidecar, client and service streams join inside money/** in the p3c worktree before handing off. Run verify.sh quick after each merge, as today. The P3 security review joins the Wave 3 review batch, and its fixes join the shared fixes-and-mutation-checks stream. No change to the order or depends_on of P4, P5 or P6. p6-briefing-and-brain-wiring keeps reading finance from the snapshot and the generic featureTools situation merge, never from Atlas, so it has no hard dependency on P3.",
+  "review": "One narrow, read-only adversarial review for P3 (strong model, no e2e while a verify run is going), in Wave 3 alongside the P4, P5, P6 and setup reviews. The brief covers:\n(1) Sidecar spawn: fixed argv, shell false, python -I, windowsHide, cwd. ATLAS_HOME comes only from env, is validated (absolute, expected files exist) and is not reachable from any route.\n(2) Token and cookie: 32 B per launch, sent on stdin only. Never in argv, env of other processes, logs, kv, DB, snapshot, audit or replay. Both are registered as logger literals. A new ATLAS_SECRET_KEY each launch.\n(3) The atlasClient GET allowlist and the absence of X-Atlas. The excluded GETs (enablebanking/banks, documents/file, about, assistant) are unreachable.\n(4) Loopback: bind 127.0.0.1, exact ATLAS_ALLOWED_HOSTS, the URL built from the daemon's own port, refused in container mode.\n(5) The atlasOpen route: cookie, Origin and POST. The reusable desktop token ends up in browser history; the reviewer judges whether that is acceptable for a single-user PC or blocks until the one-time-token Atlas patch.\n(6) Cross-port cookies: atlas_session reaches the daemon and aia_sid_<port> reaches Atlas. Neither the request log nor the file sink records Cookie.\n(7) Atlas stdout and stderr are dropped; only exit codes reach the log.\n(8) The orphan kill checks the command line before taskkill /T /F, and the pidfile holds no secret.\n(9) Throwaway, test and fixture launches override ATLAS_DATA_DIR and ATLAS_INBOX_DIR and turn inbox and sync off, so they never touch the real inbox, keyring or network.\n(10) Finance tools: aggregates by default, a redacted 10-row sample and holdings only on request, audited with sentToCloud. finance_move_money and the IBKR order and feedback tools are still locked.\n(11) Two writers on atlas.db: the mutex is held in both directions.\n\nEvery finding is closed with a test that fails without the fix (mutation-checked) and recorded in docs/reviews/2026-12-phase3-money.md. Also add one line to the existing setup review brief: the request log must never record the atlas_session cookie.",
+  "owner_actions": [
+   {
+    "action": "Say go to put Phase 3 back in as a P3 track next to Waves 1 to 3 (contracts in Wave 0b, right after the Wave 0 gate)",
+    "when": "now",
+    "minutes": 2
+   },
+   {
+    "action": "Set ATLAS_HOME once as a user environment variable (D:\\atlas-personal-finance-main\\atlas-personal-finance-main) and confirm its .venv stays there. Mira never accepts this path from the web page",
+    "when": "before Wave 1",
+    "minutes": 2
+   },
+   {
+    "action": "Decide what Mira may send to Claude: aggregates by default (finance_summary); a redacted transaction sample and holdings only when asked, all audited. Confirm NOK as the display currency",
+    "when": "before Wave 1",
+    "minutes": 3
+   },
+   {
+    "action": "Approve running the Atlas venv on a throwaway folder (no real data, inbox and sync off) to record synthetic fixtures",
+    "when": "start of Wave 1",
+    "minutes": 3
+   },
+   {
+    "action": "In Atlas, Connections: check that the IBKR Flex query includes Open Positions and that auto sync is on",
+    "when": "any time before Wave 3",
+    "minutes": 5
+   },
+   {
+    "action": "Close Atlas.exe whenever Mira runs Atlas (it is running now). While the sidecar runs, use Open Atlas in the browser instead",
+    "when": "Wave 3 PC check, then whenever Money is switched on",
+    "minutes": 1
+   },
+   {
+    "action": "PC check, step 1: approve a sidecar on a COPY of atlas.db in a throwaway folder; step 2: approve the real %APPDATA%\\Atlas, then compare the Money numbers against Atlas's own screens",
+    "when": "Wave 3",
+    "minutes": 15
+   },
+   {
+    "action": "Later, optional: decide on the Atlas repo patch (one-time desktop token, frame-ancestors via env, ?limit on /api/transactions). Without it, Atlas screens open in a separate tab",
+    "when": "after Phase 7",
+    "minutes": 5
+   }
+  ],
+  "estimate": {
+   "phase3_sequential_low": 3.5,
+   "phase3_sequential_high": 6,
+   "added_wall_hours_low": 0.9,
+   "added_wall_hours_high": 1.6,
+   "new_total_parallel_low": 11,
+   "new_total_parallel_high": 15.5,
+   "note": "Sequential P3 sums to about 4.0 to 6.9 h stream by stream: 0b 0.3-0.5, fixtures 0.2-0.4, sidecar 0.7-1.1, client/mapper 0.7-1.1, service/tools 0.3-0.6, web 0.6-1.0, merges 0.3-0.5, review 0.3-0.5, fixes 0.2-0.4, PC check 0.3-0.6, docs 0.1-0.2. That is trimmed to 3.5 to 6 h because Phase 2 (two OAuth providers, sync and a new tab) took 2.6 h, and deferring bill detection, the iframe and the exe path removes about 0.5 h. The P3 builders run inside the Wave 1 and Wave 2 windows (their longest chain is about 1.0 to 1.7 h, against 3.0 to 4.0 h for Wave 1), so they add no builder wall time and never touch the voice critical path. The added wall time is the single main session: Wave 0b on the critical path before worktrees (0.3-0.5), two merges plus wiring (0.3-0.5), review triage and the fix merge (0.1-0.2), and the PC check, which is serial with the other PC checks (0.2-0.4). Fixture recording sits in the integrator's idle window at the start of Wave 1 and is not counted. Owner waiting time is not counted. If the integrator's context gets tight, P3 is the track to slip by a wave, because nothing else depends on it."
+  },
+  "deferred": [
+   "Embedding Atlas's own screens in an iframe on the Money tab. It needs an Atlas patch (ATLAS_FRAME_ANCESTORS, dropping X-Frame-Options) plus a frame-src edit in security.ts, which P4 owns. Baseline instead: 'Open Atlas' in a new browser tab.",
+   "The one-time desktop token and ?limit on /api/transactions (an Atlas repo patch). The Atlas repo is now private and pushed, so this is cheap later; for now the client caps size and keeps the last 50 rows.",
+   "The Atlas.exe ATLAS_HEADLESS path. It writes the token to %APPDATA%\\Atlas\\headless.json and skips the mutex. Only the venv uvicorn launcher is used.",
+   "Bill and subscription detection from recurring merchants, and unusual-bill money alerts for the P6 situation. Phase 3 ships capabilities.bills=false with a 'not available from Atlas' empty state; the situation fragment holds only budget overspend and Atlas sync errors.",
+   "Container-mode Atlas through loopbackUrl(host.docker.internal). It needs the token patch. In container mode the sidecar is refused and Money stays sample.",
+   "Implementing FinanceProvider in packages/shared/src/providers.ts, and listHoldings there. The adapter is internal to apps/daemon/src/money.",
+   "Live intraday quotes on the Money and Markets cards. They stay end-of-day from Atlas IBKR Flex; live quotes, history, earnings, alerts and watchlists stay in chat through the claude.ai IBKR connector, and background jobs never call it.",
+   "Writing to Atlas from Mira in any form (imports, rules, reconcile, sync now). The owner does that in Atlas's own screens."
+  ],
+  "risks": [
+   {
+    "risk": "Wave 0 is still uncommitted and is editing packages/shared, store, secrets, tools-mock and the e2e scripts. A P3 write before its gate would collide.",
+    "mitigation": "No P3 writes until the Wave 0 gate. Wave 0b is one integrator commit on the Wave 0 SHA, made before any worktree is created, so P4, P5 and P6 also start from it."
+   },
+   {
+    "risk": "Throwaway, test and fixture Atlas runs with default settings would watch the owner's real %USERPROFILE%\\Atlas\\Inbox (and may move files) and run the sync scheduler, which can read the real IBKR Flex token in Credential Manager and call IBKR or Enable Banking.",
+    "mitigation": "Every non-production launch sets ATLAS_DATA_DIR and ATLAS_INBOX_DIR to a throwaway folder and ATLAS_INBOX_ENABLED=0 and ATLAS_SYNC_ENABLED=0. A refusal test fails if any of these is missing (mutation-checked). Only the real daemon with MIRA_ATLAS=on uses the real folders, and inbox and sync stay on there."
+   },
+   {
+    "risk": "More merges for the single integrator, which the critique already flagged as the bottleneck.",
+    "mitigation": "Only 2 P3 merges (web in Wave 1, daemon in Wave 2). The hotspots are pre-wired in 0b, so a merge swaps a stub body. P3 yields to P4 in the queue and is the first track to slip a wave if the integrator's context runs short. The handoff block in progress.htm lists the P3 SHAs."
+   },
+   {
+    "risk": "Collisions with P6 in tools.ts, tools-mock.ts and tool-labels.ts, and with World in world/service.ts.",
+    "mitigation": "finance_holdings, its mock, its label and currency-aware finance formatting all land in Wave 0b in labelled blocks. World gets a marketsSource seam in 0b. After that P3 edits only apps/daemon/src/money/** and its web folders."
+   },
+   {
+    "risk": "Two writers on atlas.db (Atlas.exe GUI and the sidecar).",
+    "mitigation": "The launcher checks and holds Local\\AtlasPersonalFinanceSingleInstance (exit 3 maps to a 'Close Atlas.exe' state). While the sidecar runs, the GUI refuses to open. ATLAS_HEADLESS is never used."
+   },
+   {
+    "risk": "The venv python.exe redirector leaves the real interpreter running after a plain kill, keeping the port and the database open.",
+    "mitigation": "Tree-kill through terminal/kill.ts (taskkill /T /F). A pidfile without secrets, and orphan cleanup at startup after a command-line check. verify.sh orphan check for atlas_sidecar.py."
+   },
+   {
+    "risk": "The first sidecar start runs sync_schema on the owner's real atlas.db.",
+    "mitigation": "It is the same Atlas code as Atlas.exe, and Atlas makes its own pre-migration backup. The PC check runs on a copy first and touches the real folder only with owner approval."
+   },
+   {
+    "risk": "The reusable desktop token ends up in browser history through 'Open Atlas'.",
+    "mitigation": "atlasOpen is POST, needs the cookie and Origin, and returns the URL only to the daemon's page. The token dies when the sidecar restarts. The P3 reviewer judges it explicitly. The one-time-token Atlas patch is a deferred, cheap follow-up."
+   },
+   {
+    "risk": "Atlas response shapes drift (separate repo), and the hand-written fixtures differ from the real ones.",
+    "mitigation": "Recorded synthetic fixtures from a throwaway Atlas at the start of Wave 1, contract tests, a mapper tolerant of extra fields, and a /healthz version check (2.0.0) with a visible 'Atlas version not tested' state."
+   },
+   {
+    "risk": "Currency and rounding: Atlas is NOK and floats, while web and mock tools assumed USD.",
+    "mitigation": "baseCurrency flows through the snapshot. Intl.NumberFormat in fmtMoney. Math.round per currency, with zero-decimal currencies handled. Mapper tests with odd values."
+   },
+   {
+    "risk": "Web unit tests for the money formatters depend on the vitest config that platform-ci-lint lands, and platform merges last in Wave 1.",
+    "mitigation": "The P3 web builder runs vitest with defaults in its worktree, and the tests join the gated suite when platform merges. Formatter logic is kept pure so the tests stay small."
+   },
+   {
+    "risk": "PC time contention: Unity export, Docker GPU bring-up, the Reader spike and the P3 fixture recording and PC check all need the main session on the PC.",
+    "mitigation": "Fixture recording goes in the integrator's idle window at the start of Wave 1. The P3 PC check is batched with the Wave 3 PC checks and is never a gate (CLAUDE.md)."
+   },
+   {
+    "risk": "Finance data leaks into fixtures, logs, commits or backups.",
+    "mitigation": "Synthetic fixtures only, never from atlas.db or Atlas samples/private. Atlas stdout and stderr dropped. A canary privacy test. Money history in kv (included in backups) declared in PRIVACY.md."
+   }
+  ]
+ },
+ "critique:phase3": {
+  "issues": [
+   {
+    "severity": "high",
+    "issue": "The sidecar and the owner's Atlas.exe compete for the single-instance mutex, and the owner loses the desktop app. Atlas.exe is open right now. If the sidecar starts first, Atlas.exe only shows 'Atlas is already running.' (atlas_desktop.py:73-80) and opens no window. If Atlas.exe was first, the sidecar exits 3. The fit's 'restart with backoff (2, 4, 8 s, max 5 tries)' does not exclude exit 3, so the supervisor would retry five times against a running Atlas.exe. Any polling or auto-start would grab the mutex the moment the owner closes Atlas.exe to reopen it. The fit treats this as a footnote ('close Atlas.exe whenever Mira runs Atlas'), but it is the main trade-off of the design.",
+    "fix": "(1) Exit 3 maps to atlas_open with zero restarts and no polling. The sidecar starts only at daemon start when Money is on and Atlas.exe is not running, or when the owner presses Start; add a test that exit 3 causes no second spawn. (2) Add a 'Hand back to Atlas.exe' action that stops the sidecar and keeps the last good snapshot as stale. (3) Make it an explicit owner decision now: either Mira owns Atlas while Money is on (desktop app replaced by the browser tab), or schedule the small Atlas patch in Phase 3 instead of after Phase 7. In that patch, Atlas.exe publishes a GET-only read token through a DPAPI-protected file or named pipe, and the daemon attaches to the running Atlas.exe, so only one process ever exists."
+   },
+   {
+    "severity": "high",
+    "issue": "An orphaned sidecar blocks Atlas.exe until Mira is restarted. Orphan cleanup runs only at daemon startup, and the kill hook runs only on a clean exit. If node crashes, the console window is closed, or the daemon is killed, the venv python (and the real interpreter it starts as a child) keeps running. It holds the mutex, the port and atlas.db. If the owner does not restart Mira, Atlas.exe refuses to open with no visible cause. Also, taskkill /T /F as the only stop path skips Atlas's lifespan shutdown (inbox watcher and sync scheduler).",
+    "fix": "In atlas_sidecar.py, a thread reads stdin to EOF; on EOF or a 'stop' line it sets server.should_exit (the lifespan shuts down cleanly) and calls os._exit after 5 s. Stop then means: write 'stop', wait 5 s, then createTreeKiller as the fallback. The venv redirector passes its inherited stdin handle to the real interpreter, so EOF arrives when the daemon dies. Alternatively, put the child in a Job Object with JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE. Test: close the fake parent pipe and check that the process exits within N s (mutation-checked)."
+   },
+   {
+    "severity": "high",
+    "issue": "Throwaway, test and fixture Atlas runs share the owner's real Windows Credential Manager. secrets_store.SERVICE = 'Atlas Personal Finance' is global and does not depend on ATLAS_DATA_DIR. The fit's isolation (data and inbox folders elsewhere, inbox and sync off) does not cover the keyring. A throwaway Atlas can therefore read the real IBKR Flex token and Anthropic key. Any seeder or test write that stores a secret (connections setup, assistant key) would OVERWRITE the owner's real entries. Also, record-atlas-fixtures.ts is write code (it must send X-Atlas). Pointed at the wrong port or folder, it would write synthetic data into the real atlas.db.",
+    "fix": "Every non-production launch sets PYTHON_KEYRING_BACKEND=keyring.backends.fail.Keyring, so secrets_store._keyring() returns None and falls back to environment variables. The seeder starts its own Atlas on a fresh temp folder and uses a POST allowlist: accounts, transactions, holdings, categories and budgets only; never /api/connections*, /api/settings or /api/assistant*. It refuses if the data folder resolves under %APPDATA%\\Atlas, or if GET /api/accounts is not empty before seeding. Add both checks to the blind refusal matrix and mutation-check them."
+   },
+   {
+    "severity": "medium",
+    "issue": "The sidecar inherits the daemon's environment, which can redirect Atlas. Atlas reads DATABASE_URL (db.py:21-31; if set, Atlas uses it instead of SQLite, so a different database). It also reads ATLAS_IBKR_SEND_URL and ATLAS_IBKR_STMT_URL (ibkr.py:13-15; these would send the real Flex token to another host), ATLAS_ENABLEBANKING_API, ATLAS_COINBASE_API, ATLAS_SECRET_<NAME>, ATLAS_ANTHROPIC_API_KEY and ATLAS_INBOX_POLL_SECONDS. The fit pops only ATLAS_AUTH_DISABLED, as atlas_desktop.py does.",
+    "fix": "Spawn with an explicit environment allowlist: SystemRoot, WINDIR, APPDATA, LOCALAPPDATA, USERPROFILE, HOMEDRIVE, HOMEPATH, TEMP, TMP, PATH, PATHEXT, USERNAME and COMPUTERNAME. Pass nothing from the daemon's own env. The launcher also deletes every inherited ATLAS_* variable and DATABASE_URL before setting its own. Add a unit test that asserts the exact set of env keys handed to the spawner."
+   },
+   {
+    "severity": "medium",
+    "issue": "Schema can drift between the venv source and Atlas.exe. The sidecar runs sync_schema and the versioned data migrations from <ATLAS_HOME>\\backend, while Atlas.exe runs its bundled dist\\Atlas\\_internal\\backend. APP_VERSION is the constant '2.0.0', so the planned /healthz version check cannot detect drift. If the owner edits or pulls the source without rebuilding (or the reverse), the sidecar migrates the real atlas.db ahead of the exe. Today they match: the exe was built 2026-11-29 22:32, no .py file under backend is newer, and the repo is clean against origin/main.",
+    "fix": "At sidecar start, compare a hash of backend/atlas/**/*.py (or at least the migration list in db.py) with dist/Atlas/_internal/backend/atlas. If they differ, refuse with a visible 'Atlas source and Atlas.exe differ, rebuild Atlas' state. Add this to the refusal matrix with a fake ATLAS_HOME."
+   },
+   {
+    "severity": "medium",
+    "issue": "The fit conflicts with ADR 0007, which already exists. ADR 0007 (finance contract and the Atlas adapter) decides that an AtlasFinanceProvider implements FinanceProvider and that every provider passes a shared contract-test suite (decisions 5 and 6). The fit defers FinanceProvider, uses an internal mapper instead, and reserves a fresh ADR 0013 as if nothing had been decided. No contract-test suite exists today.",
+    "fix": "ADR 0013 states 'amends ADR 0007 decisions 5 and 6': the adapter is internal to apps/daemon/src/money, and its contract tests are the mapper tests on recorded fixtures. Update the status line of ADR 0007 in the same docs commit. Add this to the owner's go/no-go."
+   },
+   {
+    "severity": "medium",
+    "issue": "A non-additive enum change is hidden in Wave 0b. The fit says the int-atlas IntegrationStatus row becomes 'live, mock or error', but IntegrationStatus.state is z.enum(['connected','mock','needs_auth','off']) (schemas/settings.ts:143). Adding 'live' or 'error' breaks the 'contracts change additively' invariant for the web client and any exhaustive switch.",
+    "fix": "Use 'connected', 'mock' or 'off' and put errors in the existing detail string; put richer state only in the new optional SettingsSnapshot.money. This matches how the fit already avoids widening WorldSourceState."
+   },
+   {
+    "severity": "medium",
+    "issue": "Concurrency, isolation and ports do not match the parallel design. Wave 1 already has 8 builders against the design's 'cap concurrency at about 7'; P3 adds 3 more (11). Each P3 worktree needs a sequential pnpm install and build by the integrator; the critique counted these as a major cost, and the fit does not. The fit puts the worktrees at .worktrees/p3x inside the repo, which is not git-ignored, while the design uses D:\\mwt\\<name>. It gives daemon ports 7501/7511/7521 but no Vite or preview ports and no DEV_ORIGINS.",
+    "fix": "Use at most 2 P3 builders. The daemon builder does sidecar, then client and mapper, then service in one worktree, D:\\mwt\\p3d. The web builder works in D:\\mwt\\p3w and starts when the first Wave 1 builder finishes. Give each a full port triple (7501/5181/4181, 7511/5182/4182) with matching DEV_ORIGINS and MIRA_SECRET_SERVICE, and count the installs in the estimate. The p3c-onto-p3s rebase step disappears."
+   },
+   {
+    "severity": "medium",
+    "issue": "Log scrubbing does not cover the new credentials. log.ts:26 masks only aia_sid_<port>= and ?code=. Once the owner uses 'Open Atlas' at 127.0.0.1, the browser sends atlas_session to the daemon on every request. That browser session value differs from the daemon's own copy, so registering literals does not catch it. The /__desktop_auth?token= URL is not masked by pattern either, and an error message from atlasClient that includes the URL would print the token.",
+    "fix": "Add patterns for atlas_session= and [?&]token= to maskCredentialShapes in log.ts. Coordinate with platform-logging-backups, which owns logging in Wave 2, or land it in 0b. Add a test that logs a Cookie header carrying both cookies and a desktop_auth URL. Add atlas_session to the setup-review line, as the fit proposes."
+   },
+   {
+    "severity": "medium",
+    "issue": "Wave 0b is underestimated and has no gate. It touches about 23 files, including app.ts, snapshot.ts, main.ts, the World service, four e2e scripts and the web Settings NAV. Comparable Wave 0 work was estimated at 1.1-1.6 h, and the critique says even that is low. 0b also edits the e2e scripts right after the Wave 0 baseline run, but the fit has no verify step before worktrees are cut from it.",
+    "fix": "Estimate 0b at 0.5-0.9 h. Gate worktree creation on verify.sh quick plus one e2e-daemon run on the 0b SHA, compared with the Wave 0 baseline."
+   },
+   {
+    "severity": "medium",
+    "issue": "Currency handling leaks into files P6 owns and into global helpers the fit does not list. views/today/Pulses.tsx:36 hard-codes currency 'USD' (views/today belongs to P6), so live NOK data would show '$' on Today. fmtMoney and moneyToNumber (lib/format.ts:31-44) always divide by 100, so a mapper that uses zero-decimal minor units for some currencies would show those amounts 100 times too small in every reader.",
+    "fix": "In 0b, the integrator changes Pulses.tsx:36 to use stats.last.net.currency. Add one shared minorDigits(currency) helper (Intl.NumberFormat resolvedOptions().maximumFractionDigits) in packages/shared, used by both the mapper and lib/format.ts, with a test for NOK, USD and JPY."
+   },
+   {
+    "severity": "low",
+    "issue": "The finance tools would be implemented twice. The finance handlers in tools-mock.ts already read ctx.snap.finance, so they become real as soon as the snapshot carries Atlas data; the map says so itself. money/tools.ts re-implements finance_summary and finance_transactions and adds them through featureTools, which would give two bindings per name. Wave 0's merge rule for featureTools is not written yet (main.ts is unchanged in the Wave 0 diff).",
+    "fix": "Drop money/tools.ts. Keep the tools-mock finance handlers, made currency-aware in 0b, and let finance_holdings read snap.finance.holdings. Add a test that every tool name has exactly one binding. This saves about 0.2-0.3 h."
+   },
+   {
+    "severity": "low",
+    "issue": "The mutex scope is wrong in both directions. If the launcher always takes Local\\AtlasPersonalFinanceSingleInstance, the opt-in live test and the fixture recorder exit 3 while Atlas.exe is open (it is now), and Atlas.exe cannot open while they run, although they use throwaway data. In the other direction, Local\\ is per logon session: a daemon started outside the interactive session (a scheduled task or a service) would not see Atlas.exe's mutex, which allows two writers.",
+    "fix": "Take the mutex only when the data folder equals the real Atlas folder (normalised, case-insensitive), and test both cases. As a backstop for real launches, also refuse when a process whose image path is <ATLAS_HOME>\\dist\\Atlas\\Atlas.exe is running."
+   },
+   {
+    "severity": "low",
+    "issue": "The Atlas token ends up in browser history. 'Open Atlas' navigates to /__desktop_auth?token=..., which records a token that is valid for the sidecar's whole lifetime (possibly days) and grants a write-capable Atlas session. Neither CSRF nor iframing is a problem: writes need X-Atlas, which requires a CORS preflight that Atlas never grants, and Atlas sends frame-ancestors 'none'.",
+    "fix": "Bring the one-time-token Atlas patch into Phase 3. The repo is the owner's own, private, and in sync with origin/main, so it is about 15 minutes, and the same patch fixes the headless mutex hole (fix 3 of the first issue). Until then, restart the sidecar (new token) when Money is switched off, and open the tab with rel=noopener."
+   },
+   {
+    "severity": "low",
+    "issue": "Holdings leak through the World Markets card. Sourcing MarketsCard from Atlas holdings puts personal positions on the World tab, which has no data-sensitive blur. world.* is also read by P6 briefing and situation code, which could send the list of symbols to Claude without the finance audit.",
+    "fix": "An Atlas MarketQuote carries only symbol, price and change, never quantity or value. MarketsCard marks the tiles data-sensitive when source is 'atlas'. money.privacy.test asserts that world.markets never enters a situation or briefing prompt, or P6 excludes markets in its brief."
+   },
+   {
+    "severity": "low",
+    "issue": "The live snapshot can mix in made-up data. NetWorthPoint requires assets and liabilities (schemas/money.ts:59-63), but Atlas history is net only, so the mapper has to invent a split. independence and insight come only from the fixture story. Atlas has no bills, but upcomingBills is a required array. Atlas diagnostics are also lost while the sidecar runs (log_config=None, stderr dropped), so IBKR sync failures are visible only through /api/connections.",
+    "fix": "The mapper emits netOnly points and NetWorthCard honours them. independence and insight are omitted when the source is live, and upcomingBills is [] with capabilities.bills false. Add a test that no fixture id appears in a live snapshot. The launcher adds the same RotatingFileHandler atlas_desktop.py uses, writing to <dataDir>\\logs\\atlas.log (Atlas's own folder, never Mira's log)."
+   },
+   {
+    "severity": "low",
+    "issue": "Owner actions are missing, and the plan text is out of date. The owner has not been asked to choose between keeping the Atlas.exe desktop app and letting Mira run Atlas, to approve the timing of the Atlas patch, or to accept the ADR 0007 amendment. A user environment variable (ATLAS_HOME) is not seen by VS Code, terminals or start.cmd windows that are already open. The plan .htm still says the Atlas push is on hold, but the repo is pushed and clean.",
+    "fix": "Add these owner actions now: the Atlas.exe policy and patch timing (3 min), and acknowledging the ADR 0007 amendment (1 min). Change the ATLAS_HOME action to 'set it, then restart VS Code and the terminal'. Update the Phase 3 row in the plan .htm."
+   }
+  ],
+  "estimate_realistic": false,
+  "estimate_note": "The estimate is too optimistic, though not far off. A sequential P3 of about 4 to 6.5 h is more likely than 3.5 to 6 h: Windows process supervision (tree-kill, parent-death handling, the mutex, the env allowlist, the keyring guard) is the kind of work that has needed extra iterations here before.\n\nThe added wall time is too low because of three things the fit leaves out:\n- Wave 0b takes 0.5 to 0.9 h, not 0.3 to 0.5 h, and it needs its own verify plus one e2e run before worktrees are created.\n- Each P3 worktree needs a sequential install and build by the integrator, which the critique already counted as a major cost.\n- Wave 1 is already above the 7-builder concurrency cap.\n\nThat puts the added wall time at about 1.4 to 2.4 h and the new parallel total at about 11.5 to 16.5 h, not 11 to 15.5 h. Using 2 P3 builders instead of 3 and dropping money/tools.ts would win back about 0.3 to 0.5 h.\n\nChecked read-only against both repos (nothing was edited, run or installed, and %APPDATA%\\Atlas was not touched):\n- Atlas: ATLAS_INBOX_ENABLED (config.py:35) and ATLAS_SYNC_ENABLED (manager.py:462) exist with the names the fit uses. The mutex name and the desktop launcher's env sequence match atlas_desktop.py. The atlas_session cookie is SameSite=Strict with a 12 h max_age.\n- Atlas writes: X-Atlas is enforced only for POST, PUT, PATCH and DELETE under /api (security.py). The GET handlers in the routers do not write, and fx.rate defaults to fetch=False. The connectors contain no payment code.\n- Mira: the IBKR order and feedback tools are locked in policies.ts, unknown tools are locked, and finance_move_money is lanes [] with tier T4, locked.\n\nNo path that could move money or place orders was found. The remaining risks are the owner's real credentials and atlas.db, through a throwaway or test Atlas or an inherited environment."
+ }
+}

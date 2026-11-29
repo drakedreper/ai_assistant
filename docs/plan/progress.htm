@@ -95,81 +95,58 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T22:45:31+01:00",
+  "updated": "2026-11-29T23:23:21+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 4,
-    "title": "Parallel plan for phases 4, 5 and 6 is ready in the plan page: waiting for your go",
+    "title": "Wave 0 running: shared contracts, store safety, secret isolation, daemon and web seams (5 builders + a spike + a review)",
     "steps": [
       {
-        "t": "Gmail and Google Calendar: sign-in (PKCE), sync, threads on demand, drafts",
+        "t": "Go given, ultracode on; Atlas repo made private and its 6 commits pushed",
         "s": "done"
       },
       {
-        "t": "Outlook.com mail and calendar through Microsoft Graph",
+        "t": "Dependencies pinned in the catalog, one install, typecheck green (c88f125)",
         "s": "done"
       },
       {
-        "t": "Communication tab: prioritised inbox, overview, filters, thread pane, quick links, VIPs",
-        "s": "done"
+        "t": "A: shared contracts (routes, schemas, tools, Reader and job interfaces, stubs)",
+        "s": "active",
+        "min": 45
       },
       {
-        "t": "Settings: mail and calendar accounts panel",
-        "s": "done"
+        "t": "C: migrations one file each, backups without her memory or the mail cache, job_runs table",
+        "s": "active",
+        "min": 40
       },
       {
-        "t": "Browser check on your PC, light and dark: 4 issues found and fixed",
-        "s": "done"
+        "t": "D: test daemons never touch your Credential Manager tokens",
+        "s": "active",
+        "min": 30
       },
       {
-        "t": "Her mail and calendar tools say \"not available yet\" once a real mailbox is connected",
-        "s": "done"
+        "t": "Reader structured-output test under your subscription login",
+        "s": "active",
+        "min": 10
       },
       {
-        "t": "Independent security review: 6 findings fixed, 13 of 13 mutation checks caught",
-        "s": "done"
-      },
-      {
-        "t": "Setup guide (docs/ACCOUNTS-SETUP.md), privacy map, READMEs",
-        "s": "done"
-      },
-      {
-        "t": "Full verification: 2,962 unit tests, C# 165, smoke 26, e2e-daemon 39, e2e-stage 38 (2 known Windows terminal checks still fail)",
-        "s": "done"
-      },
-      {
-        "t": "Committed and pushed (90b9844)",
-        "s": "done"
-      },
-      {
-        "t": "Gmail first: a switched-off Google API is named; calendar trouble never blocks mail (ad18e83)",
-        "s": "done"
-      },
-      {
-        "t": "Your Gmail connected: 40 threads and 13 events synced, threads open in about 0.5 s",
-        "s": "done"
-      },
-      {
-        "t": "Optional drafts and calendar at sign-in, Updates mail readable (bulk 38 to 14 of 40), the inbox back on Life (353bd9a)",
-        "s": "done"
-      },
-      {
-        "t": "Parallel plan for phases 4, 5 and 6: mapped, designed and critiqued by 6 agents",
-        "s": "done"
-      },
-      {
-        "t": "Plan page updated (section Update, 29 Nov) and opened",
-        "s": "done"
-      },
-      {
-        "t": "You: say go (and switch on ultracode for the build waves)",
-        "s": "you",
-        "min": 2
-      },
-      {
-        "t": "Wave 0: contracts, seams, setup safety, PC tests (main session)",
+        "t": "B: daemon feature slots and config; E: web slots and store slices (after A)",
         "s": "todo",
-        "min": 180
+        "min": 60
+      },
+      {
+        "t": "Review of the setup-safety work, fixes, verify, commit Wave 0",
+        "s": "todo",
+        "min": 45
+      },
+      {
+        "t": "You: start Docker Desktop with the GPU (Whisper test on the RTX 5070 Ti)",
+        "s": "you",
+        "min": 5
+      },
+      {
+        "t": "Wave 1: up to 7 builders in worktrees",
+        "s": "todo"
       }
     ]
   },
@@ -212,40 +189,40 @@
       "n": 3,
       "name": "Money: Atlas sidecar and IBKR",
       "c": "--money",
-      "status": "parked",
+      "status": "next",
       "pct": 0,
       "est": [
-        2,
-        3
+        4,
+        6.5
       ],
-      "what": "Parked on 29 Nov until the app itself is finished. Atlas runs on its own meanwhile (dist/Atlas/Atlas.exe in the Atlas folder).",
+      "what": "Back in (29 Nov): Atlas sidecar started by the app (read only), Money tab and World markets with your real numbers and IBKR positions. Its own track beside waves 1 to 3; contracts in Wave 0b.",
       "left": [
-        "Picked up after the app is finished"
+        "Wave 0b contracts right after Wave 0",
+        "Two builders in Wave 1, service in Wave 2, review and PC check in Wave 3"
       ],
       "you": [
-        "Close Atlas.exe while the sidecar runs",
-        "Confirm the Atlas folder"
+        "Before Wave 1: Atlas.exe or the app runs Atlas; set ATLAS_HOME; approve a throwaway Atlas run; aggregates-only to Claude",
+        "Optional: 15-minute one-time-token patch in the Atlas repo",
+        "Before Wave 3: IBKR Flex query includes Open Positions, auto sync on",
+        "Wave 3: close Atlas.exe for the PC check"
       ]
     },
     {
       "n": "A",
       "name": "Atlas app: check, fix and refine (side track)",
       "c": "--money",
-      "status": "active",
-      "pct": 90,
+      "status": "done",
+      "pct": 100,
       "est": [
         1.5,
         2.5
       ],
-      "spent": 1.1,
-      "what": "Your Atlas desktop app on its own (the integration stays parked): every screen walked on throwaway data; 7 display and layout fixes, each caught by the extended smoke test; 71 of 71 tests pass.",
+      "spent": 1.2,
+      "what": "Atlas fixed, rebuilt and running; repo made private and pushed (2124dd0).",
       "left": [
-        "Push to GitHub: on hold, the public repo would get what look like real DNB account and loan numbers from older commits (your call)",
-        "Small rough spots: \"—\" for a file that filled two accounts, the \"Del\" button label"
+        "Small rough spots later: \"—\" for a file that filled two accounts, the \"Del\" label"
       ],
-      "you": [
-        "Decide how to push: make the repo private, or replace the numbers first"
-      ]
+      "you": []
     },
     {
       "n": 4,
@@ -274,7 +251,7 @@
       "n": 5,
       "name": "Independent second brain",
       "c": "--brain",
-      "status": "planned",
+      "status": "active",
       "pct": 0,
       "est": [
         2.5,
@@ -294,7 +271,7 @@
       "n": 6,
       "name": "One brain, continuous assistant",
       "c": "--world",
-      "status": "planned",
+      "status": "active",
       "pct": 0,
       "est": [
         2.5,
@@ -330,6 +307,14 @@
   ],
   "log": [
     {
+      "at": "2026-11-29T23:23:21+01:00",
+      "text": "Phase 3 (Money: Atlas sidecar and IBKR) back in the plan as its own track; total now about 11.5 to 16 h in parallel."
+    },
+    {
+      "at": "2026-11-29T22:56:52+01:00",
+      "text": "Go: Wave 0 started (contracts, store safety, secret isolation, seams). Atlas repo private, 6 commits pushed."
+    },
+    {
       "at": "2026-11-29T22:45:31+01:00",
       "text": "Parallel plan for phases 4 to 6 ready (plan page updated): about 10 to 14 h in 5 waves instead of 14 to 22 h one after another. Waiting for your go."
     },
@@ -352,14 +337,6 @@
     {
       "at": "2026-11-29T21:32:07+01:00",
       "text": "Atlas side track started: 71 of 71 Atlas tests pass, the exe matches the last commit; 5 Atlas commits were never pushed to GitHub."
-    },
-    {
-      "at": "2026-11-29T21:26:00+01:00",
-      "text": "Atlas integration parked until the app is finished; Atlas launched on its own for your check (it added one table, backup saved first)."
-    },
-    {
-      "at": "2026-11-29T21:13:00+01:00",
-      "text": "Phase 2 committed and pushed (90b9844); the daemon on your PC restarted on it."
     }
   ]
 }
