@@ -7,6 +7,7 @@ import { loadConfig, type DaemonConfig } from '../src/config'
 import type { FsLike } from '../src/hooks/projects'
 import { createProjectResolver } from '../src/hooks/projects'
 import type { Scheduler } from '../src/hooks/service'
+import type { FetchLike } from '../src/world/fetch'
 
 export const T0 = Date.parse('2026-11-02T10:00:00.000Z')
 
@@ -178,6 +179,13 @@ export interface TestDaemonOptions {
   signIn?: boolean
   /** Keep the data dir on cleanup (used by restart tests that build a second daemon on the same files). */
   keepDir?: boolean
+  /** The World feature's outbound fetch. Default: one that refuses, so no test ever reaches the internet. */
+  worldFetch?: FetchLike
+}
+
+/** The default World fetch in tests: any call is a test bug (the feature is off unless a test turns it on). */
+export const refuseFetch: FetchLike = async (url) => {
+  throw new Error(`network disabled in tests (${url})`)
 }
 
 export interface CallInit {
@@ -223,6 +231,7 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     resolver: createProjectResolver(opts.fs ?? { existsSync: () => false, readFileSync: () => '', isDirectory: () => false }),
     ...(opts.scheduler ? { scheduler: opts.scheduler } : {}),
     ...(opts.projection ? { projection: opts.projection } : {}),
+    world: { fetch: opts.worldFetch ?? refuseFetch },
   })
   const events: ServerEvent[] = []
   daemon.bus.subscribe((e) => void events.push(e))

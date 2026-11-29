@@ -15,6 +15,8 @@ import type {
   TerminalInfo,
   TrustRule,
   UsageBlock,
+  WorldSettings,
+  WorldSnapshot,
 } from '@ai-assistant/shared'
 import { buildSnapshot, dateOnly } from '@ai-assistant/shared/fixtures'
 import { SDK_VERSION, type DaemonConfig } from './config'
@@ -65,6 +67,14 @@ export interface StageSnapshotSource {
   snapshot(): StageSnapshot
 }
 
+/** What the snapshot needs from the live World feature (src/world). */
+export interface WorldSnapshotSource {
+  compose(fx: WorldSnapshot): WorldSnapshot
+  anyLive(): boolean
+  settings(): WorldSettings
+  integrations(list: IntegrationStatus[]): IntegrationStatus[]
+}
+
 export interface SnapshotDeps {
   config: DaemonConfig
   store: Store
@@ -77,6 +87,8 @@ export interface SnapshotDeps {
   terminals?: () => TerminalSnapshotSource | undefined
   /** The stage backend is built before the lane but after the snapshot builder, so it can be undefined early on. */
   stage?: () => StageSnapshotSource | undefined
+  /** Live weather and news (off until the user turns them on). Absent: World is all sample data. */
+  world?: () => WorldSnapshotSource | undefined
 }
 
 function addInto(into: Record<string, number>, from: Record<string, number>): void {
@@ -181,10 +193,13 @@ export class SnapshotBuilder {
     const { store, config } = this.deps
     const stored = store.listAudit(100)
     const audit = config.demo ? [...stored, ...fx.settings.audit].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : stored
+    const world = this.deps.world?.()
+    const integrations = fx.settings.integrations.map((i) => (i.id === 'int-claude' ? this.claudeIntegration() : i))
     return {
       persona: this.persona(fx.settings.persona),
       claude: this.claude(),
-      integrations: fx.settings.integrations.map((i) => (i.id === 'int-claude' ? this.claudeIntegration() : i)),
+      integrations: world ? world.integrations(integrations) : integrations,
+      ...(world ? { world: world.settings() } : {}),
       trustRules: this.trustRules(fx.settings.trustRules),
       audit,
       privacy: fx.settings.privacy,
@@ -265,11 +280,14 @@ export class SnapshotBuilder {
   build(): Snapshot {
     const { store, bus, now, config } = this.deps
     const fx = this.fixtures()
+    const world = this.deps.world?.()
+    // World counts as real once weather or news is live; its cards still mark any part that is sample data (markets).
+    const worldLive = world?.anyLive() ?? false
     return {
       now: now().toISOString(),
       seq: bus.latestSeq,
       // Chat, Work and approvals are real. Everything below still comes from mock providers until Phase 2.
-      mockSections: ['briefing', 'brain', 'life', 'money', 'world'],
+      mockSections: worldLive ? ['briefing', 'brain', 'life', 'money'] : ['briefing', 'brain', 'life', 'money', 'world'],
       briefing: fx.briefing,
       learned: this.learned(fx),
       chat: store.recentChat(200),
@@ -287,7 +305,7 @@ export class SnapshotBuilder {
       mail: fx.mail,
       contacts: fx.contacts,
       finance: fx.finance,
-      world: fx.world,
+      world: world ? world.compose(fx.world) : fx.world,
       terminals: this.deps.terminals?.()?.list() ?? [],
       // The live 3D assistant backend: the characters, her wardrobe, the scene, her mood and the attached stage.
       ...(this.deps.stage?.() ? { stage: this.deps.stage()!.snapshot() } : {}),

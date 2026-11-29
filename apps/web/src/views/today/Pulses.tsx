@@ -53,13 +53,14 @@ export function MoneyPulse() {
 /** Top two stories for you, ranked by how they connect to your own notes. */
 export function WorldPulse() {
   const news = useSnap((d) => d.world.news)
+  const live = useSnap((d) => d.world.sources?.news.state === 'live')
   const navigate = useStore((s) => s.navigate)
   const now = useStore((s) => s.now)
   const top = useMemo(() => [...news].sort((a, b) => b.relevance.score - a.relevance.score).slice(0, 2), [news])
   return (
     <Panel
       title="World, for you"
-      subtitle="Ranked by your projects and strategies"
+      subtitle={live ? 'Live headlines, ranked by your interests' : 'Ranked by your projects and strategies'}
       icon={Globe}
       area="world"
       actions={<Button size="xs" variant="ghost" onClick={() => navigate('world')}>Open <ArrowUpRight className="size-3" /></Button>}

@@ -1,5 +1,5 @@
 import type { NewsItem } from '@ai-assistant/shared'
-import { ExternalLink, Info, Newspaper, Sparkles, X } from 'lucide-react'
+import { ExternalLink, Info, Newspaper, Quote, Sparkles, X } from 'lucide-react'
 import { useMemo } from 'react'
 import { NoteChip } from '../../../components/NoteChip'
 import { Badge, EmptyState, Panel, Segmented } from '../../../components/ui'
@@ -8,11 +8,14 @@ import { timeAgo } from '../../../lib/format'
 import { useSnap, useStore } from '../../../state/store'
 import { LOW_MATCH, TOPICS, TOPIC_ORDER } from '../lib'
 import { useWorld, type NewsSort, type TopicFilter } from '../ui'
+import { SourceBadge } from './SourceBadge'
 
 /** The user's news, re-ranked by how each story touches their own notes. */
 export function Briefing() {
   const news = useSnap((d) => d.world.news)
   const signals = useSnap((d) => d.world.signals)
+  const src = useSnap((d) => d.world.sources?.news)
+  const live = src?.state === 'live'
   const now = useStore((s) => s.now)
   const topic = useWorld((s) => s.topic)
   const setTopic = useWorld((s) => s.setTopic)
@@ -57,9 +60,11 @@ export function Briefing() {
             <Newspaper className="size-3.5" aria-hidden />
           </span>
           <div className="mr-auto min-w-0">
-            <h2 className="text-[13px] font-semibold tracking-wide text-fg">Your briefing</h2>
+            <h2 className="flex items-center gap-2 text-[13px] font-semibold tracking-wide text-fg">
+              Your briefing <SourceBadge src={src} />
+            </h2>
             <p className="text-[11px] text-faint">
-              {visible.length} of {news.length} stories, {sort === 'foryou' ? 'ranked by how they touch your notes' : 'newest first'}
+              {visible.length} of {news.length} stories, {sort === 'foryou' ? (live ? 'ranked by your interests' : 'ranked by how they touch your notes') : 'newest first'}
             </p>
           </div>
           <div className="flex items-center gap-2 text-[12px] text-faint">
@@ -136,7 +141,11 @@ export function Briefing() {
 
       <footer className="flex items-start gap-2 border-t border-line px-4 py-3 text-[11px] leading-snug text-faint">
         <Info className="mt-px size-3.5 shrink-0" aria-hidden />
-        <p>Summarised by a tool-less Reader lane. Headlines and short snippets only; links open in your browser. Sources: RSS, Hacker News, Open-Meteo.</p>
+        <p>
+          {live
+            ? 'Headlines and the snippets each feed sends, ranked on this PC by your interests (Settings, Integrations). Links open in your browser. Sources: Hacker News and your RSS feeds.'
+            : 'Summarised by a tool-less Reader lane. Headlines and short snippets only; links open in your browser. Sources: RSS, Hacker News, Open-Meteo.'}
+        </p>
       </footer>
     </Panel>
   )
@@ -183,6 +192,7 @@ function NewsRow({ n, now }: { n: NewsItem; now: Date }) {
           {n.via === 'hn' && (
             <Badge title="Hacker News">
               HN{n.points !== undefined && <span className="tabular-nums"> · {n.points} pts</span>}
+              {n.comments !== undefined && <span className="tabular-nums"> · {n.comments} comments</span>}
             </Badge>
           )}
           <span aria-hidden>·</span>
@@ -202,10 +212,18 @@ function NewsRow({ n, now }: { n: NewsItem; now: Date }) {
           <ExternalLink className="mt-1 size-3.5 shrink-0 text-faint group-hover:text-world" aria-label="(opens in your browser)" />
         </a>
 
-        <p className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-muted">
-          <Sparkles className="mt-0.5 size-3.5 shrink-0 text-mira" aria-label="Summary by Mira" />
-          {n.summary}
-        </p>
+        {n.summary &&
+          (n.summaryBy === 'source' ? (
+            <p className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-muted">
+              <Quote className="mt-0.5 size-3.5 shrink-0 text-faint" aria-label="From the source" />
+              {n.summary}
+            </p>
+          ) : (
+            <p className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-muted">
+              <Sparkles className="mt-0.5 size-3.5 shrink-0 text-mira" aria-label="Summary by Mira" />
+              {n.summary}
+            </p>
+          ))}
 
         <div className={cn('mt-2.5 rounded-lg border px-3 py-2', low ? 'border-line bg-white/[0.02]' : 'border-brain/20 bg-brain/[0.06]')}>
           <div className={cn('text-[11px] font-medium tracking-wide uppercase', low ? 'text-faint' : 'text-brain')}>Why this matters to you</div>

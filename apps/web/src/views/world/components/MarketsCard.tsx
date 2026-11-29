@@ -3,14 +3,16 @@ import { Panel, Sparkline } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
 import { useSnap } from '../../../state/store'
 import { fmtChange, fmtPrice, isUp } from '../lib'
+import { SourceBadge } from './SourceBadge'
 
 /** Markets strip: price, signed change and a 7-point sparkline per quote. Sample data, read-only. */
 export function MarketsCard() {
   const markets = useSnap((d) => d.world.markets)
+  const src = useSnap((d) => d.world.sources?.markets)
   const summary = markets.map((m) => `${m.label} ${fmtPrice(m.price)}, ${fmtChange(m.changePct)}`).join('; ')
 
   return (
-    <Panel title="Markets" subtitle="Sample quotes, last 7 sessions. Mira only reads, she never trades." icon={LineChart} area="world" >
+    <Panel title="Markets" subtitle="Sample quotes, last 7 sessions. Mira only reads, she never trades." icon={LineChart} area="world" actions={<SourceBadge src={src} />}>
       <ul className="grid grid-cols-2 gap-2 @2xl/world:grid-cols-3 @4xl/world:grid-cols-5" aria-label={`Markets: ${summary}`}>
         {markets.map((m) => {
           const up = isUp(m)

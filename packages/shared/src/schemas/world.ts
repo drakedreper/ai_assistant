@@ -1,19 +1,26 @@
 import { z } from 'zod'
 import { Id, IsoDateTime } from './common'
 
+export const NewsTopic = z.enum(['world', 'tech', 'ai', 'business', 'science', 'local'])
+export type NewsTopic = z.infer<typeof NewsTopic>
+
 export const NewsItem = z.object({
   id: Id,
   title: z.string(),
   source: z.string(),
   url: z.string(),
   publishedAt: IsoDateTime,
-  topic: z.enum(['world', 'tech', 'ai', 'business', 'science', 'local']),
+  topic: NewsTopic,
   /** Where it came from: an RSS feed or Hacker News. */
   via: z.enum(['rss', 'hn']).optional(),
   /** Hacker News points, when via is 'hn'. */
   points: z.number().int().optional(),
-  /** One-line summary written by her (Reader lane, tool-less). */
+  /** Hacker News comment count, when via is 'hn'. */
+  comments: z.number().int().optional(),
+  /** One-line summary written by her (Reader lane, tool-less), or the feed's own snippet (see summaryBy). */
   summary: z.string(),
+  /** Who wrote `summary`: 'mira' (the Reader lane) or 'source' (the feed's own text, unedited). Absent means 'mira'. */
+  summaryBy: z.enum(['mira', 'source']).optional(),
   /** Why it matters to YOU: cites a project or strategy. This is the re-rank signal. */
   relevance: z.object({
     score: z.number().min(0).max(1),
@@ -67,10 +74,22 @@ export const WorldSignal = z.object({
 })
 export type WorldSignal = z.infer<typeof WorldSignal>
 
+/** Whether one part of World is the user's real data or sample data, and when it was last fetched. */
+export const WorldSourceState = z.object({
+  state: z.enum(['live', 'sample']),
+  /** When the live data was fetched (live only). */
+  updatedAt: IsoDateTime.optional(),
+  /** The last refresh failed: one line a person can read. Live data stays on screen, marked stale. */
+  error: z.string().optional(),
+})
+export type WorldSourceState = z.infer<typeof WorldSourceState>
+
 export const WorldSnapshot = z.object({
   news: z.array(NewsItem),
   weather: WeatherNow,
   markets: z.array(MarketQuote),
   signals: z.array(WorldSignal).optional(),
+  /** Per part: live or sample (daemon mode). Absent = the mockup, where everything is sample data. */
+  sources: z.object({ weather: WorldSourceState, news: WorldSourceState, markets: WorldSourceState }).optional(),
 })
 export type WorldSnapshot = z.infer<typeof WorldSnapshot>

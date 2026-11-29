@@ -4,17 +4,19 @@ import { Panel } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
 import { useSnap } from '../../../state/store'
 import { CONDITION_LABEL, conditionIcon, deg, weekdayShort } from '../lib'
+import { SourceBadge } from './SourceBadge'
 
 /** Today's weather, a five-day strip and the attribution Open-Meteo requires. */
 export function WeatherCard() {
   const w = useSnap((d) => d.world.weather)
+  const src = useSnap((d) => d.world.sources?.weather)
   const Icon = conditionIcon(w.condition, w.isDay)
   const wet = w.condition === 'rain' || w.condition === 'storm'
   const stormSoon = w.daily?.[0]?.condition === 'storm'
-  const wear = wet ? 'Take an umbrella.' : w.tempC < 10 ? 'Take a jacket.' : 'No jacket drama.'
+  const wear = wet ? 'Take an umbrella.' : w.condition === 'snow' || w.tempC < 2 ? 'Dress warm, it is freezing out.' : w.tempC < 10 ? 'Take a jacket.' : 'No jacket drama.'
 
   return (
-    <Panel title="Weather" subtitle={w.location} icon={CloudSun} area="world">
+    <Panel title="Weather" subtitle={w.location} icon={CloudSun} area="world" actions={<SourceBadge src={src} />}>
       <div className="grid gap-x-6 gap-y-4 @4xl/world:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_minmax(0,1.25fr)]">
         <div className="flex items-center gap-4">
           <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-world/12 text-world" aria-hidden>
@@ -67,7 +69,7 @@ export function WeatherCard() {
         <p className="flex min-w-[260px] flex-1 items-center gap-2 rounded-xl border border-mira/20 bg-mira/[0.06] px-3 py-2 text-[12px] leading-snug text-fg/90">
           <MiraDisc size={18} />
           <span>
-            {wear} The sun sets at {w.sunset}.{stormSoon ? ' A storm is forecast for tomorrow, so plan Thursday travel early.' : ''}
+            {wear} The sun sets at {w.sunset}.{stormSoon ? ' A storm is forecast for tomorrow, so plan any travel early.' : ''}
           </span>
         </p>
         <p className="text-[11px] leading-snug text-faint">{w.attribution}</p>

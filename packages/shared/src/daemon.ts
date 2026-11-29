@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { IsoDateTime } from './schemas/common'
-import { Persona } from './schemas/settings'
+import { Persona, WorldLocation, WorldSettings } from './schemas/settings'
 import { TaskColumn } from './schemas/work'
 import { Affect, GazeTarget, Posture, PresenceStyle, StageEngine, WardrobeSlot } from './stage'
 
@@ -27,6 +27,12 @@ export const DaemonRoutes = {
   webcam: '/api/settings/webcam',
   persona: '/api/settings/persona',
   learned: (id: string) => `/api/learned/${encodeURIComponent(id)}`,
+  /** PUT a WorldSettingsPatch: the city for the weather, news on or off, feeds, interests. Changing it refetches. */
+  worldSettings: '/api/settings/world',
+  /** GET ?q=<city>: places from the weather service's place search (the typed text goes to Open-Meteo). */
+  worldPlaces: '/api/world/places',
+  /** POST: refetch weather and news now. */
+  worldRefresh: '/api/world/refresh',
   /** Embedded terminals (highest-risk surface: see apps/daemon/README.md). All need terminals enabled in Settings. */
   terminals: '/api/terminals',
   terminal: (id: string) => `/api/terminals/${encodeURIComponent(id)}`,
@@ -116,6 +122,21 @@ export const TrustModeRequest = z.object({ mode: z.enum(['ask', 'auto']) })
 export const ClaudeModeRequest = z.object({ mode: z.enum(['api-key', 'local-login']) })
 export const OnOffRequest = z.object({ on: z.boolean() })
 export const PersonaPatchRequest = Persona.partial()
+
+export const WorldSettingsPatch = z
+  .object({
+    location: WorldLocation.nullable().optional(),
+    newsEnabled: z.boolean().optional(),
+    hackerNews: z.boolean().optional(),
+    feeds: WorldSettings.shape.feeds.optional(),
+    interests: WorldSettings.shape.interests.optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, { message: 'send at least one field' })
+export type WorldSettingsPatch = z.infer<typeof WorldSettingsPatch>
+
+export const WorldPlacesResponse = z.object({ places: z.array(WorldLocation).max(10) })
+export type WorldPlacesResponse = z.infer<typeof WorldPlacesResponse>
 
 /** First message on every WebSocket. If `epoch` differs from the client's, the client must refetch the snapshot. */
 export const WsHello = z.object({

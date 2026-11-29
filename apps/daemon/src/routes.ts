@@ -102,7 +102,7 @@ async function limitApiBody(c: Context, next: () => Promise<void>): Promise<Resp
   return next()
 }
 
-async function parseBody<T>(c: Context, schema: ZodType<T>): Promise<T> {
+export async function parseBody<T>(c: Context, schema: ZodType<T>): Promise<T> {
   let raw: unknown
   try {
     raw = await c.req.json()

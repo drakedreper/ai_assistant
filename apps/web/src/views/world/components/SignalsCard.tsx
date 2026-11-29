@@ -60,12 +60,15 @@ export function SignalsCard() {
 
 /** How the ranking works, in three honest lines. */
 export function RankingNote() {
+  const live = useSnap((d) => d.world.sources?.news.state === 'live')
   return (
     <Panel title="How I rank" icon={Filter} area="world">
       <ul className="flex flex-col gap-2 text-[12px] leading-snug text-muted">
         <li className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-world" aria-hidden />
-          Matched against your strategy, knowledge and project notes, not against what is popular.
+          {live
+            ? 'For now, by the interest words you set in Settings, Integrations, with a nudge for fresh and popular stories. Matching against your notes comes with the second brain.'
+            : 'Matched against your strategy, knowledge and project notes, not against what is popular.'}
         </li>
         <li className="flex items-start gap-2">
           <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-world" aria-hidden />

@@ -25,7 +25,7 @@ pnpm --filter @ai-assistant/web build
 pnpm --filter @ai-assistant/daemon start
 ```
 
-The daemon prints a one-time sign-in link (`http://127.0.0.1:7421/?code=...`); open it. Chat, Work and approvals are then live; Today, Brain, Life, Money and World still show sample data and say so. `pnpm --filter @ai-assistant/daemon hooks print` shows the Claude Code hook configuration (it changes nothing). See [apps/daemon/README.md](apps/daemon/README.md).
+The daemon prints a one-time sign-in link (`http://127.0.0.1:7421/?code=...`); open it. Chat, Work and approvals are then live; Today, Brain, Life and Money still show sample data and say so. World turns live once you set it up in Settings, Integrations, "Live World": real weather for your city (Open-Meteo) and real news (Hacker News and RSS feeds, ranked by your interest words); markets stay sample data. `pnpm --filter @ai-assistant/daemon hooks print` shows the Claude Code hook configuration (it changes nothing). See [apps/daemon/README.md](apps/daemon/README.md).
 
 ### Or run the backend in Docker
 

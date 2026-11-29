@@ -1,0 +1,636 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Athena: plan and draft for review (29 Nov 2026)</title>
+<style>
+  :root {
+    --canvas: #f5f6fa; --surface: #ffffff; --raised: #f0f2f8; --tint: rgb(15 23 42 / 0.04); --tint2: rgb(15 23 42 / 0.07);
+    --line: rgb(15 23 42 / 0.09); --line-strong: rgb(15 23 42 / 0.16);
+    --fg: #131a2c; --muted: #4a5470; --faint: #737c98;
+    --mira: #c2255c; --work: #0f766e; --brain: #6d28d9; --life: #c2410c; --money: #a16207; --world: #1d4ed8; --comms: #0e7490;
+    --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    --radius: 14px; --shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 8px 24px rgb(15 23 42 / 0.06);
+    --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Code", Consolas, ui-monospace, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  body { margin: 0; background: var(--canvas); color: var(--fg); font: 14px/1.55 var(--font); -webkit-font-smoothing: antialiased; }
+  a { color: var(--world); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 24px 80px; }
+  h1 { font-size: 30px; line-height: 1.15; margin: 10px 0 8px; letter-spacing: -0.01em; }
+  h2 { font-size: 20px; margin: 0 0 4px; letter-spacing: -0.005em; }
+  h3 { font-size: 15px; margin: 0 0 6px; }
+  p { margin: 0 0 8px; }
+  .lede { color: var(--muted); font-size: 15px; max-width: 80ch; }
+  .muted { color: var(--muted); } .faint { color: var(--faint); }
+  section { margin-top: 44px; }
+  .section-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .section-head p { color: var(--muted); margin: 0; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; padding: 3px 10px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .chip b { color: var(--fg); font-weight: 600; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; display: inline-block; }
+  .badge { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 600; line-height: 18px; white-space: nowrap; }
+  .b-ok { color: var(--ok); background: rgb(21 128 61 / 0.1); } .b-warn { color: var(--warn); background: rgb(180 83 9 / 0.1); }
+  .b-bad { color: var(--bad); background: rgb(185 28 28 / 0.09); } .b-info { color: var(--world); background: rgb(29 78 216 / 0.09); }
+  .b-mira { color: var(--mira); background: rgb(194 37 92 / 0.09); } .b-neutral { color: var(--muted); background: var(--tint2); }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; }
+  .grid { display: grid; gap: 14px; }
+  .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 1000px) { .g4, .g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 680px) { .g4, .g3, .g2 { grid-template-columns: 1fr; } }
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { padding: 5px 0; border-bottom: 1px solid var(--line); }
+  ul.clean li:last-child { border-bottom: 0; }
+  ul.ticks { margin: 0; padding-left: 18px; } ul.ticks li { margin: 3px 0; }
+  .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--faint); }
+  .key .kicker { margin-bottom: 8px; display: block; }
+  .stat { font-size: 30px; font-weight: 650; line-height: 1; letter-spacing: -0.02em; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--faint); font-weight: 700; }
+  tr:last-child td { border-bottom: 0; }
+  code { font: 12px var(--mono); background: var(--tint2); padding: 1px 5px; border-radius: 5px; }
+  .note { border: 1px solid rgb(180 83 9 / 0.25); background: rgb(180 83 9 / 0.06); color: #7c3d06; border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .note.info { border-color: rgb(29 78 216 / 0.22); background: rgb(29 78 216 / 0.05); color: #1e3a8a; }
+
+  /* ---------- the app mock ---------- */
+  .app { display: grid; grid-template-columns: 56px minmax(0, 1fr); background: var(--canvas); border: 1px solid var(--line-strong); border-radius: 18px; overflow: hidden; box-shadow: 0 2px 4px rgb(15 23 42 / 0.05), 0 24px 60px rgb(15 23 42 / 0.12); }
+  .rail { background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 0; }
+  .rail .logo { width: 32px; height: 32px; border-radius: 10px; background: linear-gradient(135deg, #f472b6, #c2255c); color: #fff; font-weight: 700; display: grid; place-items: center; margin-bottom: 8px; }
+  .rail button { width: 38px; height: 38px; border-radius: 10px; border: 0; background: transparent; color: var(--faint); cursor: pointer; display: grid; place-items: center; position: relative; }
+  .rail button:hover { background: var(--tint2); color: var(--fg); }
+  .rail button[aria-pressed="true"] { background: var(--tint2); color: var(--fg); }
+  .rail button svg { width: 18px; height: 18px; }
+  .rail .pip { position: absolute; top: 4px; right: 4px; min-width: 14px; height: 14px; border-radius: 7px; background: var(--mira); color: #fff; font-size: 9px; font-weight: 700; display: grid; place-items: center; padding: 0 3px; }
+  .rail .spacer { flex: 1; }
+  .main { display: flex; flex-direction: column; min-width: 0; }
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: rgb(255 255 255 / 0.75); }
+  .topbar .search { flex: 1; max-width: 420px; border: 1px solid var(--line-strong); border-radius: 9px; padding: 6px 10px; color: var(--faint); font-size: 12px; background: var(--surface); }
+  .topbar .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .avatar-me { width: 26px; height: 26px; border-radius: 50%; background: var(--tint2); display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .body { display: grid; grid-template-columns: 330px minmax(0, 1fr); gap: 12px; padding: 12px; min-height: 640px; }
+  @media (max-width: 900px) { .body { grid-template-columns: 1fr; } }
+  .her { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .room { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 4 / 3.3; background: linear-gradient(160deg, #eef1f6, #d9dee8); border: 1px solid var(--line); }
+  .room > img.bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%; }
+  .room .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgb(255 255 255 / 0) 55%, rgb(15 23 42 / 0.35)); }
+  .room .status { position: absolute; top: 10px; left: 10px; display: flex; align-items: center; gap: 6px; background: rgb(255 255 255 / 0.88); border-radius: 999px; padding: 3px 10px 3px 8px; font-size: 11px; font-weight: 600; box-shadow: var(--shadow); }
+  .room .status .dot { color: var(--ok); }
+  .room .athena { position: absolute; left: 50%; bottom: 46px; transform: translateX(-50%); width: 132px; height: 165px; border-radius: 66px 66px 18px 18px; overflow: hidden; border: 3px solid rgb(255 255 255 / 0.95); box-shadow: 0 10px 30px rgb(15 23 42 / 0.25); background: #e9ecf2; }
+  .room .athena img { width: 100%; height: 100%; object-fit: cover; }
+  .room .bubble { position: absolute; left: 12px; right: 12px; bottom: 10px; background: rgb(255 255 255 / 0.94); border-radius: 12px; padding: 7px 10px; font-size: 12px; box-shadow: var(--shadow); }
+  .room .bubble b { color: var(--mira); }
+  .room .mockcap { position: absolute; top: 10px; right: 10px; }
+  .voice { display: flex; gap: 6px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--fg); border-radius: 9px; padding: 5px 10px; font: 600 12px var(--font); cursor: default; white-space: nowrap; }
+  .btn.primary { background: var(--mira); border-color: var(--mira); color: #fff; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .bars { display: inline-flex; gap: 2px; align-items: flex-end; height: 14px; } .bars i { width: 3px; background: var(--mira); border-radius: 2px; display: block; }
+  .chat { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; flex: 1; }
+  .msg { max-width: 92%; padding: 7px 10px; border-radius: 12px; }
+  .msg.her { background: var(--raised); border-top-left-radius: 4px; }
+  .msg.me { background: rgb(194 37 92 / 0.08); align-self: flex-end; border-top-right-radius: 4px; }
+  .msg .tool { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: var(--work); background: rgb(15 118 110 / 0.08); border-radius: 6px; padding: 1px 6px; margin-bottom: 4px; }
+  .composer { margin-top: auto; border: 1px solid var(--line-strong); border-radius: 10px; padding: 7px 10px; color: var(--faint); display: flex; align-items: center; gap: 8px; }
+  .stage { min-width: 0; display: flex; flex-direction: column; gap: 12px; }
+  .view { display: none; flex-direction: column; gap: 12px; } .view.on { display: flex; }
+  .vhead { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+  .vhead h3 { font-size: 18px; margin: 0; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 2px rgb(15 23 42 / 0.04); padding: 14px; min-width: 0; }
+  .ptitle { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-weight: 650; font-size: 13px; }
+  .ptitle .ico { width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center; }
+  .ptitle .ico svg { width: 13px; height: 13px; }
+  .ptitle .sub { font-weight: 400; color: var(--faint); font-size: 11.5px; }
+  .ptitle .end { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .cols { display: grid; gap: 12px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+  @media (max-width: 1100px) { .cols { grid-template-columns: 1fr; } }
+  .strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .tile .n { font-size: 22px; font-weight: 650; line-height: 1.1; } .tile .l { font-size: 11.5px; color: var(--muted); }
+  .row { display: flex; gap: 10px; padding: 9px 4px; border-bottom: 1px solid var(--line); align-items: flex-start; }
+  .row:last-child { border-bottom: 0; }
+  .row .acct { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 11px; font-weight: 800; flex: 0 0 auto; }
+  .gm { background: rgb(185 28 28 / 0.09); color: #b91c1c; } .ol { background: rgb(29 78 216 / 0.1); color: #1d4ed8; }
+  .row .who { font-weight: 650; font-size: 12.5px; } .row .subj { font-size: 12.5px; } .row .snip { font-size: 12px; color: var(--muted); }
+  .row .meta { margin-left: auto; text-align: right; font-size: 11px; color: var(--faint); white-space: nowrap; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+  .why { font-size: 11px; font-weight: 600; color: var(--comms); }
+  .links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .link { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; font-size: 12px; font-weight: 600; color: var(--fg); text-decoration: none; }
+  .link .sq { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 10px; font-weight: 800; color: #fff; }
+  .take { display: flex; gap: 8px; align-items: flex-start; background: rgb(194 37 92 / 0.05); border: 1px solid rgb(194 37 92 / 0.18); border-radius: 12px; padding: 9px 11px; font-size: 12.5px; }
+  .disc { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; flex: 0 0 auto; background: #e9ecf2; }
+  .disc img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+  .agenda .ev { display: grid; grid-template-columns: 44px 4px minmax(0, 1fr); gap: 8px; padding: 6px 0; font-size: 12.5px; align-items: center; }
+  .agenda .ev .t { color: var(--faint); font-variant-numeric: tabular-nums; } .agenda .ev .bar { height: 26px; border-radius: 3px; }
+  .thread { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .thread .tag { font-size: 11px; font-weight: 700; }
+  .notechip { display: inline-flex; gap: 4px; align-items: center; font-size: 11px; color: var(--brain); background: rgb(109 40 217 / 0.08); border-radius: 6px; padding: 1px 6px; margin-top: 6px; }
+  .money-big { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .budget { display: grid; grid-template-columns: 90px minmax(0, 1fr) 60px; gap: 8px; align-items: center; font-size: 12px; padding: 4px 0; }
+  .gauge { height: 7px; background: var(--tint2); border-radius: 4px; overflow: hidden; } .gauge i { display: block; height: 100%; border-radius: 4px; }
+  .num { font-variant-numeric: tabular-nums; text-align: right; }
+  .sample { font-size: 11px; color: var(--faint); font-style: italic; }
+  .tabs { display: inline-flex; background: var(--tint2); border-radius: 10px; padding: 3px; gap: 2px; }
+  .tabs button { border: 0; background: transparent; border-radius: 8px; padding: 5px 12px; font: 600 12px var(--font); color: var(--muted); cursor: pointer; }
+  .tabs button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(15 23 42 / 0.1); }
+
+  /* ---------- phases ---------- */
+  .phase { display: grid; grid-template-columns: 54px minmax(0, 1fr); gap: 14px; }
+  .phase + .phase { margin-top: 12px; }
+  .phase .num-c { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 750; font-size: 17px; color: #fff; }
+  .phase details { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .phase summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .phase summary::-webkit-details-marker { display: none; }
+  .phase summary h3 { margin: 0; font-size: 15px; }
+  .phase summary .what { color: var(--muted); font-size: 13px; flex-basis: 100%; }
+  .phase summary .chev { margin-left: auto; color: var(--faint); transition: transform 0.15s; }
+  .phase details[open] summary .chev { transform: rotate(90deg); }
+  .phase .inner { padding: 0 16px 16px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; font-size: 13px; }
+  @media (max-width: 900px) { .phase .inner { grid-template-columns: 1fr; } }
+  .phase .inner h4 { margin: 0 0 6px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--faint); }
+  .phase .inner ul { margin: 0; padding-left: 17px; } .phase .inner li { margin: 3px 0; }
+
+  .diagram svg { width: 100%; height: auto; display: block; }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--faint); font-size: 12.5px; }
+  .next { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; background: linear-gradient(135deg, rgb(194 37 92 / 0.07), rgb(29 78 216 / 0.06)); border: 1px solid rgb(194 37 92 / 0.18); border-radius: 16px; padding: 18px 20px; }
+  .next .big { font-size: 17px; font-weight: 650; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===================================================== header -->
+  <header>
+    <div class="chips">
+      <span class="chip"><span class="dot" style="color:var(--warn)"></span><b>Draft for your review</b></span>
+      <span class="chip">29 Nov 2026</span>
+      <span class="chip">Branch <code>claude/funny-allen-fpoupb</code></span>
+      <span class="chip">Nothing is built yet: this page only</span>
+    </div>
+    <h1>Athena: the finished assistant and dashboard</h1>
+    <p class="lede">The frame, layout and idea stay. What changes: a light theme, real connectors and real numbers on every tab, a new Communication tab, Atlas inside the app, IBKR, a deeper second brain, Athena in her living room inside the assistant window, real voice from your Speechmodels work, one brain behind everything, login, and an installable app. Seven phases, each tested on this PC before the next starts.</p>
+  </header>
+
+  <!-- ===================================================== key details -->
+  <section aria-labelledby="key">
+    <div class="section-head"><h2 id="key">Key details</h2><p>The short version.</p></div>
+    <div class="grid g4">
+      <div class="card key">
+        <span class="kicker">Scope</span>
+        <div class="stat">7 phases</div>
+        <p class="muted" style="margin-top:8px">Foundation, Communication, Money, Athena + voice, Second brain, One brain, Polish + package.</p>
+      </div>
+      <div class="card key">
+        <span class="kicker">Real data sources</span>
+        <div class="stat">9</div>
+        <p class="muted" style="margin-top:8px">Gmail, Outlook.com, Google Calendar, Outlook calendar, Atlas, IBKR, weather, news, your second brain.</p>
+      </div>
+      <div class="card key">
+        <span class="kicker">You must do</span>
+        <div class="stat">6 steps</div>
+        <p class="muted" style="margin-top:8px">Two OAuth app registrations (guided), two sign-ins, an app password, Atlas.exe closed while the app runs Atlas.</p>
+      </div>
+      <div class="card key">
+        <span class="kicker">Guardrails</span>
+        <div class="stat">Read-only money</div>
+        <p class="muted" style="margin-top:8px">No trades, no transfers, ever. Sending mail always needs your approval card. Everything stays on this PC.</p>
+      </div>
+    </div>
+
+    <div class="grid g2" style="margin-top:14px">
+      <div class="card">
+        <h3>What I found on your PC</h3>
+        <ul class="clean">
+          <li><b>Athena</b> &middot; finished VRM exports with clothes (uniform, bathrobe, loose jacket) in <code>NeuMoon Beta01\Project Assets\Vroid models\spacewifu</code>. Licence in the file: personal, non-profit, no redistribution.</li>
+          <li><b>Living room</b> &middot; part of the <code>NeuMoonBase</code> scene (Tirgames Sci-Fi Living Room + your Living Room Wing). It is exported from Unity, only the living room.</li>
+          <li><b>Voice</b> &middot; <code>D:\Speechmodels</code>: ZONOS3 text-to-speech (local Docker), filler clips, streamed lines, budget cap. Microphone input was planned there but never built.</li>
+          <li><b>Atlas v2</b> &middot; <code>D:\atlas-personal-finance-main</code>: FastAPI, REST API, Enable Banking, IBKR Flex, CSV inbox, your <code>atlas.db</code>.</li>
+          <li><b>Claude</b> &middot; no API key is set; your subscription login (<code>claude.exe</code>) is what we use for now.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Your decisions</h3>
+        <table>
+          <tbody>
+            <tr><td><b>Atlas</b></td><td>Runs beside the app as a sidecar; Money and Athena read its numbers; Atlas's own screens open inside the app.</td></tr>
+            <tr><td><b>Messages</b></td><td>Email only for now: personal Gmail and Outlook.com. No Facebook.</td></tr>
+            <tr><td><b>3D</b></td><td>In the app window: Athena's VRM and the living room as a web model.</td></tr>
+            <tr><td><b>Claude</b></td><td>Subscription login now; API-key setting built and ready.</td></tr>
+            <tr><td><b>Second brain</b></td><td>Independent, not Obsidian, same principles.</td></tr>
+            <tr><td><b>IBKR</b></td><td>Portfolio on Money, market questions in chat, alerts and watchlists with approval. Orders locked.</td></tr>
+            <tr><td><b>Packaging</b></td><td>Installable app in its own Edge/Chrome window, starts with Windows.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== draft -->
+  <section aria-labelledby="draft">
+    <div class="section-head">
+      <h2 id="draft">Draft: the new look</h2>
+      <p>Same frame, light theme. Click the tabs. All names and numbers below are illustrative samples, not your data.</p>
+    </div>
+
+    <div class="app" role="figure" aria-label="Draft of the light-theme app">
+      <nav class="rail" aria-label="Draft navigation">
+        <div class="logo">A</div>
+        <button aria-pressed="true" data-go="today" title="Today"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></button>
+        <button title="Work"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        <button aria-pressed="false" data-go="comms" title="Communication"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="pip">4</span></button>
+        <button title="Brain"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/></svg></button>
+        <button title="Life"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></button>
+        <button aria-pressed="false" data-go="money" title="Money (Atlas)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg></button>
+        <button title="World"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></button>
+        <span class="spacer"></span>
+        <button title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg></button>
+      </nav>
+
+      <div class="main">
+        <div class="topbar">
+          <span style="font-weight:650">Sat, Nov 29</span>
+          <span class="faint" style="font-size:12px">&middot; 1&deg;C rain</span>
+          <div class="search">Ask Athena or jump to anything&hellip; <span style="float:right">Ctrl K</span></div>
+          <div class="right">
+            <span class="badge b-ok"><span class="dot"></span> Live</span>
+            <span class="badge b-info">Claude &middot; subscription</span>
+            <span class="avatar-me" title="Signed in">You</span>
+          </div>
+        </div>
+
+        <div class="body">
+          <!-- assistant window -->
+          <aside class="her" aria-label="Assistant window">
+            <div class="room">
+              <img class="bg" src="file:///C:/Users/drake/Mira/content/previews/living-room.jpg" alt="The Neumoon living room (Unity render)" onerror="this.style.display='none'">
+              <div class="shade"></div>
+              <div class="status"><span class="dot"></span> Athena &middot; listening</div>
+              <span class="mockcap badge b-neutral" style="background:rgb(255 255 255 / .85)">Draft: render + portrait</span>
+              <div class="athena"><img src="file:///C:/Users/drake/Mira/content/previews/athena-portrait.jpg" alt="Athena (VRM thumbnail)" onerror="this.style.display='none'"></div>
+              <div class="bubble"><b>Athena</b> &middot; Two replies need you before 10:00. Want me to draft them?</div>
+            </div>
+            <div class="voice">
+              <span class="btn primary"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg> Hold to talk</span>
+              <span class="btn"><span class="bars"><i style="height:6px"></i><i style="height:12px"></i><i style="height:8px"></i><i style="height:14px"></i><i style="height:5px"></i></span> Hands-free</span>
+              <span class="btn ghost">Outfit</span>
+            </div>
+            <div class="chat">
+              <div class="msg her">Morning. Rain until noon. Your 10:00 is in the calendar from Outlook, and the bank sync in Atlas finished overnight.</div>
+              <div class="msg me">What did my portfolio do this week?</div>
+              <div class="msg her"><span class="tool">&#9679; ibkr_positions &middot; read-only</span><br>Up 1.8% for the week; most of it from two holdings. Nothing needs action. Want the detail on Money?</div>
+              <div class="composer">Message Athena&hellip; <span style="margin-left:auto">&#127908;</span></div>
+            </div>
+          </aside>
+
+          <!-- the dashboard -->
+          <div class="stage">
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <div class="tabs" role="tablist" aria-label="Draft screens">
+                <button role="tab" aria-selected="true" data-go="today">Today</button>
+                <button role="tab" aria-selected="false" data-go="comms">Communication</button>
+                <button role="tab" aria-selected="false" data-go="money">Money</button>
+              </div>
+              <span class="sample">Illustrative sample content</span>
+            </div>
+
+            <!-- TODAY -->
+            <div class="view on" id="v-today">
+              <div class="vhead">
+                <div><div class="kicker">Morning briefing &middot; written 06:30</div><h3>Good morning. A calm day with two things that matter.</h3></div>
+              </div>
+              <div class="cols">
+                <div style="display:flex;flex-direction:column;gap:12px">
+                  <div class="panel">
+                    <div class="ptitle">Threads of thinking <span class="sub">each one cites your notes</span></div>
+                    <div class="grid g2">
+                      <div class="thread"><span class="tag" style="color:var(--comms)">Communication</span><p style="margin:4px 0 0;font-size:12.5px">The contract reply is due Friday; the draft from Tuesday is still in Gmail drafts.</p><span class="notechip">&#9671; 40-projects/contract</span></div>
+                      <div class="thread"><span class="tag" style="color:var(--money)">Money</span><p style="margin:4px 0 0;font-size:12.5px">Electricity bill is 30% above your 6-month average. Atlas flagged it.</p><span class="notechip">&#9671; 10-strategy/budget</span></div>
+                      <div class="thread"><span class="tag" style="color:var(--brain)">Second brain</span><p style="margin:4px 0 0;font-size:12.5px">3 captures from yesterday were filed; 1 proposal waits for you.</p><span class="notechip">&#9671; _system/proposals</span></div>
+                      <div class="thread"><span class="tag" style="color:var(--work)">Work</span><p style="margin:4px 0 0;font-size:12.5px">Two Claude Code sessions finished overnight; one is waiting for input.</p><span class="notechip">&#9671; 40-projects/athena</span></div>
+                    </div>
+                  </div>
+                  <div class="take"><span class="disc"><img src="file:///C:/Users/drake/Mira/content/previews/athena-portrait.jpg" alt="" onerror="this.style.display='none'"></span><span><b>Athena's take</b> &middot; Block 09:00 to 10:00 for the contract reply; I'll keep notifications quiet until then.</span></div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:12px">
+                  <div class="panel agenda">
+                    <div class="ptitle">Today <span class="end"><span class="badge b-ok">Live</span></span></div>
+                    <div class="ev"><span class="t">09:00</span><span class="bar" style="background:var(--mira)"></span><span>Focus: contract reply <span class="faint">&middot; suggested</span></span></div>
+                    <div class="ev"><span class="t">10:00</span><span class="bar" style="background:var(--world)"></span><span>Call with the accountant <span class="badge ol" style="font-size:10px">Outlook</span></span></div>
+                    <div class="ev"><span class="t">13:30</span><span class="bar" style="background:var(--bad)"></span><span>Dentist <span class="badge gm" style="font-size:10px">Google</span></span></div>
+                    <div class="ev"><span class="t">18:00</span><span class="bar" style="background:var(--life)"></span><span>Gym</span></div>
+                  </div>
+                  <div class="panel">
+                    <div class="ptitle">Needs you <span class="end"><span class="badge b-mira">3</span></span></div>
+                    <ul class="clean" style="font-size:12.5px">
+                      <li>Send the drafted reply to the landlord? <span class="badge b-warn">Approval</span></li>
+                      <li>Create a price alert suggested yesterday? <span class="badge b-warn">Approval</span></li>
+                      <li>Brain proposal: update "Q1 goals" <span class="badge b-info">Review</span></li>
+                    </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- COMMUNICATION -->
+            <div class="view" id="v-comms">
+              <div class="vhead">
+                <div><div class="kicker">Gmail + Outlook.com &middot; synced 2 min ago</div><h3>Communication</h3></div>
+                <div style="margin-left:auto;display:flex;gap:6px"><span class="btn">All accounts</span><span class="btn">Priority</span></div>
+              </div>
+              <div class="strip">
+                <div class="tile"><div class="n">12</div><div class="l">New since last visit</div></div>
+                <div class="tile"><div class="n" style="color:var(--mira)">4</div><div class="l">Need your reply</div></div>
+                <div class="tile"><div class="n" style="color:var(--warn)">3</div><div class="l">Waiting on others</div></div>
+                <div class="tile"><div class="n" style="color:var(--comms)">2</div><div class="l">From your VIPs</div></div>
+              </div>
+              <div class="cols">
+                <div class="panel">
+                  <div class="ptitle">Prioritised for you <span class="sub">rules first, then Athena's reading</span></div>
+                  <div class="row"><span class="acct gm">G</span><div style="min-width:0"><div class="who">Landlord</div><div class="subj">Lease renewal: please confirm by Friday</div><div class="snip">Hi, attached is the renewal&hellip;</div><div class="why">Reply asked &middot; deadline Friday &middot; VIP</div></div><div class="meta">08:12<span class="btn" style="padding:3px 8px">Draft reply</span></div></div>
+                  <div class="row"><span class="acct ol">O</span><div style="min-width:0"><div class="who">Accountant</div><div class="subj">Documents for the 10:00 call</div><div class="snip">Could you bring the Q3 statements&hellip;</div><div class="why">Linked to today 10:00</div></div><div class="meta">07:40<span class="btn" style="padding:3px 8px">Open in Outlook</span></div></div>
+                  <div class="row"><span class="acct gm">G</span><div style="min-width:0"><div class="who">Bank</div><div class="subj">Your statement is ready</div><div class="snip">Statement for November&hellip;</div><div class="why" style="color:var(--money)">Atlas will import it</div></div><div class="meta">Yesterday</div></div>
+                  <div class="row"><span class="acct ol">O</span><div style="min-width:0"><div class="who">Project partner</div><div class="subj">Re: next steps</div><div class="snip">Sounds good, I'll send it Monday&hellip;</div><div class="why" style="color:var(--warn)">Waiting on them &middot; follow up Tue</div></div><div class="meta">Thu</div></div>
+                  <div class="row"><span class="acct gm">G</span><div style="min-width:0"><div class="who">Newsletters (6)</div><div class="subj">Bundled, summarised in World</div></div><div class="meta">This week</div></div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:12px">
+                  <div class="panel">
+                    <div class="ptitle">Quick links <span class="sub">open in your browser</span></div>
+                    <div class="links">
+                      <span class="link"><span class="sq" style="background:#b91c1c">G</span>Gmail</span>
+                      <span class="link"><span class="sq" style="background:#1d4ed8">O</span>Outlook</span>
+                      <span class="link"><span class="sq" style="background:#15803d">C</span>Google Calendar</span>
+                      <span class="link"><span class="sq" style="background:#a16207">D</span>Google Drive</span>
+                      <span class="link"><span class="sq" style="background:#a16207">A</span>Atlas</span>
+                      <span class="link"><span class="sq" style="background:#b91c1c">I</span>IBKR portal</span>
+                    </div>
+                  </div>
+                  <div class="take"><span class="disc"><img src="file:///C:/Users/drake/Mira/content/previews/athena-portrait.jpg" alt="" onerror="this.style.display='none'"></span><span><b>Athena's take</b> &middot; The landlord and the accountant are the only two that matter today. I drafted both; nothing is sent until you approve.</span></div>
+                  <div class="note info">Mail is read as untrusted text by a tool-less reader. Drafts land in your Gmail/Outlook drafts; sending is always an approval card.</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- MONEY -->
+            <div class="view" id="v-money">
+              <div class="vhead">
+                <div><div class="kicker">Atlas &middot; connected &middot; read-only</div><h3>Money (Atlas)</h3></div>
+                <div style="margin-left:auto;display:flex;gap:6px"><span class="btn">Open Atlas screens</span></div>
+              </div>
+              <div class="grid g3">
+                <div class="panel"><div class="ptitle">Net worth <span class="end"><span class="badge b-ok">Live</span></span></div><div class="money-big">NOK 1 284 500</div><div style="color:var(--ok);font-size:12px">+ 12 300 this month</div>
+                  <svg viewBox="0 0 200 50" style="width:100%;height:50px;margin-top:6px" aria-hidden="true"><path d="M0 40 L25 37 L50 38 L75 30 L100 31 L125 24 L150 22 L175 17 L200 12" fill="none" stroke="#a16207" stroke-width="2.2"/><path d="M0 40 L25 37 L50 38 L75 30 L100 31 L125 24 L150 22 L175 17 L200 12 L200 50 L0 50Z" fill="rgb(161 98 7 / .1)"/></svg></div>
+                <div class="panel"><div class="ptitle">Budget, November</div>
+                  <div class="budget"><span>Food</span><span class="gauge"><i style="width:72%;background:var(--ok)"></i></span><span class="num">72%</span></div>
+                  <div class="budget"><span>Bills</span><span class="gauge"><i style="width:96%;background:var(--warn)"></i></span><span class="num">96%</span></div>
+                  <div class="budget"><span>Transport</span><span class="gauge"><i style="width:41%;background:var(--ok)"></i></span><span class="num">41%</span></div>
+                  <div class="budget"><span>Fun</span><span class="gauge"><i style="width:58%;background:var(--ok)"></i></span><span class="num">58%</span></div></div>
+                <div class="panel"><div class="ptitle">Upcoming bills</div><ul class="clean" style="font-size:12.5px"><li>Electricity <span class="num" style="float:right">1 840</span></li><li>Rent <span class="num" style="float:right">14 500</span></li><li>Phone <span class="num" style="float:right">399</span></li></ul></div>
+              </div>
+              <div class="panel">
+                <div class="ptitle">Portfolio (IBKR) <span class="sub">daily from Atlas's IBKR Flex; live quotes when you ask Athena</span><span class="end"><span class="badge b-neutral">Orders locked</span></span></div>
+                <table>
+                  <thead><tr><th>Holding</th><th class="num">Value</th><th class="num">Week</th><th class="num">Weight</th></tr></thead>
+                  <tbody>
+                    <tr><td>Global equity ETF</td><td class="num">412 300</td><td class="num" style="color:var(--ok)">+2.1%</td><td class="num">48%</td></tr>
+                    <tr><td>Tech stock A</td><td class="num">128 900</td><td class="num" style="color:var(--ok)">+4.0%</td><td class="num">15%</td></tr>
+                    <tr><td>Bond fund</td><td class="num">96 400</td><td class="num" style="color:var(--bad)">-0.3%</td><td class="num">11%</td></tr>
+                    <tr><td>Cash (USD)</td><td class="num">54 200</td><td class="num">0.0%</td><td class="num">6%</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="faint" style="margin-top:10px;font-size:12px">The room picture is your Unity render of the living-room wing and the portrait is Athena's VRM thumbnail. Both load from <code>%USERPROFILE%\Mira\content\previews</code> on this PC and are not part of this file or the repository (their licences do not allow redistribution). In the app she is the full 3D model, moving, speaking and dressed from her wardrobe.</p>
+  </section>
+
+  <!-- ===================================================== one brain -->
+  <section aria-labelledby="brain">
+    <div class="section-head"><h2 id="brain">One brain for the whole app</h2><p>Every tab and Athena herself use the same assistant, the same memory and the same tools.</p></div>
+    <div class="card diagram">
+      <svg viewBox="0 0 1180 390" role="img" aria-label="Sources feed the local service, which feeds one brain, which drives every surface">
+        <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#737c98"/></marker></defs>
+        <g font-family="Segoe UI, system-ui, sans-serif" font-size="13">
+          <text x="20" y="26" fill="#737c98" font-size="11" font-weight="700" letter-spacing="1">SOURCES</text>
+          <g fill="#fff" stroke="rgb(15 23 42 / .16)">
+            <rect x="20" y="40" width="200" height="34" rx="9"/><rect x="20" y="82" width="200" height="34" rx="9"/><rect x="20" y="124" width="200" height="34" rx="9"/><rect x="20" y="166" width="200" height="34" rx="9"/><rect x="20" y="208" width="200" height="34" rx="9"/><rect x="20" y="250" width="200" height="34" rx="9"/><rect x="20" y="292" width="200" height="34" rx="9"/><rect x="20" y="334" width="200" height="34" rx="9"/>
+          </g>
+          <g fill="#131a2c">
+            <text x="36" y="62">Gmail + Google Calendar</text><text x="36" y="104">Outlook.com mail + calendar</text><text x="36" y="146">Atlas (sidecar, read-only)</text><text x="36" y="188">IBKR (MCP, read + alerts)</text><text x="36" y="230">Weather + news</text><text x="36" y="272">Second brain (markdown)</text><text x="36" y="314">Microphone + speakers</text><text x="36" y="356">Claude Code sessions (hooks)</text>
+          </g>
+
+          <text x="300" y="26" fill="#737c98" font-size="11" font-weight="700" letter-spacing="1">LOCAL SERVICE ON THIS PC</text>
+          <rect x="300" y="40" width="270" height="328" rx="14" fill="rgb(15 118 110 / .06)" stroke="rgb(15 118 110 / .35)"/>
+          <g fill="#131a2c">
+            <text x="320" y="70" font-weight="700">Daemon (127.0.0.1 only)</text>
+            <text x="320" y="100">&#8226; Sync: mail, calendars, Atlas, news</text>
+            <text x="320" y="126">&#8226; Brain store: notes, history, search</text>
+            <text x="320" y="152">&#8226; Scheduler: briefing, triage, nightly</text>
+            <text x="320" y="178">&#8226; Voice: ZONOS3 speech, Whisper ears</text>
+            <text x="320" y="204">&#8226; Login, secrets in Credential Manager</text>
+            <text x="320" y="230">&#8226; Approvals + audit log</text>
+            <text x="320" y="256">&#8226; Atlas sidecar supervisor</text>
+            <text x="320" y="282">&#8226; Stage: Athena's mood, outfit, scene</text>
+            <text x="320" y="330" fill="#0f766e" font-size="12">Untrusted text is read by a tool-less reader</text>
+          </g>
+
+          <text x="650" y="26" fill="#737c98" font-size="11" font-weight="700" letter-spacing="1">ONE BRAIN</text>
+          <rect x="650" y="40" width="250" height="328" rx="14" fill="rgb(194 37 92 / .06)" stroke="rgb(194 37 92 / .35)"/>
+          <g fill="#131a2c">
+            <text x="670" y="70" font-weight="700">Athena (Claude)</text>
+            <text x="670" y="100">Personality + boundaries</text>
+            <text x="670" y="126">Long-term memory + recall</text>
+            <text x="670" y="152">Tools for every tab</text>
+            <text x="670" y="178">Situation: next event, inbox,</text>
+            <text x="670" y="198">money alerts, headlines</text>
+            <text x="670" y="230">Reader lane (no tools) for</text>
+            <text x="670" y="250">mail and news</text>
+            <text x="670" y="290" fill="#c2255c" font-size="12">Risky actions = approval cards</text>
+            <text x="670" y="312" fill="#c2255c" font-size="12">Trading, transfers: locked</text>
+          </g>
+
+          <text x="980" y="26" fill="#737c98" font-size="11" font-weight="700" letter-spacing="1">WHAT YOU SEE</text>
+          <g fill="#fff" stroke="rgb(15 23 42 / .16)">
+            <rect x="980" y="40" width="180" height="40" rx="9"/><rect x="980" y="90" width="180" height="40" rx="9"/><rect x="980" y="140" width="180" height="40" rx="9"/><rect x="980" y="190" width="180" height="40" rx="9"/><rect x="980" y="240" width="180" height="40" rx="9"/><rect x="980" y="290" width="180" height="40" rx="9"/>
+          </g>
+          <g fill="#131a2c"><text x="996" y="65">Today briefing</text><text x="996" y="115">Communication</text><text x="996" y="165">Money, Life, World</text><text x="996" y="215">Brain, Work</text><text x="996" y="265">Athena in her room</text><text x="996" y="315">Voice + notifications</text></g>
+
+          <g stroke="#737c98" stroke-width="1.5" fill="none" marker-end="url(#ar)"><path d="M222 204 H296"/><path d="M572 204 H646"/><path d="M902 204 H976"/></g>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ===================================================== phases -->
+  <section aria-labelledby="phases">
+    <div class="section-head"><h2 id="phases">Phases</h2><p>Each one ends with tests, a run on this PC, docs and a commit. Phases 1 to 4 also get an independent security review. Click a phase for detail.</p></div>
+
+    <div class="phase"><div class="num-c" style="background:#0f766e">1</div><details open><summary><h3>Foundation</h3><span class="badge b-neutral">theme &middot; login &middot; secrets &middot; Claude</span><span class="chev">&#9656;</span><span class="what">Light theme (dark kept as a toggle), password + Windows Hello login, keys in Windows Credential Manager, subscription login with the API-key option ready, plumbing for outside tool servers (IBKR).</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>New light colour set, darker accents that pass contrast on white</li><li>About 170 dark-only styles converted in 82 files</li><li>Login screen, sign-out, recovery from the command line</li><li>Settings: Claude mode, API key field (write-only), theme</li><li>Session turn cap (missing today)</li></ul></div>
+        <div><h4>You will see</h4><ul><li>The whole app in light, every tab</li><li>A login screen instead of the one-time link</li><li>Windows Hello to unlock (optional)</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>All suites green, new login and secrets tests</li><li>Every tab in light and dark in the browser, no console errors</li><li>Spike: does your claude.ai IBKR connector load through the SDK under subscription login?</li><li>Independent security review of login</li></ul></div>
+      </div></details></div>
+
+    <div class="phase"><div class="num-c" style="background:var(--comms)">2</div><details><summary><h3>Communication</h3><span class="badge b-neutral">Gmail &middot; Outlook.com &middot; calendars</span><span class="chev">&#9656;</span><span class="what">Gmail and Outlook.com (read and drafts), both calendars merged, the new Communication tab with one prioritised inbox, overview strip, deep links and quick links.</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>Google and Microsoft sign-in (secure desktop flow, tokens in Credential Manager)</li><li>Background sync every few minutes, deltas only</li><li>Priority: VIPs, replies asked, deadlines, calendar links, then Athena's reading</li><li>Drafts into your Gmail/Outlook drafts; sending is an approval card</li><li>Life tab: real merged calendar; Today agenda real</li></ul></div>
+        <div><h4>You will see</h4><ul><li>The Communication tab as in the draft above</li><li>"Open in Gmail / Outlook" on every message</li><li>Configurable quick links</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>Sync tests with a fake network (never the internet)</li><li>Real sign-in to both accounts on this PC</li><li>Mail treated as untrusted text: injection tests</li><li>Independent security review of OAuth and token storage</li></ul></div>
+      </div></details></div>
+
+    <div class="phase"><div class="num-c" style="background:var(--money)">3</div><details><summary><h3>Money: Atlas and IBKR</h3><span class="badge b-neutral">read-only</span><span class="chev">&#9656;</span><span class="what">The app starts Atlas itself, shows its real numbers on Money, opens Atlas's own screens inside the app, and adds your IBKR portfolio and market questions in chat.</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>Atlas sidecar: started, watched and stopped by the app, fresh launch secret each time</li><li>Finance adapter on Atlas's API (read routes only) with a contract test suite</li><li>Money tab real: net worth, cash flow, budget, bills, accounts, transactions</li><li>IBKR: positions from Atlas's IBKR Flex; quotes, history, earnings in chat; alerts and watchlists via approval</li></ul></div>
+        <div><h4>You will see</h4><ul><li>Money with your real numbers and a Live badge</li><li>An Atlas section for imports, rules and reconcile</li><li>Markets card with your holdings instead of samples</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>Contract tests against fixtures and the real sidecar</li><li>Order and transfer tools proven locked</li><li>Your <code>atlas.db</code> opened read-only for checks</li><li>Independent security review of the sidecar</li></ul></div>
+      </div></details></div>
+
+    <div class="phase"><div class="num-c" style="background:var(--mira)">4</div><details><summary><h3>Athena in her living room, with a voice</h3><span class="badge b-neutral">3D &middot; speech &middot; ears</span><span class="chev">&#9656;</span><span class="what">Athena's VRM with clothes in the exported living room inside the assistant window, ZONOS3 voice, local speech-to-text on your GPU, push-to-talk and hands-free modes, lip sync.</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>Living room exported from <code>NeuMoonBase</code> (room only), compressed, under 60 MB</li><li>Athena (uniform; bathrobe and loose jacket as outfits) with expressions, gaze, blink, idle and talking motion</li><li>Voice through your ZONOS3 server, filler clips, streamed sentences</li><li>Speech-to-text: Whisper on the RTX 5070 Ti, local</li><li>Barge-in: talk over her and she stops</li></ul></div>
+        <div><h4>You will see</h4><ul><li>Athena moving and speaking in her room</li><li>Hold-to-talk and a hands-free switch</li><li>Her mouth following her voice</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>30 fps or better in the app window</li><li>Speech round trip measured (target about 2.5 s)</li><li>GPU memory with room + Whisper + ZONOS3 together</li><li>Independent security review of the audio socket</li></ul></div>
+      </div></details></div>
+
+    <div class="phase"><div class="num-c" style="background:var(--brain)">5</div><details><summary><h3>Second brain</h3><span class="badge b-neutral">independent</span><span class="chev">&#9656;</span><span class="what">Your own markdown brain with history, search, links, proposals, daily notes, nightly consolidation and a weekly review.</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>Layers: core, strategy, journal, knowledge, projects, inbox</li><li>Every change saved in history; full-text search; links and backlinks</li><li>Core and strategy only change through your approved proposals</li><li>Capture from chat, from mail, with a hotkey</li><li>Nightly: the day's chat, mail, calendar and work become a journal entry, tasks and links</li></ul></div>
+        <div><h4>You will see</h4><ul><li>A real Brain tab: tree, editor, backlinks, graph, proposals</li><li>A daily note waiting each morning</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>Path-safety tests (no escaping the brain folder)</li><li>Search quality on a 30 to 50 question test set</li><li>Mail-derived text only lands in proposals or quarantine</li></ul></div>
+      </div></details></div>
+
+    <div class="phase"><div class="num-c" style="background:var(--world)">6</div><details><summary><h3>One brain, always on</h3><span class="badge b-neutral">proactive</span><span class="chev">&#9656;</span><span class="what">One assistant wired to every tab, a written morning briefing, proactive nudges, Windows notifications, "her take" on each tab.</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>Real tools for brain, mail, calendar, contacts, Atlas, IBKR, news, work, stage</li><li>A short "situation" in every turn (next event, inbox, money alerts)</li><li>Scheduled jobs: briefing, triage, nightly, weekly</li><li>Quiet hours respected</li></ul></div>
+        <div><h4>You will see</h4><ul><li>Today written for you each morning, citing your notes</li><li>Notifications only for what matters</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>Persona and tool tests with the zero-token stand-in</li><li>Budget caps proven</li><li>Note: under subscription login, background jobs stay off by default (Anthropic's terms are unclear for always-on jobs); syncing and rule-based sorting work regardless</li></ul></div>
+      </div></details></div>
+
+    <div class="phase"><div class="num-c" style="background:#334155">7</div><details><summary><h3>Review, polish, package</h3><span class="badge b-neutral">ready for review</span><span class="chev">&#9656;</span><span class="what">Accessibility and performance pass, installable app in its own window, starts with Windows, backups, full end-to-end tests, a review package.</span></summary>
+      <div class="inner">
+        <div><h4>Delivers</h4><ul><li>Empty, loading, error and stale states everywhere</li><li>Smaller app bundles (today 1.4 MB + 1 MB)</li><li>Install as an app in Edge/Chrome, taskbar icon, starts at logon</li><li>Backups of the brain and the database, with a restore test</li></ul></div>
+        <div><h4>You will see</h4><ul><li>"Athena" as an app on your taskbar</li><li>A review document: what changed, test results, checklist</li></ul></div>
+        <div><h4>Checked by</h4><ul><li>All end-to-end scripts on this PC, old and new</li><li>WCAG 2.2 AA checks</li><li>Final independent security review</li></ul></div>
+      </div></details></div>
+  </section>
+
+  <!-- ===================================================== review -->
+  <section aria-labelledby="review">
+    <div class="section-head"><h2 id="review">Best-practice review</h2><p>What I found in the current dashboard, and what I suggest adding.</p></div>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Keep</h3>
+        <ul class="ticks">
+          <li>The frame: rail, her space on the left, dashboard on the right, command palette.</li>
+          <li>Honesty badges (Live, Stale, Sample): every card says where its data comes from.</li>
+          <li>Approval cards for anything outward, and the audit log.</li>
+          <li>Each insight cites a note ("why this matters to you").</li>
+        </ul>
+        <h3 style="margin-top:16px">Fix</h3>
+        <ul class="ticks">
+          <li>The area colours are pastels made for dark; on white they fail contrast. A darker set is planned.</li>
+          <li>Most assistant tools are still stand-ins; she cannot read your real mail or money yet.</li>
+          <li>No login and no sign-out; the one-time link is the only door.</li>
+          <li>Claude sessions have no turn cap (a cost and runaway risk).</li>
+          <li>Push-to-talk is a demo; there is no real audio yet.</li>
+          <li>The inbox lives in Life; it belongs in Communication.</li>
+          <li>No notifications; nothing reaches you when the app is in the background.</li>
+          <li>Large bundles slow the first load.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Suggested inclusions</h3>
+        <table>
+          <tbody>
+            <tr><td><b>Focus mode</b></td><td>Mutes everything non-urgent and shows one thing; Athena holds messages until you are done.</td></tr>
+            <tr><td><b>Meeting prep</b></td><td>Before each event: related mail, notes and people, one card.</td></tr>
+            <tr><td><b>Waiting-on follow-ups</b></td><td>Mail you sent that got no reply gets a gentle reminder.</td></tr>
+            <tr><td><b>Bills and subscriptions</b></td><td>From Atlas: unusual bills, new subscriptions, price increases.</td></tr>
+            <tr><td><b>Daily shutdown</b></td><td>Five-minute end-of-day review: done, open, tomorrow.</td></tr>
+            <tr><td><b>Travel weather</b></td><td>Weather on calendar events away from home.</td></tr>
+            <tr><td><b>Privacy dashboard</b></td><td>One page: what left the PC today, to whom, why.</td></tr>
+            <tr><td><b>Export and backup</b></td><td>One click: your brain, settings and history as files.</td></tr>
+          </tbody>
+        </table>
+        <p class="faint" style="margin-top:8px;font-size:12px">Tell me which to include; none are in the phases unless you say so.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================== owner + risks -->
+  <section aria-labelledby="you">
+    <div class="grid g2">
+      <div class="card">
+        <h2 id="you" style="margin-bottom:10px">What you need to do</h2>
+        <table>
+          <thead><tr><th>Step</th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td>Set the app password (and Windows Hello if you like)</td><td>Phase 1</td></tr>
+            <tr><td>Create a Google Cloud OAuth client (I guide you, about 10 minutes)</td><td>Phase 2</td></tr>
+            <tr><td>Create an Azure app registration for Outlook.com (I guide you, about 10 minutes)</td><td>Phase 2</td></tr>
+            <tr><td>Sign in to Google and Microsoft on their consent screens</td><td>Phase 2</td></tr>
+            <tr><td>Close Atlas.exe while the app runs Atlas</td><td>Phase 3</td></tr>
+            <tr><td>Keep Docker Desktop running for ZONOS3 and Whisper</td><td>Phase 4</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2 style="margin-bottom:10px">Risks and fallbacks</h2>
+        <table>
+          <thead><tr><th>Risk</th><th>Fallback</th></tr></thead>
+          <tbody>
+            <tr><td>IBKR connector may not load through the SDK under subscription login</td><td>Portfolio from Atlas's IBKR Flex only</td></tr>
+            <tr><td>Unity export may lose the baked lighting</td><td>Real-time light with soft shadows</td></tr>
+            <tr><td>Atlas screens may clash with the app's paths</td><td>Open them in their own frame</td></tr>
+            <tr><td>One GPU for 3D, Whisper and ZONOS3</td><td>Measured; smaller Whisper model if needed</td></tr>
+            <tr><td>Asset licences (Tirgames, BOOTH skins, Athena's VRM)</td><td>Personal use on this PC only; never committed or shared</td></tr>
+            <tr><td>Subscription terms for always-on jobs</td><td>Jobs off by default; an API key turns them on</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="rules">
+    <div class="card">
+      <h2 id="rules" style="margin-bottom:8px">Guardrails that never change</h2>
+      <div class="grid g3" style="font-size:13px">
+        <ul class="ticks"><li>Everything runs on 127.0.0.1; nothing is reachable from outside the PC.</li><li>Every request checks host, origin and your login.</li></ul>
+        <ul class="ticks"><li>No passwords, keys or tokens in files, logs or the database.</li><li>Money and trading are read-only; orders and transfers are locked.</li></ul>
+        <ul class="ticks"><li>What she writes in her private memory stays only there.</li><li>Every fix comes with a test that fails without it.</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="next">
+      <div style="flex:1;min-width:260px"><div class="big">Next step: your review</div><p class="muted" style="margin:4px 0 0">Tell me what to change, which suggested inclusions to add, and say go. Phase 1 starts after that.</p></div>
+      <span class="badge b-warn" style="font-size:12px;padding:4px 10px">Nothing built yet</span>
+    </div>
+  </section>
+
+  <footer>Plan file: <code>docs/plan/2026-12-plan.htm</code> &middot; Repository <code>D:\Athena 12</code> &middot; The illustrative numbers and names in the draft are samples, not your data.</footer>
+</div>
+
+<script>
+  (function () {
+    var views = { today: 'v-today', comms: 'v-comms', money: 'v-money' }
+    function go(name) {
+      Object.keys(views).forEach(function (k) {
+        document.getElementById(views[k]).classList.toggle('on', k === name)
+      })
+      document.querySelectorAll('.tabs [data-go]').forEach(function (b) { b.setAttribute('aria-selected', String(b.getAttribute('data-go') === name)) })
+      document.querySelectorAll('.rail [data-go]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-go') === name)) })
+    }
+    document.querySelectorAll('[data-go]').forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-go')) }) })
+  })()
+</script>
+</body>
+</html>

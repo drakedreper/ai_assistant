@@ -6,6 +6,7 @@ import { useSnap } from '../../../state/store'
 import { Tip } from '../../money/components/Tip'
 import { useSettingsUi } from '../ui'
 import { SectionHeader } from './Atoms'
+import { WorldSetup } from './WorldSetup'
 
 const KIND_ICON: Record<IntegrationStatus['kind'], LucideIcon> = {
   claude: Cpu,
@@ -38,10 +39,18 @@ const WHY: Record<string, string> = {
   'int-eleven': 'Cloud voice would send each sentence she speaks to the provider. Choose it under Persona when it exists.',
 }
 
-function Row({ i, goClaude, goPersona }: { i: IntegrationStatus; goClaude: () => void; goPersona: () => void }) {
+/** Scroll the Live World panel into view (news and weather are set up there, not with a Connect button). */
+function goWorld(): void {
+  const el = document.getElementById('world-setup')
+  el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  el?.querySelector<HTMLElement>('input, button')?.focus({ preventScroll: true })
+}
+
+function Row({ i, goClaude, goPersona, worldSetup }: { i: IntegrationStatus; goClaude: () => void; goPersona: () => void; worldSetup: boolean }) {
   const Icon = KIND_ICON[i.kind]
   const st = STATE[i.state]
   const live = i.state === 'connected'
+  const viaWorld = worldSetup && (i.kind === 'news' || i.kind === 'weather')
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
       <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/6 text-muted">
@@ -60,7 +69,11 @@ function Row({ i, goClaude, goPersona }: { i: IntegrationStatus; goClaude: () =>
           </span>
         </p>
       </div>
-      {live ? (
+      {viaWorld ? (
+        <Button variant="outline" onClick={goWorld}>
+          {live ? 'Manage' : 'Set up'}
+        </Button>
+      ) : live ? (
         <Button variant="outline" onClick={i.kind === 'voice' ? goPersona : goClaude}>
           Manage
         </Button>
@@ -78,6 +91,7 @@ function Row({ i, goClaude, goPersona }: { i: IntegrationStatus; goClaude: () =>
 /** INTEGRATIONS: what is connected, what is mock, and exactly what leaves the PC through each one. */
 export function IntegrationsSection() {
   const list = useSnap((d) => d.settings.integrations)
+  const world = useSnap((d) => d.settings.world)
   const setSection = useSettingsUi((s) => s.setSection)
   const counts = useMemo(() => {
     const c = { connected: 0, mock: 0, needs_auth: 0, off: 0 }
@@ -88,7 +102,7 @@ export function IntegrationsSection() {
   return (
     <div className="@container flex flex-col gap-3">
       <SectionHeader icon={Plug} title="Integrations">
-        Every outside service sits behind a read-first adapter. Until the daemon exists most of them are sample data, and this list says so.
+        Every outside service sits behind a read-first adapter. Anything still on sample data says so here.
       </SectionHeader>
       <div className="flex flex-wrap items-center gap-2 px-1" aria-label="Integration summary">
         <Badge tone="ok">{counts.connected} connected</Badge>
@@ -99,10 +113,15 @@ export function IntegrationsSection() {
       <Panel flush>
         <ul className="divide-y divide-line">
           {list.map((i) => (
-            <Row key={i.id} i={i} goClaude={() => setSection('claude')} goPersona={() => setSection('persona')} />
+            <Row key={i.id} i={i} goClaude={() => setSection('claude')} goPersona={() => setSection('persona')} worldSetup={!!world} />
           ))}
         </ul>
       </Panel>
+      {world && (
+        <div id="world-setup" className="scroll-mt-3">
+          <WorldSetup world={world} />
+        </div>
+      )}
     </div>
   )
 }

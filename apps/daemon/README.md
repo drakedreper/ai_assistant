@@ -137,6 +137,9 @@ All routes except `/api/auth/exchange`, static files and `/hooks/*` need the ses
 | `GET/POST /api/terminals`, `GET/DELETE /api/terminals/:id`, `POST /api/terminals/:id/ticket`, `GET /ws/terminal/:id` | Embedded terminals. **403 `terminals_disabled` until switched on.** See [Terminal](#terminal). |
 | `PUT or POST /api/settings/terminals` | `{on}`: the switch. Persisted, audited, `settings.terminals.enabled` in the snapshot; switching off kills every running terminal. |
 | `GET /api/stage`, `PUT or POST /api/settings/stage`, `DELETE /api/stage/connection`, `POST /api/stage/assets`, `PUT /api/stage/characters/select`, `PUT .../:id/params`, `PUT .../:id/presence`, `POST .../:id/equip`, `.../unequip`, `.../outfit/apply`, `.../outfit/save`, `.../outfit/delete`, `.../outfit/suggest`, `POST /api/stage/scene/preset`, `POST /api/stage/scene/objects`, `PUT or PATCH` and `DELETE /api/stage/scene/objects/:id`, `PUT /api/stage/scene/camera`, `GET /api/stage/memory`, `DELETE /api/stage/memory/:id`, `DELETE /api/stage/memory?confirm=all` | The stage backend, see [Stage](#stage). Cookie auth like every browser route. |
+| `PUT or POST /api/settings/world` | A `WorldSettingsPatch` (`location`, `newsEnabled`, `hackerNews`, `feeds`, `interests`): persisted, each change audited, then a background refetch and a `snapshot.reset` when it lands. `400` for a feed on this machine (localhost, 127.x, ::1) or a non-http(s) address. |
+| `GET /api/world/places?q=` | The Open-Meteo place search for the city picker (the typed text is sent there). `502 upstream_error` when it fails. |
+| `POST /api/world/refresh` | Refetch weather and news now. `409 world_off` when nothing is switched on. |
 | `GET /ws` | WebSocket, see below. |
 | `GET /ws/stage` | The stage socket for an engine or the simulator: **bearer stage token, never the cookie**. See [Stage](#stage). |
 | `POST /hooks/:event` | Claude Code hooks. Bearer hook token only. Always answers `200 {}` first, processes afterwards. |
@@ -354,8 +357,9 @@ Paths use `node:path`; the secrets file and the data directory are the existing 
 | `settings.persona`, `trustRules` (modes, counts), `guestMode`, `webcam`, `audit` | **Real**, persisted. Fresh installs start with zero trust counters; promotion is suggested after 10 approvals without a rejection. |
 | `terminals`, `settings.terminals` | **Real**: the embedded terminals and their on/off switch (see [Terminal](#terminal)). |
 | `stage` | **Real**: characters, wardrobe, scene, mood, the attached stage, from SQLite and the live hub (see [Stage](#stage)). The catalog entries are placeholders (metadata only, no binary); the notes the knowledge graph draws are the fixture notes; speech uses the fake TTS and face. |
+| `world.weather`, `world.news`, `settings.world`, the `int-weather` and `int-news` rows | **Real once switched on** (`src/world`): Open-Meteo weather for the city picked in Settings, Integrations, and Hacker News plus RSS/Atom feeds ranked on the PC by the user's interest words. Refetched every 30 minutes; the last good data and the settings live in `kv` (`world.cache`, `world.settings`), so a failed refresh keeps the last data and reports the error. `world.sources` says per part whether it is live or sample. Off on a fresh install: nothing is fetched. `world.markets` stays sample; `world.signals` is empty with live news (the samples point at sample stories). |
 | `learned`, `proposals` decisions | Fixture content, **decisions persisted**. |
-| `briefing`, `notes`, `memory`, `calendar`, `mail`, `contacts`, `finance`, `world`, other `integrations`, `privacy`, `vault` | **Mock fixtures** from `@ai-assistant/shared/fixtures`. |
+| `briefing`, `notes`, `memory`, `calendar`, `mail`, `contacts`, `finance`, `world` (until switched on), other `integrations`, `privacy`, `vault` | **Mock fixtures** from `@ai-assistant/shared/fixtures`. |
 
 ## Claude Code monitoring (hooks)
 

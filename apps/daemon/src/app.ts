@@ -23,6 +23,8 @@ import { createStaticHandler } from './static'
 import { createTerminalFeature, type TerminalFeature, type TerminalOverrides } from './terminal/mount'
 import { createLaneStore, createRecordingBudget, hydrateBudget, openStore, type Store } from './store'
 import { attachWebSocket, type WsHub } from './ws'
+import type { FetchLike } from './world/fetch'
+import { createWorldFeature, type WorldFeature } from './world/feature'
 
 /** What a lane needs from the daemon: LaneDeps minus the parts the composition root chooses (backend, tools). */
 export type LaneContext = Omit<LaneDeps, 'backend' | 'tools'>
@@ -58,6 +60,8 @@ export interface CreateDaemonOptions {
   terminals?: TerminalOverrides
   /** The stage backend: replace the TTS, the face provider, the timers, the RNG or the brain notes (tests, real engines later). */
   stage?: StageOverrides
+  /** Live weather and news: replace the outbound fetch (tests never touch the network) or the refresh interval. */
+  world?: { fetch?: FetchLike; intervalMs?: number }
 }
 
 export interface StartInfo {
@@ -80,6 +84,8 @@ export interface Daemon {
   readonly terminals: TerminalFeature
   /** The live 3D assistant backend: characters, wardrobe, scene, mood, behaviour and the stage socket (on by default). */
   readonly stage: StageFeature
+  /** Live weather and news for the World screen (off until the user turns them on in Settings). */
+  readonly world: WorldFeature
   /** Listen on 127.0.0.1 (config.port, 0 for an ephemeral port), attach the WebSocket hub, start the lane. */
   start(): Promise<StartInfo>
   /** Graceful shutdown: interrupt and stop the lane, stop timers, close sockets, drain hooks, close the DB. */
@@ -145,13 +151,24 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   let server: Server | undefined
   let terminals: TerminalFeature | undefined
   let stage: StageFeature | undefined
+  let world: WorldFeature | undefined
   let unsubscribeRevoked: (() => void) | undefined
 
-  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage })
+  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service })
 
   const announceReset = (): void => {
     bus.publishLazy((seq) => ({ type: 'snapshot.reset', snapshot: { ...snapshots.build(), seq } }))
   }
+
+  world = createWorldFeature({
+    store,
+    log,
+    now,
+    newId,
+    announceReset,
+    ...(opts.world?.fetch ? { fetch: opts.world.fetch } : {}),
+    ...(opts.world?.intervalMs !== undefined ? { intervalMs: opts.world.intervalMs } : {}),
+  })
 
   const projection = new HookProjection({
     store,
@@ -291,6 +308,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   registerRoutes(app, ctx, commands)
   terminals.registerRoutes(app)
   stage.registerRoutes(app)
+  world.registerRoutes(app)
   const serveStatic = createStaticHandler({ root: config.webDist, security })
   app.get('*', serveStatic)
 
@@ -306,6 +324,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     commands,
     terminals,
     stage,
+    world,
 
     address: () => (server?.address() as AddressInfo | null) ?? undefined,
 
@@ -346,6 +365,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
       terminals?.attach(s)
       stage?.attach(s)
       stage?.start()
+      world?.start()
       hooks.start()
 
       try {
@@ -366,6 +386,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
       stopped = true
       unsubscribeRevoked?.()
       hooks.stop()
+      await world?.stop().catch(() => undefined)
       // Terminals first: every PTY and its whole process tree is killed before the sockets and the database go away.
       await terminals?.shutdown().catch((err: unknown) => log.warn('terminal shutdown failed', { error: err instanceof Error ? err.message : 'unknown' }))
       // The stage next: its socket is closed (going away) and the mood is saved before the database goes.

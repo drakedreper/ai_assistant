@@ -1,5 +1,49 @@
 import { z } from 'zod'
 import { Id, IsoDateTime, Sensitivity } from './common'
+import { NewsTopic } from './world'
+
+/** A place picked from the weather service's place search. Only these coordinates go to the forecast service. */
+export const WorldLocation = z.object({
+  name: z.string().min(1).max(120),
+  /** Region or state, for telling places apart ("Paris, Texas"). */
+  admin: z.string().max(120).optional(),
+  country: z.string().max(80).optional(),
+  latitude: z.number().min(-90).max(90),
+  longitude: z.number().min(-180).max(180),
+  /** IANA time zone, for sunrise and sunset in local time. */
+  timezone: z.string().max(64).optional(),
+})
+export type WorldLocation = z.infer<typeof WorldLocation>
+
+/** An RSS or Atom feed the daemon downloads (public URLs only; nothing about you goes with the request). */
+export const WorldFeed = z.object({
+  url: z
+    .string()
+    .max(500)
+    .refine((u) => {
+      try {
+        const p = new URL(u)
+        return p.protocol === 'https:' || p.protocol === 'http:'
+      } catch {
+        return false
+      }
+    }, 'must be an http or https address'),
+  topic: NewsTopic,
+  /** Shown as the source when the feed has no title of its own. */
+  name: z.string().max(60).optional(),
+})
+export type WorldFeed = z.infer<typeof WorldFeed>
+
+/** The live World screen: off until the user sets a city (weather) or turns news on. */
+export const WorldSettings = z.object({
+  location: WorldLocation.nullable(),
+  newsEnabled: z.boolean(),
+  hackerNews: z.boolean(),
+  feeds: z.array(WorldFeed).max(20),
+  /** Words that rank a story up ("local-first", "Unity"). Matched on this PC; never sent anywhere. */
+  interests: z.array(z.string().min(1).max(40)).max(30),
+})
+export type WorldSettings = z.infer<typeof WorldSettings>
 
 export const Persona = z.object({
   name: z.string(),
@@ -108,6 +152,8 @@ export const SettingsSnapshot = z.object({
   webcam: z.object({ enabled: z.boolean(), retention: z.literal('none') }),
   /** Embedded terminals are off until the user turns them on (they can run any command as the user). */
   terminals: z.object({ enabled: z.boolean() }).optional(),
+  /** The live World screen's settings (daemon mode only). */
+  world: WorldSettings.optional(),
   /** The second brain on disk (display only). */
   vault: z
     .object({ path: z.string(), commits: z.number().int(), lastCommitAt: IsoDateTime })
