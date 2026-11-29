@@ -287,7 +287,7 @@ export function TerminalTab() {
                 <div
                   className={cn(
                     'flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5',
-                    t.id === selected ? 'border-mira/40 bg-white/6' : 'border-line bg-white/[0.03]',
+                    t.id === selected ? 'border-mira/40 bg-tint/6' : 'border-line bg-tint/[0.03]',
                   )}
                   data-terminal-id={t.id}
                   data-terminal-kind={t.kind}

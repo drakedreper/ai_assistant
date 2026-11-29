@@ -53,7 +53,7 @@ export function WardrobePanel({ snap, character }: { snap: StageSnapshot; charac
           const id = character.equipped[slot] ?? null
           const a = id ? assets.get(id) : undefined
           return (
-            <li key={slot} className="flex items-center gap-2 rounded-lg border border-line bg-black/15 px-2.5 py-1.5" data-slot={slot}>
+            <li key={slot} className="flex items-center gap-2 rounded-lg border border-line bg-sink/15 px-2.5 py-1.5" data-slot={slot}>
               <span className="w-24 shrink-0 text-[11.5px] text-faint">{slot}</span>
               <span className={cn('min-w-0 flex-1 truncate text-[12.5px]', a ? 'text-fg' : 'text-faint')}>{a ? a.name : 'empty'}</span>
               {a && (
@@ -76,7 +76,7 @@ export function WardrobePanel({ snap, character }: { snap: StageSnapshot; charac
               aria-label="Context for the suggestion"
               value={activity}
               onChange={(e) => setActivity(e.target.value as (typeof ACTIVITIES)[number])}
-              className="h-6 rounded-md border border-line-strong bg-black/25 px-1.5 text-[11.5px] text-fg"
+              className="h-6 rounded-md border border-line-strong bg-sink/25 px-1.5 text-[11.5px] text-fg"
             >
               {ACTIVITIES.map((a) => (
                 <option key={a} value={a}>
@@ -116,7 +116,7 @@ export function WardrobePanel({ snap, character }: { snap: StageSnapshot; charac
         {character.presets.map((p) => {
           const current = isCurrent(character, p)
           return (
-            <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-black/15 px-2.5 py-1.5" data-preset={p.id}>
+            <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-sink/15 px-2.5 py-1.5" data-preset={p.id}>
               <span className="min-w-[120px] flex-1 text-[12.5px] text-fg">
                 {p.name}
                 {current && (
@@ -153,7 +153,7 @@ export function WardrobePanel({ snap, character }: { snap: StageSnapshot; charac
       <h3 className="mt-4 text-[13px] font-semibold text-fg">Pieces that fit her</h3>
       <ul className="mt-1.5 flex max-h-[360px] flex-col gap-1.5 overflow-y-auto pr-1" data-testid="stage-wearables">
         {wearable.map((a) => (
-          <li key={a.id} className="flex flex-wrap items-start gap-2 rounded-lg border border-line bg-black/15 px-2.5 py-1.5" data-asset={a.id}>
+          <li key={a.id} className="flex flex-wrap items-start gap-2 rounded-lg border border-line bg-sink/15 px-2.5 py-1.5" data-asset={a.id}>
             <div className="min-w-[200px] flex-1">
               <div className="text-[12.5px] text-fg">
                 {a.name} <span className="text-[11px] text-faint">{a.kind}, {a.slots.join(' + ')}</span>

@@ -63,7 +63,7 @@ function BubbleImpl({ message, streaming, showTags, first, compact }: BubbleProp
       return (
         <div key={i} className="space-y-1.5">
           {snapshot && (
-            <div className="flex items-center gap-2 rounded-lg border border-line bg-black/25 px-2 py-1.5 text-[11px] text-muted">
+            <div className="flex items-center gap-2 rounded-lg border border-line bg-sink/25 px-2 py-1.5 text-[11px] text-muted">
               <span className="grid size-8 place-items-center rounded-md bg-gradient-to-br from-mira/25 to-brain/25 text-mira">
                 <Camera className="size-4" aria-hidden />
               </span>
@@ -116,7 +116,7 @@ function BubbleImpl({ message, streaming, showTags, first, compact }: BubbleProp
           'min-w-0 space-y-1.5 border px-3 py-2',
           isUser
             ? 'max-w-[84%] rounded-2xl border-mira/25 bg-mira/[0.13] text-fg ' + (first ? 'rounded-br-md' : '')
-            : 'max-w-[90%] rounded-2xl border-line bg-white/[0.045] text-fg/95 ' + (first ? 'rounded-bl-md' : ''),
+            : 'max-w-[90%] rounded-2xl border-line bg-tint/[0.045] text-fg/95 ' + (first ? 'rounded-bl-md' : ''),
         )}
       >
         {message.modality === 'voice' && (

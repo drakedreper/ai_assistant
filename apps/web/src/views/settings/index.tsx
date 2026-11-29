@@ -145,7 +145,7 @@ export function SettingsView() {
                   onKeyDown={(e) => onKey(e, i)}
                   className={cn(
                     'flex shrink-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[13px] font-medium whitespace-nowrap transition',
-                    active ? 'border-line-strong bg-white/10 text-fg' : 'border-transparent text-muted hover:bg-white/[0.05] hover:text-fg',
+                    active ? 'border-line-strong bg-tint/10 text-fg' : 'border-transparent text-muted hover:bg-tint/[0.05] hover:text-fg',
                   )}
                 >
                   <Icon className={cn('size-4 shrink-0', active ? 'text-mira' : 'text-faint')} aria-hidden />

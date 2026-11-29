@@ -67,7 +67,7 @@ export function LifeView() {
           </p>
         </div>
         <span
-          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-white/[0.04] px-3 py-1 text-[11px] leading-4 text-muted"
+          className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-tint/[0.04] px-3 py-1 text-[11px] leading-4 text-muted"
           title="Mira reads snippets by default. Opening a whole message is on demand and appears in your privacy audit."
         >
           <Lock className="size-3 shrink-0 text-life" aria-hidden />

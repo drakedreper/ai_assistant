@@ -5,7 +5,7 @@ import { cn } from '../../lib/cn'
 export type Tone = 'neutral' | 'ok' | 'warn' | 'bad' | 'info' | 'mira' | Area
 
 const TONE: Record<string, string> = {
-  neutral: 'bg-white/6 text-muted border-line',
+  neutral: 'bg-tint/6 text-muted border-line',
   ok: 'bg-ok/12 text-ok border-ok/30',
   warn: 'bg-warn/12 text-warn border-warn/30',
   bad: 'bg-bad/12 text-bad border-bad/30',

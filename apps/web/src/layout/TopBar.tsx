@@ -1,4 +1,6 @@
 import { Bell, Camera, CloudSun, Command, Cpu } from 'lucide-react'
+import { Monitor, Moon, Sun } from 'lucide-react'
+import { nextTheme, setTheme, useTheme } from '../lib/theme'
 import { useApiUi } from '../api'
 import { Badge, Kbd, Segmented, StatusDot } from '../components/ui'
 import { fmtDay, fmtUsd } from '../lib/format'
@@ -20,7 +22,9 @@ export function TopBar() {
   const setPalette = useStore((s) => s.setPalette)
   const navigate = useStore((s) => s.navigate)
   const spent = useCostToday()
-  const { mode, backend } = useApiUi()
+  const { mode, backend: helloBackend } = useApiUi()
+  const theme = useTheme()
+  const ThemeIcon = theme.choice === 'system' ? Monitor : theme.choice === 'dark' ? Moon : Sun
   const linkDown = useLinkDown()
   if (!data) return null
 
@@ -72,7 +76,7 @@ export function TopBar() {
               <Badge tone="ok" title="Live: connected to your local daemon.">
                 Live
               </Badge>
-              {backend === 'fake' && (
+              {(data.settings.claude.backend ?? helloBackend) === 'fake' && (
                 <span className="hidden lg:inline-flex">
                   <Badge tone="warn" title="The daemon's Claude backend is the zero-token stand-in: chat replies are scripted, nothing talks to Claude.">
                     fake Claude
@@ -82,6 +86,15 @@ export function TopBar() {
             </span>
           )}
         </span>
+        <button
+          type="button"
+          onClick={() => setTheme(nextTheme(theme.choice))}
+          title={`Theme: ${theme.choice === 'system' ? 'follows Windows' : theme.choice}. Click for ${nextTheme(theme.choice) === 'system' ? 'follow Windows' : nextTheme(theme.choice)}.`}
+          aria-label={`Theme: ${theme.choice}. Switch to ${nextTheme(theme.choice)}.`}
+          className="glass hidden size-9 cursor-pointer place-items-center text-muted transition hover:text-fg md:grid"
+        >
+          <ThemeIcon className="size-4" aria-hidden />
+        </button>
         <button
           type="button"
           onClick={() => navigate('settings', { tab: 'claude' })}

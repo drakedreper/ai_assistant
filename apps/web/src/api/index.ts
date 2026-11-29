@@ -43,9 +43,13 @@ export interface ApiUi {
   backend: 'fake' | 'sdk' | null
   /** Recent command failures, newest last. They expire on their own. */
   notices: DaemonNotice[]
+  /** A daemon answered but this browser is not signed in: show the login screen instead of the mockup. */
+  loginRequired: boolean
+  /** Why a sign-in link in the address bar did not work (used, expired), for the login screen. */
+  loginNote: string | null
 }
 
-let ui: ApiUi = { selected: false, mode: 'fixtures', fallbackNote: null, connectionNote: null, backend: null, notices: [] }
+let ui: ApiUi = { selected: false, mode: 'fixtures', fallbackNote: null, connectionNote: null, backend: null, notices: [], loginRequired: false, loginNote: null }
 const listeners = new Set<() => void>()
 
 function setUi(patch: Partial<ApiUi>): void {
@@ -134,7 +138,10 @@ async function select(): Promise<void> {
     if (!params.has('daemon') && !hasCode) {
       const probe = await probeDaemon({ timeoutMs: 1500 })
       if (probe.kind === 'none') return adoptFixtures(simulate, null)
-      if (probe.kind === 'signin_required') return adoptFixtures(simulate, FALLBACK_SIGN_IN)
+      if (probe.kind === 'signin_required') {
+        setUi({ loginRequired: true })
+        return adoptFixtures(false, FALLBACK_SIGN_IN)
+      }
       if (probe.kind === 'refused') return adoptFixtures(simulate, FALLBACK_REFUSED)
     }
 
@@ -144,6 +151,7 @@ async function select(): Promise<void> {
       prefetched = await client.getSnapshot()
     } catch (err) {
       client.dispose()
+      if (err instanceof DaemonHttpError && err.status === 401) setUi({ loginRequired: true, loginNote: exchangeNote })
       adoptFixtures(simulate, why(err, exchangeNote))
       return
     }

@@ -95,7 +95,7 @@ function PaletteDialog() {
                   type="button"
                   onMouseEnter={() => setIdx(i)}
                   onClick={it.run}
-                  className={cn('flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px]', i === idx ? 'bg-white/10 text-fg' : 'text-muted')}
+                  className={cn('flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px]', i === idx ? 'bg-tint/10 text-fg' : 'text-muted')}
                 >
                   {it.group === 'Ask Mira' && <Sparkles className="size-3.5 text-mira" />}
                   <span className="flex-1 truncate">{it.label}</span>

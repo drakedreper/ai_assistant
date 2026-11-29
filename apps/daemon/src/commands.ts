@@ -82,7 +82,7 @@ export class Commands {
   // ---------------------------------------------------------------- chat
 
   async sendChat(input: { text: string; modality: 'text' | 'voice' }): Promise<void> {
-    const { lane, config } = this.ctx
+    const { lane } = this.ctx
     const st = lane.status()
     if (st.state === 'stopped' || st.state === 'error') {
       throw new HttpError(503, 'lane_unavailable', st.error ? `The chat lane is unavailable: ${redactText(st.error, 200)}` : 'The chat lane is unavailable')
@@ -92,7 +92,7 @@ export class Commands {
       target: 'Secretary lane',
       outcome: 'auto',
       detail: `${input.text.length} chars, ${input.modality}`,
-      ...(config.backend === 'sdk' ? { sentToCloud: `Chat text (${input.text.length} chars) to Claude` } : {}),
+      ...(this.ctx.snapshots.backend() === 'sdk' ? { sentToCloud: `Chat text (${input.text.length} chars) to Claude` } : {}),
     })
     try {
       await lane.send({ text: input.text, modality: input.modality })
@@ -163,7 +163,7 @@ export class Commands {
       action: status === 'approved' ? `Approved ${approval.kind.replace(/_/g, ' ')}` : `Denied ${approval.kind.replace(/_/g, ' ')}`,
       target: approval.title,
       outcome: status,
-      ...(origin === 'lane' && this.ctx.config.backend === 'sdk' ? { detail: 'Decision returned to the Claude session' } : {}),
+      ...(origin === 'lane' && this.ctx.snapshots.backend() === 'sdk' ? { detail: 'Decision returned to the Claude session' } : {}),
     })
     this.publishSettings()
     return { id, status }
@@ -285,8 +285,11 @@ export class Commands {
   }
 
   setClaudeMode(mode: 'api-key' | 'local-login'): void {
+    const before = this.ctx.snapshots.claudeMode()
     this.ctx.store.kvSet(KV.claudeMode, mode, this.nowIso())
-    this.audit({ action: `Set Claude connection to ${mode}`, target: 'Settings', outcome: 'auto', detail: 'Takes effect for the next lane session (restart the daemon)' })
+    this.audit({ action: `Set Claude connection to ${mode === 'local-login' ? 'your subscription login' : 'an API key'}`, target: 'Settings', outcome: 'auto', detail: 'Applies from the next message' })
+    // The conversation ends after the turn in flight; the next message opens one with the new connection (and the recent-chat seed).
+    if (before !== mode) void this.ctx.lane.startFresh({ keepSeed: true }).catch(() => undefined)
     this.publishSettings()
   }
 

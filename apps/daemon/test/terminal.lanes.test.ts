@@ -1,3 +1,4 @@
+import { createMemorySecretStore } from '../src/secrets/store'
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -102,7 +103,7 @@ describe('the lane cannot get at the terminal service', () => {
   it('the context handed to the lane factory holds nothing terminal-related', async () => {
     const tmp = makeTmp('term-lane-')
     let received: Record<string, unknown> | undefined
-    const daemon = createDaemon({
+    const daemon = createDaemon({ secrets: createMemorySecretStore(),
       config: testConfig(tmp.dir),
       budget: createTestBudget(),
       clock: makeClock().fn,
@@ -137,7 +138,7 @@ describe('the lane cannot get at the terminal service', () => {
     const tmp = makeTmp('term-lane2-')
     const fake = createFakePtyFactory()
     const clock = makeClock()
-    const daemon = createDaemon({
+    const daemon = createDaemon({ secrets: createMemorySecretStore(),
       config: testConfig(tmp.dir),
       budget: createTestBudget(),
       clock: clock.fn,

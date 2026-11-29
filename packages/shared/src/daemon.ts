@@ -15,6 +15,24 @@ export const DaemonRoutes = {
   health: '/api/health',
   snapshot: '/api/snapshot',
   authExchange: '/api/auth/exchange',
+  /** GET (no cookie needed): AuthState, what the login screen needs. */
+  authState: '/api/auth/state',
+  /** POST {password} (no cookie needed): a session cookie and the terminal proof. Rate limited. */
+  authLogin: '/api/auth/login',
+  /** POST {everywhere?}: sign this browser (or every browser) out. */
+  authSignout: '/api/auth/signout',
+  /** PUT {current?, next}: set or change the app password (signed in). */
+  authPassword: '/api/auth/password',
+  /** POST {password}: the terminal proof for this daemon run, after re-entering the password (signed in). */
+  authTerminalProof: '/api/auth/terminal-proof',
+  /** POST: WebAuthn registration options for a new passkey (signed in, page on http://localhost). */
+  passkeyRegisterOptions: '/api/auth/passkey/register/options',
+  passkeyRegisterVerify: '/api/auth/passkey/register/verify',
+  /** POST (no cookie needed): WebAuthn sign-in. */
+  passkeyLoginOptions: '/api/auth/passkey/login/options',
+  passkeyLoginVerify: '/api/auth/passkey/login/verify',
+  /** DELETE: remove a passkey (signed in). */
+  passkey: (id: string) => `/api/auth/passkeys/${encodeURIComponent(id)}`,
   chat: '/api/chat',
   chatInterrupt: '/api/chat/interrupt',
   approvalDecision: (id: string) => `/api/approvals/${encodeURIComponent(id)}/decision`,
@@ -33,6 +51,16 @@ export const DaemonRoutes = {
   worldPlaces: '/api/world/places',
   /** POST: refetch weather and news now. */
   worldRefresh: '/api/world/refresh',
+  /** PUT {backend}: the zero-token stand-in or real Claude. Refused (409) when CLAUDE_BACKEND is set in the environment. */
+  claudeBackend: '/api/settings/claude-backend',
+  /** PUT {key}: store an Anthropic API key in the OS credential store (write-only). DELETE: remove it. */
+  claudeKey: '/api/settings/claude-key',
+  /** GET: ConnectorsSnapshot. */
+  connectors: '/api/connectors',
+  /** POST: list the claude.ai connectors on the account through the subscription login (no prompt is sent). */
+  connectorsDiscover: '/api/connectors/discover',
+  /** PUT {on}: switch a known connector on or off for chat. */
+  connector: (key: string) => `/api/connectors/${encodeURIComponent(key)}`,
   /** Embedded terminals (highest-risk surface: see apps/daemon/README.md). All need terminals enabled in Settings. */
   terminals: '/api/terminals',
   terminal: (id: string) => `/api/terminals/${encodeURIComponent(id)}`,
@@ -92,6 +120,26 @@ export const DaemonRoutes = {
 
 export const AuthExchangeRequest = z.object({ code: z.string().min(16) })
 
+/** What the login screen needs. Safe to answer without a cookie: it reveals no secret. */
+export const AuthState = z.object({
+  signedIn: z.boolean(),
+  passwordSet: z.boolean(),
+  passkeys: z.number().int().nonnegative(),
+  /** Passkeys work only on this origin (a WebAuthn relying party cannot be an IP address). */
+  passkeyOrigin: z.string(),
+})
+export type AuthState = z.infer<typeof AuthState>
+
+export const LoginRequest = z.object({ password: z.string().min(1).max(256) }).strict()
+/** A successful sign-in: the cookie is set; the terminal proof (only for the daemon's own page, never a dev origin) is for this page's own storage. */
+export const LoginResponse = z.object({ ok: z.literal(true), terminalProof: z.string().optional() })
+export type LoginResponse = z.infer<typeof LoginResponse>
+export const PasswordChangeRequest = z.object({ current: z.string().max(256).optional(), next: z.string().min(1).max(256) }).strict()
+export const PasswordConfirmRequest = z.object({ password: z.string().min(1).max(256) }).strict()
+export const SignoutRequest = z.object({ everywhere: z.boolean().optional() }).strict()
+/** The browser's WebAuthn response, passed through to @simplewebauthn/server (it validates every field). */
+export const PasskeyResponseRequest = z.object({ challengeId: z.string().min(8).max(64), response: z.record(z.string(), z.unknown()), label: z.string().max(60).optional() }).strict()
+
 export const ChatRequest = z.object({
   text: z.string().min(1).max(8000),
   modality: z.enum(['text', 'voice']).default('text'),
@@ -134,6 +182,10 @@ export const WorldSettingsPatch = z
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'send at least one field' })
 export type WorldSettingsPatch = z.infer<typeof WorldSettingsPatch>
+
+export const ClaudeBackendRequest = z.object({ backend: z.enum(['fake', 'sdk']) }).strict()
+/** Format checked by the daemon (sk-ant-...); the schema only bounds the size. */
+export const ClaudeKeyRequest = z.object({ key: z.string().min(1).max(300) }).strict()
 
 export const WorldPlacesResponse = z.object({ places: z.array(WorldLocation).max(10) })
 export type WorldPlacesResponse = z.infer<typeof WorldPlacesResponse>

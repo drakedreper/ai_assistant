@@ -17,7 +17,7 @@ export function SessionMini({ session, className }: { session: Session; classNam
       type="button"
       onClick={() => navigate('work', { session: session.id })}
       className={cn(
-        'group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 text-left transition hover:border-line hover:bg-white/[0.04]',
+        'group flex w-full cursor-pointer items-center gap-3 rounded-xl border border-transparent px-2.5 py-2 text-left transition hover:border-line hover:bg-tint/[0.04]',
         className,
       )}
     >

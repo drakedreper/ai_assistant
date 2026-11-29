@@ -44,7 +44,7 @@ export function ToolChip({
     <span
       title={`Tool: ${tool}`}
       className={cn(
-        'inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-white/[0.04] py-0.5 pr-2 pl-1.5 text-[11px] leading-4 text-muted',
+        'inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-tint/[0.04] py-0.5 pr-2 pl-1.5 text-[11px] leading-4 text-muted',
         status === 'error' && 'border-bad/30 text-bad',
         className,
       )}

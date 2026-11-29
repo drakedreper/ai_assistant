@@ -94,7 +94,7 @@ export function MonitorHealth() {
               {bySource('hook')} via hooks · {bySource('sdk')} launched by Mira · {bySource('import')} imported
             </dd>
           </dl>
-          <div className={cn('mt-3 rounded-lg border border-line bg-white/[0.03] p-2.5 text-[12px] leading-relaxed text-muted')}>
+          <div className={cn('mt-3 rounded-lg border border-line bg-tint/[0.03] p-2.5 text-[12px] leading-relaxed text-muted')}>
             <p className="flex items-start gap-1.5">
               <Radio className="mt-0.5 size-3.5 shrink-0 text-work" aria-hidden />
               <span>

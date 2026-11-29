@@ -72,7 +72,7 @@ export function IndependenceCard({ plan, monthlySaved, className }: { plan: Fina
         </div>
 
         {per100 !== null && per100 > 0 && (
-          <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-white/[0.025] px-3 py-2 text-[12px] leading-snug text-muted">
+          <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-tint/[0.025] px-3 py-2 text-[12px] leading-snug text-muted">
             <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-money" aria-hidden />
             <span data-sensitive>
               Every extra $100 saved a month pulls the date forward by about <b className="font-semibold text-fg">{per100} days</b>.

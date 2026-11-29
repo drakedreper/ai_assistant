@@ -32,7 +32,7 @@ export function ApprovalCard({ id, variant = 'full', className }: { id: string; 
   return (
     <article
       className={cn(
-        'fade-up rounded-xl border bg-white/[0.03] p-3',
+        'fade-up rounded-xl border bg-tint/[0.03] p-3',
         pending ? (ap.risk === 'high' ? 'border-bad/35' : 'border-line-strong') : 'border-line opacity-70',
         className,
       )}
@@ -53,7 +53,7 @@ export function ApprovalCard({ id, variant = 'full', className }: { id: string; 
           {variant === 'full' && <p className="mt-0.5 text-xs text-muted">{ap.detail}</p>}
           {ap.preview && (
             <pre
-              className="mt-2 max-h-24 overflow-auto rounded-lg border border-line bg-black/30 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-fg/90"
+              className="mt-2 max-h-24 overflow-auto rounded-lg border border-line bg-sink/30 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed whitespace-pre-wrap text-fg/90"
               data-sensitive={ap.sensitive ? true : undefined}
             >
               {ap.preview}

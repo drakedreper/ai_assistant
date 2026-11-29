@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import { createBudgetGuard, createFakeBackend, createMockToolBindings, createSdkBackend, createSecretaryLane } from '@ai-assistant/agent-core'
+import { createBudgetGuard, createFakeBackend, createMockToolBindings, createSdkBackend, createSecretaryLane, createSwitchableBackend } from '@ai-assistant/agent-core'
 import { createDaemon } from './app'
 import { formatBanner } from './banner'
 import { ConfigError, describeConfig, loadConfig } from './config'
@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   // daemon holds: the hook and stage tokens, the sign-in code, session tokens, the API key), not this API-key-only one.
   createLogger({ level: config.logLevel, literals: () => (config.apiKey ? [config.apiKey] : []) }).info('starting', describeConfig(config))
 
-  const backend = config.backend === 'sdk' ? createSdkBackend() : createFakeBackend()
+  const backends = { fake: createFakeBackend(), sdk: createSdkBackend() }
   const tools = createMockToolBindings()
   const { budgets } = config
   const budget = createBudgetGuard({
@@ -47,7 +47,12 @@ async function main(): Promise<void> {
     budget,
     // The stage tools (outfit, scene, gesture, camera, memory, state) join the lane's tools; the lane filters by lane and tier.
     // Her persistent character memory goes into the persona prompt too, for the cloud audience only (never private or sensitive items).
-    lane: (ctx, { stageTools, memoryDigest }) => createSecretaryLane({ ...ctx, backend, tools: [...tools, ...stageTools] }, { digest: memoryDigest, conversation: config.conversation }),
+    // The backend is chosen when each conversation opens (Settings can switch between the stand-in and real Claude).
+    lane: (ctx, { stageTools, memoryDigest }) =>
+      createSecretaryLane(
+        { ...ctx, backend: createSwitchableBackend(backends, () => ctx.getClaude().backend ?? config.backend), tools: [...tools, ...stageTools] },
+        { digest: memoryDigest, conversation: config.conversation },
+      ),
   })
 
   const log = daemon.ctx.log
@@ -58,9 +63,9 @@ async function main(): Promise<void> {
     exchangeUrl: info.exchangeUrl,
     exchangeTtlMinutes: Math.round(config.exchangeCodeTtlMs / 60_000),
     dataDir: config.dataDir,
-    backend: config.backend,
-    authMode: config.authMode,
-    apiKeyPresent: Boolean(config.apiKey),
+    backend: daemon.claude.backend(),
+    authMode: daemon.ctx.snapshots.claudeMode(),
+    apiKeyPresent: daemon.claude.apiKeyInfo().set,
     demo: config.demo,
     webBuilt: Boolean(config.webDist),
     containerMode: config.containerMode,

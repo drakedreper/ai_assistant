@@ -779,21 +779,20 @@ try {
     const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 800 } })
     const p2 = await ctx2.newPage()
     p2.on('pageerror', (e) => errors.push(`PAGEERROR(2) ${String(e.message).slice(0, 200)}`))
-    await check('the one-time link cannot be reused, and the mockup says so instead of posing as live', async () => {
+    await check('the one-time link cannot be reused: the login screen says so and nothing live is shown', async () => {
       await p2.goto(signInUrl)
-      await p2.waitForSelector('nav[aria-label="Main"]', { timeout: 30_000 })
-      const badge = p2.locator('[data-testid="mode-badge"]')
-      if ((await badge.getAttribute('data-mode')) !== 'fixtures') throw new Error('claims to be live without a session')
+      await p2.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 30_000 })
+      if ((await p2.locator('nav[aria-label="Main"]').count()) !== 0) throw new Error('the app shell is shown without a session')
       await p2.getByText(/already used or has expired/i).first().waitFor({ timeout: 10_000 })
       if (/[?&]code=/.test(p2.url())) throw new Error('the dead code is still in the URL')
       await shot('second browser reused link', p2)
     })
-    await check('opening the daemon address without a cookie shows the mockup with a sign-in notice', async () => {
+    await check('opening the daemon address without a cookie shows the login screen (first run: how to get in), not the app', async () => {
       const p3 = await ctx2.newPage()
       await p3.goto(`${webOrigin}/`)
-      await p3.waitForSelector('nav[aria-label="Main"]', { timeout: 30_000 })
-      if ((await p3.locator('[data-testid="mode-badge"]').getAttribute('data-mode')) !== 'fixtures') throw new Error('claims to be live without a session')
-      await p3.getByText(/not signed in/i).first().waitFor({ timeout: 10_000 })
+      await p3.getByRole('heading', { name: 'Welcome back' }).waitFor({ timeout: 30_000 })
+      if ((await p3.locator('nav[aria-label="Main"]').count()) !== 0) throw new Error('the app shell is shown without a session')
+      await p3.getByText(/First time here/i).first().waitFor({ timeout: 10_000 })
       await p3.close()
     })
     await ctx2.close()

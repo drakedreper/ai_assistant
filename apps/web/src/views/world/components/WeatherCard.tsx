@@ -51,7 +51,7 @@ export function WeatherCard() {
               return (
                 <li
                   key={d.date}
-                  className={cn('flex flex-col items-center gap-1 rounded-lg border border-line bg-white/[0.03] px-1 py-1.5 text-[12px]', d.condition === 'storm' && 'border-warn/30')}
+                  className={cn('flex flex-col items-center gap-1 rounded-lg border border-line bg-tint/[0.03] px-1 py-1.5 text-[12px]', d.condition === 'storm' && 'border-warn/30')}
                   aria-label={`${weekdayShort(d.date)}: ${CONDITION_LABEL[d.condition]}, high ${deg(d.highC)}, low ${deg(d.lowC)}`}
                 >
                   <span className="text-[11px] text-faint">{i === 0 ? 'Tmrw' : weekdayShort(d.date)}</span>
@@ -80,7 +80,7 @@ export function WeatherCard() {
 
 function Fact({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
-    <div className="min-w-0 rounded-lg bg-white/[0.04] px-2.5 py-1.5">
+    <div className="min-w-0 rounded-lg bg-tint/[0.04] px-2.5 py-1.5">
       <dt className="flex items-center gap-1 text-[11px] text-faint">
         {icon}
         {label}

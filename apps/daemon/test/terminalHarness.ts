@@ -1,3 +1,4 @@
+import { createMemorySecretStore } from '../src/secrets/store'
 import { request as httpRequest } from 'node:http'
 import type { ServerEvent } from '@ai-assistant/shared'
 import { createDaemon, type Daemon } from '../src/app'
@@ -75,7 +76,7 @@ export async function makeTerminalHarness(opts: TerminalHarnessOptions = {}): Pr
   const logs: string[] = []
   const log = createLogger({ level: 'debug', sink: (l) => void logs.push(l) })
 
-  const daemon = createDaemon({
+  const daemon = createDaemon({ secrets: createMemorySecretStore(),
     config,
     budget: createTestBudget(),
     clock: clock.fn,

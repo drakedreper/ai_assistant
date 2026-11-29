@@ -1,10 +1,45 @@
 @import "tailwindcss";
 
-/* Design tokens. "Night study": ink backgrounds, glass panels, one warm accent for her, one hue per area. */
+/*
+ * Design tokens. Light by default ("daylight study": paper backgrounds, white glass panels, one warm accent for her, one
+ * hue per area, darkened so text in it passes WCAG AA on white). The dark look ("night study") is the same set under
+ * :root[data-theme='dark'] below. Two overlay tokens replace hard-coded white and black washes:
+ *   --color-tint  a raise or hover wash (white on dark, ink on light): bg-tint/6 instead of bg-white/6
+ *   --color-sink  a sunken well (black on dark, faint ink on light): bg-sink/25 instead of bg-black/25
+ * Their light values carry alpha already, so bg-tint/6 stays a whisper on white instead of a grey slab.
+ */
 @theme {
   --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --font-mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
+  --color-canvas: #f4f5f9;
+  --color-surface: #ffffff;
+  --color-raised: #eef0f6;
+  --color-line: rgb(15 23 42 / 0.09);
+  --color-line-strong: rgb(15 23 42 / 0.17);
+  --color-fg: #141a2e;
+  --color-muted: #4a5470;
+  --color-faint: #636c88;
+  --color-tint: rgb(15 23 42 / 0.55);
+  --color-sink: rgb(15 23 42 / 0.2);
+
+  --color-mira: #c2255c;
+  --color-work: #0f766e;
+  --color-brain: #6d28d9;
+  --color-life: #c2410c;
+  --color-money: #a16207;
+  --color-world: #1d4ed8;
+
+  --color-ok: #15803d;
+  --color-warn: #b45309;
+  --color-bad: #b91c1c;
+
+  --radius-panel: 16px;
+  --shadow-panel: 0 1px 2px rgb(15 23 42 / 0.05), 0 12px 30px -16px rgb(15 23 42 / 0.22);
+}
+
+/* The dark look: today's "night study" values, unchanged. Set by data-theme on <html> (Settings or the top bar). */
+:root[data-theme='dark'] {
   --color-canvas: #0a0c16;
   --color-surface: #11142a;
   --color-raised: #181c38;
@@ -13,6 +48,8 @@
   --color-fg: #e9ebf7;
   --color-muted: #9ca4c9;
   --color-faint: #6c7499;
+  --color-tint: #ffffff;
+  --color-sink: #000000;
 
   --color-mira: #ff8fb1;
   --color-work: #2dd4bf;
@@ -25,18 +62,18 @@
   --color-warn: #fbbf24;
   --color-bad: #f87171;
 
-  --radius-panel: 16px;
   --shadow-panel: 0 1px 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -12px rgb(0 0 0 / 0.6);
 }
 
-/* Deliberately a single dark look. Declared on :root so native controls and scrollbars follow it. */
-:root { color-scheme: dark; }
+/* Native controls and scrollbars follow the theme. */
+:root { color-scheme: light; }
+:root[data-theme='dark'] { color-scheme: dark; }
 html, body, #root { height: 100%; }
 body {
   margin: 0;
   background:
-    radial-gradient(1200px 700px at 78% -10%, rgb(167 139 250 / 0.10), transparent 60%),
-    radial-gradient(900px 600px at 5% 110%, rgb(255 143 177 / 0.08), transparent 55%),
+    radial-gradient(1200px 700px at 78% -10%, rgb(124 58 237 / 0.06), transparent 60%),
+    radial-gradient(900px 600px at 5% 110%, rgb(219 39 119 / 0.05), transparent 55%),
     var(--color-canvas);
   color: var(--color-fg);
   font-family: var(--font-sans);
@@ -46,19 +83,27 @@ body {
   overflow: hidden;
 }
 
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(1200px 700px at 78% -10%, rgb(167 139 250 / 0.10), transparent 60%),
+    radial-gradient(900px 600px at 5% 110%, rgb(255 143 177 / 0.08), transparent 55%),
+    var(--color-canvas);
+}
+
 /* Glass surface used by every panel. */
 .glass {
-  background: linear-gradient(180deg, rgb(24 28 56 / 0.72), rgb(17 20 42 / 0.72));
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.92), rgb(255 255 255 / 0.84));
   backdrop-filter: blur(14px) saturate(1.1);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-panel);
   box-shadow: var(--shadow-panel);
 }
+:root[data-theme='dark'] .glass { background: linear-gradient(180deg, rgb(24 28 56 / 0.72), rgb(17 20 42 / 0.72)); }
 
 /* Thin scrollbars that match the theme. */
-* { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.18) transparent; }
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--color-tint) 30%, transparent) transparent; }
 *::-webkit-scrollbar { width: 8px; height: 8px; }
-*::-webkit-scrollbar-thumb { background: rgb(255 255 255 / 0.16); border-radius: 8px; }
+*::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--color-tint) 28%, transparent); border-radius: 8px; }
 *::-webkit-scrollbar-track { background: transparent; }
 
 :focus-visible { outline: 2px solid var(--color-mira); outline-offset: 2px; border-radius: 6px; }

@@ -3,7 +3,7 @@ import { cn } from '../../lib/cn'
 
 export function Kbd({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded border border-line-strong bg-white/6 px-1.5 py-px font-mono text-[10px] text-muted">{children}</kbd>
+    <kbd className="rounded border border-line-strong bg-tint/6 px-1.5 py-px font-mono text-[10px] text-muted">{children}</kbd>
   )
 }
 
@@ -40,5 +40,5 @@ export function Initials({ name, className }: { name: string; className?: string
     .join('')
     .slice(0, 2)
     .toUpperCase()
-  return <span className={cn('grid size-7 place-items-center rounded-full bg-white/10 text-[11px] font-semibold text-fg', className)}>{t}</span>
+  return <span className={cn('grid size-7 place-items-center rounded-full bg-tint/10 text-[11px] font-semibold text-fg', className)}>{t}</span>
 }

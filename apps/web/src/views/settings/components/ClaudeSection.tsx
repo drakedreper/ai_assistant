@@ -26,6 +26,7 @@ import { fmtUsd } from '../../../lib/format'
 import { useSnap } from '../../../state/store'
 import { useSettingsUi } from '../ui'
 import { Callout, SectionHeader, TierChip } from './Atoms'
+import { ApiKeyPanel, BackendPanel, ConnectorsPanel } from './ClaudeSetup'
 import { Switch } from './Switch'
 
 type Mode = 'api-key' | 'local-login'
@@ -41,10 +42,10 @@ const MODES: Array<{ id: Mode; title: string; icon: LucideIcon; badge: { tone: '
   },
   {
     id: 'local-login',
-    title: 'Local login',
+    title: 'Subscription login',
     icon: LogIn,
     badge: { tone: 'warn', text: 'Grey area, personal use' },
-    body: 'Mira drives the Claude binary you are already logged into on this PC.',
+    body: 'She uses the Claude program you are already logged into on this PC.',
     bullets: ['Uses your subscription limits, not per-token billing', 'claude.ai connectors load only in this mode', 'Not confirmed with Anthropic; do not share this setup'],
   },
 ]
@@ -59,11 +60,11 @@ function ModeCard({ m, selected, onSelect }: { m: (typeof MODES)[number]; select
       onClick={onSelect}
       className={cn(
         'flex cursor-pointer flex-col gap-2 rounded-xl border p-3.5 text-left transition',
-        selected ? 'border-mira/50 bg-mira/8 ring-1 ring-mira/30' : 'border-line bg-white/[0.02] hover:border-line-strong hover:bg-white/[0.04]',
+        selected ? 'border-mira/50 bg-mira/8 ring-1 ring-mira/30' : 'border-line bg-tint/[0.02] hover:border-line-strong hover:bg-tint/[0.04]',
       )}
     >
       <span className="flex items-center gap-2">
-        <span className={cn('grid size-7 place-items-center rounded-lg', selected ? 'bg-mira/20 text-mira' : 'bg-white/6 text-muted')}>
+        <span className={cn('grid size-7 place-items-center rounded-lg', selected ? 'bg-mira/20 text-mira' : 'bg-tint/6 text-muted')}>
           <Icon className="size-4" aria-hidden />
         </span>
         <span className="text-[14px] font-semibold text-fg">{m.title}</span>
@@ -209,7 +210,7 @@ function Lanes() {
             )
           })}
         </ul>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line bg-white/[0.02] px-4 py-3">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line bg-tint/[0.02] px-4 py-3">
           <div className="min-w-[180px]">
             <div className="text-[11px] tracking-wide text-faint uppercase">Global daily cap</div>
             <div className="text-[15px] font-semibold text-fg tabular-nums">{fmtUsd(cap)}</div>
@@ -251,7 +252,7 @@ const LANE_LETTER: Record<string, { letter: string; tone: 'mira' | 'neutral' }> 
 
 function ToolRow({ t }: { t: ToolSpec }) {
   return (
-    <li className={cn('rounded-lg border px-2.5 py-2', t.locked ? 'border-bad/30 bg-bad/[0.06]' : 'border-line bg-white/[0.02]')}>
+    <li className={cn('rounded-lg border px-2.5 py-2', t.locked ? 'border-bad/30 bg-bad/[0.06]' : 'border-line bg-tint/[0.02]')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {t.locked && <Lock className="size-3.5 shrink-0 text-bad" aria-label="Permanently locked" />}
         <code className={cn('font-mono text-[12px]', t.locked ? 'text-bad' : 'text-fg')}>{t.name}</code>
@@ -326,7 +327,10 @@ export function ClaudeSection() {
       <SectionHeader icon={Cpu} title="Claude connection">
         How Mira talks to Claude, which lanes she runs, and the full list of tools she is allowed to touch.
       </SectionHeader>
+      <BackendPanel />
       <Connection />
+      <ApiKeyPanel />
+      <ConnectorsPanel />
       <Lanes />
       <ToolSurface />
     </div>

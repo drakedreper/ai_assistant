@@ -5,6 +5,7 @@ import { describeTerminalError, setTerminalsEnabled } from '../../../api/termina
 import { Badge, Panel, type Tone } from '../../../components/ui'
 import { useSnap } from '../../../state/store'
 import { Callout, SectionHeader, SettingRow } from './Atoms'
+import { SignInPanel } from './SignInPanel'
 import { Switch } from './Switch'
 
 const SENS: Record<string, { label: string; tone: Tone }> = {
@@ -26,7 +27,7 @@ function Guards() {
         >
           <Switch checked={guest} onChange={(v) => void api.setGuestMode(v)} label="Guest mode" />
         </SettingRow>
-        <div className="mt-3 rounded-lg border border-line bg-black/20 px-3 py-2 text-[12px] text-muted">
+        <div className="mt-3 rounded-lg border border-line bg-sink/20 px-3 py-2 text-[12px] text-muted">
           <span className="text-[11px] tracking-wide text-faint uppercase">Preview </span>
           <span data-sensitive className="font-medium text-fg tabular-nums">
             Everyday checking: $3,846.20
@@ -99,6 +100,7 @@ export function PrivacySection() {
         Everything lives on this PC. This is the complete list of what can leave it, and the switches that keep other people from seeing it.
       </SectionHeader>
 
+      {daemon && <SignInPanel />}
       <Guards />
       {daemon && <Terminals />}
 

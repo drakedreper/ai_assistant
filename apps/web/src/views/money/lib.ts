@@ -1,15 +1,15 @@
 import type { Account, BalanceSnapshot, Money } from '@ai-assistant/shared'
 import { fmtMoney, moneyToNumber } from '../../lib/format'
 
-/** Chart styling from the design tokens (hex, because SVG attributes cannot use Tailwind classes). */
+/** Chart styling from the design tokens (CSS variables, so charts follow the light or dark theme). */
 export const CHART = {
-  axis: '#6c7499',
-  grid: 'rgba(255,255,255,0.06)',
-  fg: '#e9ebf7',
-  muted: '#9ca4c9',
-  money: '#fbbf24',
-  income: '#4ade80',
-  tipBg: '#161a33',
+  axis: 'var(--color-faint)',
+  grid: 'var(--color-line)',
+  fg: 'var(--color-fg)',
+  muted: 'var(--color-muted)',
+  money: 'var(--color-money)',
+  income: 'var(--color-ok)',
+  tipBg: 'var(--color-surface)',
 } as const
 
 const CUR = 'USD'

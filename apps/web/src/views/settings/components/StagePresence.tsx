@@ -128,8 +128,8 @@ export function MoodPanel({ snap, live }: { snap: StageSnapshot; live: StageLive
                   <span>{name}</span>
                   <span className="tabular-nums">{(v ?? 0).toFixed(2)}</span>
                 </div>
-                <div className="relative mt-0.5 h-1.5 overflow-hidden rounded-full bg-white/10" role="img" aria-label={`${name} ${(v ?? 0).toFixed(2)} on a scale from -1 to 1`}>
-                  <span className="absolute inset-y-0 left-1/2 w-px bg-white/25" aria-hidden />
+                <div className="relative mt-0.5 h-1.5 overflow-hidden rounded-full bg-tint/10" role="img" aria-label={`${name} ${(v ?? 0).toFixed(2)} on a scale from -1 to 1`}>
+                  <span className="absolute inset-y-0 left-1/2 w-px bg-tint/25" aria-hidden />
                   <span className="absolute inset-y-0 rounded-full bg-mira/80" style={{ left: `${Math.min(pctOf(v ?? 0), 50)}%`, width: `${Math.abs(pctOf(v ?? 0) - 50)}%` }} />
                 </div>
               </div>

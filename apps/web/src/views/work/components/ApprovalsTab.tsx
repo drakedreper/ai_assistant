@@ -84,9 +84,9 @@ function TierPanel({ pendingByTier, rules }: { pendingByTier: Record<string, num
         {TIERS.map((t) => {
           const rule = rules.find((r) => r.tier === t.tier && !r.locked) ?? rules.find((r) => r.tier === t.tier)
           return (
-            <li key={t.tier} className="rounded-xl border border-line bg-white/[0.025] p-3">
+            <li key={t.tier} className="rounded-xl border border-line bg-tint/[0.025] p-3">
               <div className="flex items-center gap-2">
-                <span className="grid size-6 place-items-center rounded-md bg-white/6 text-muted">{t.icon}</span>
+                <span className="grid size-6 place-items-center rounded-md bg-tint/6 text-muted">{t.icon}</span>
                 <h3 className="text-[13px] font-semibold text-fg">
                   {t.tier} <span className="font-normal text-muted">· {TIER_LABEL[t.tier]}</span>
                 </h3>
@@ -104,7 +104,7 @@ function TierPanel({ pendingByTier, rules }: { pendingByTier: Record<string, num
           )
         })}
       </ol>
-      <div className="mt-3 space-y-1.5 rounded-xl border border-line bg-white/[0.025] p-3 text-[12px] leading-relaxed text-muted">
+      <div className="mt-3 space-y-1.5 rounded-xl border border-line bg-tint/[0.025] p-3 text-[12px] leading-relaxed text-muted">
         <p>
           <b className="text-fg">Agent permissions are T4.</b> A Claude Code session asking to run Bash, edit outside its repo or fetch the web acts on your
           machine. Read, Grep and Glob are T0 and never ask.

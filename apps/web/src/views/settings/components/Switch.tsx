@@ -25,7 +25,7 @@ export function Switch({
       onClick={() => onChange(!checked)}
       className={cn(
         'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition disabled:cursor-not-allowed disabled:opacity-50',
-        checked ? 'border-mira/50 bg-mira/80' : 'border-line-strong bg-white/10',
+        checked ? 'border-mira/50 bg-mira/80' : 'border-line-strong bg-tint/10',
         className,
       )}
     >

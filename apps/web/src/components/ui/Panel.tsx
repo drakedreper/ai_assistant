@@ -25,7 +25,7 @@ export function Panel({ title, subtitle, icon: Icon, area, actions, children, cl
       {(title || actions) && (
         <header className="flex items-center gap-2 px-4 pt-3 pb-2">
           {Icon && (
-            <span className={cn('grid size-6 place-items-center rounded-md', a ? a.bg : 'bg-white/5', a ? a.text : 'text-muted')}>
+            <span className={cn('grid size-6 place-items-center rounded-md', a ? a.bg : 'bg-tint/5', a ? a.text : 'text-muted')}>
               <Icon className="size-3.5" />
             </span>
           )}

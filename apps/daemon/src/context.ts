@@ -36,7 +36,7 @@ export interface DaemonContext {
 export class HttpError extends Error {
   override name = 'HttpError'
   constructor(
-    readonly status: 400 | 404 | 409 | 413 | 429 | 500 | 502 | 503,
+    readonly status: 400 | 403 | 404 | 409 | 413 | 429 | 500 | 502 | 503,
     readonly code: string,
     message: string,
     readonly details?: unknown,

@@ -35,7 +35,7 @@ describe('startup banner', () => {
     expect(set).toContain('API key set')
     expect(set).not.toContain('WARNING')
     const local = formatBanner({ ...base, backend: 'sdk', authMode: 'local-login' }).join('\n')
-    expect(local).toContain('local-login')
+    expect(local).toContain('subscription login')
     expect(local).not.toContain('API key')
   })
 

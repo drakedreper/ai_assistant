@@ -172,7 +172,7 @@ function NewsSetup({ world, busy, run, error }: { world: WorldSettings; busy: st
       </div>
       {error && world.newsEnabled && <p className="text-[12px] text-warn">{error}</p>}
 
-      <div className="flex items-center gap-2 rounded-lg border border-line bg-white/[0.02] px-3 py-2">
+      <div className="flex items-center gap-2 rounded-lg border border-line bg-tint/[0.02] px-3 py-2">
         <span className="min-w-0 flex-1 text-[12.5px] text-fg">
           Hacker News front page <span className="text-faint">(top 30 stories)</span>
         </span>
@@ -183,7 +183,7 @@ function NewsSetup({ world, busy, run, error }: { world: WorldSettings; busy: st
         {world.feeds.map((f) => {
           const T = TOPICS[f.topic]
           return (
-            <li key={f.url} className="flex items-center gap-2 rounded-lg border border-line bg-white/[0.02] px-3 py-1.5">
+            <li key={f.url} className="flex items-center gap-2 rounded-lg border border-line bg-tint/[0.02] px-3 py-1.5">
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12.5px] text-fg">{f.name ?? f.url}</span>
                 {f.name && <span className="block truncate text-[11px] text-faint">{f.url}</span>}

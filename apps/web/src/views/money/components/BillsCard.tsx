@@ -25,7 +25,7 @@ function BillRow({ bill, days }: { bill: Bill; days: number }) {
   const soon = days <= 3 && !bill.isPaid
   return (
     <li className={cn('flex items-center gap-3 rounded-lg px-1.5 py-2', bill.isPaid && 'opacity-60')}>
-      <div className="grid w-10 shrink-0 place-items-center rounded-lg border border-line bg-white/[0.04] py-1 text-center leading-none">
+      <div className="grid w-10 shrink-0 place-items-center rounded-lg border border-line bg-tint/[0.04] py-1 text-center leading-none">
         <span className="text-[10px] tracking-wide text-faint uppercase">{due.toLocaleDateString([], { month: 'short' })}</span>
         <span className="mt-0.5 text-[15px] font-semibold text-fg tabular-nums">{due.getDate()}</span>
       </div>
@@ -87,7 +87,7 @@ export function BillsCard({ bills, className }: { bills: Bill[]; className?: str
         ))}
       </ul>
       <div className="mt-auto pt-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border border-line bg-white/[0.025] px-3 py-2.5 text-[12px]" data-sensitive>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border border-line bg-tint/[0.025] px-3 py-2.5 text-[12px]" data-sensitive>
           <span className="text-muted">
             Total <span className="text-[15px] font-semibold text-fg tabular-nums">{fmtWhole(total)}</span>
           </span>

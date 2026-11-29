@@ -180,7 +180,7 @@ export function registerRoutes(app: Hono, ctx: DaemonContext, commands: Commands
       version: ctx.config.version,
       epoch: ctx.bus.epoch,
       uptimeSec: Math.max(0, Math.round((ctx.clock() - ctx.startedAt) / 1000)),
-      backend: ctx.config.backend,
+      backend: ctx.snapshots.backend(),
       lane: ctx.lane.status().state,
       hooksReceived: stats.received,
       lastHookAt: stats.lastAt,

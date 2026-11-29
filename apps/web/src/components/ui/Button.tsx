@@ -8,8 +8,8 @@ const V: Record<Variant, string> = {
   primary: 'bg-mira text-canvas hover:brightness-110 font-semibold',
   ok: 'bg-ok/15 text-ok border border-ok/35 hover:bg-ok/25',
   danger: 'bg-bad/12 text-bad border border-bad/30 hover:bg-bad/22',
-  outline: 'border border-line-strong text-fg hover:bg-white/6',
-  ghost: 'text-muted hover:text-fg hover:bg-white/6',
+  outline: 'border border-line-strong text-fg hover:bg-tint/6',
+  ghost: 'text-muted hover:text-fg hover:bg-tint/6',
 }
 const S: Record<Size, string> = {
   xs: 'h-6 px-2 text-[11px] gap-1 rounded-md',
@@ -43,8 +43,8 @@ export function IconButton({ className, active, ...rest }: ButtonHTMLAttributes<
     <button
       type="button"
       className={cn(
-        'grid size-8 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-white/8 hover:text-fg disabled:opacity-40',
-        active && 'bg-white/10 text-fg',
+        'grid size-8 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-tint/8 hover:text-fg disabled:opacity-40',
+        active && 'bg-tint/10 text-fg',
         className,
       )}
       {...rest}

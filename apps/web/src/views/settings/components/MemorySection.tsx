@@ -61,7 +61,7 @@ function VaultCard() {
   const now = useStore((s) => s.now)
   return (
     <Panel title="Your vault" subtitle="A folder of markdown files in a git repository" icon={FolderOpen} area="brain">
-      <div className="rounded-lg border border-line bg-black/25 px-3 py-2 font-mono text-[12.5px] text-fg" data-sensitive>
+      <div className="rounded-lg border border-line bg-sink/25 px-3 py-2 font-mono text-[12.5px] text-fg" data-sensitive>
         {vault?.path ?? 'C:\\Users\\you\\Vault'}
       </div>
       <dl className="mt-3 grid grid-cols-3 gap-3">
@@ -122,7 +122,7 @@ function ForgetEverything() {
       </div>
 
       {hits ? (
-        <div className="mt-3 rounded-xl border border-line bg-white/[0.025] p-3" aria-live="polite">
+        <div className="mt-3 rounded-xl border border-line bg-tint/[0.025] p-3" aria-live="polite">
           <p className="text-[13px] font-medium text-fg tabular-nums" data-sensitive>
             Dry run: {hits.notes.length} note{hits.notes.length === 1 ? '' : 's'} and {hits.facts.length} learned fact{hits.facts.length === 1 ? '' : 's'} mention &quot;{term.trim()}&quot;.
           </p>

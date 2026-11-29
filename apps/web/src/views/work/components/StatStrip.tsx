@@ -44,7 +44,7 @@ function Cell({
   const cls = cn('flex min-w-0 items-center gap-3 px-3.5 py-3', className)
   if (!onClick) return <div className={cls}>{body}</div>
   return (
-    <button type="button" onClick={onClick} aria-label={ariaLabel} className={cn(cls, 'cursor-pointer transition hover:bg-white/[0.04]')}>
+    <button type="button" onClick={onClick} aria-label={ariaLabel} className={cn(cls, 'cursor-pointer transition hover:bg-tint/[0.04]')}>
       {body}
     </button>
   )
@@ -95,7 +95,7 @@ export function StatStrip() {
       />
       <Cell
         icon={BellRing}
-        tone={needs.length ? 'bg-warn/14 text-warn' : 'bg-white/6 text-muted'}
+        tone={needs.length ? 'bg-warn/14 text-warn' : 'bg-tint/6 text-muted'}
         label="Needs you"
         value={needs.length}
         emphasize={needs.length > 0}

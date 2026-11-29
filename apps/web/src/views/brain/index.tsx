@@ -94,7 +94,7 @@ export function BrainView() {
             }}
             placeholder="Search titles, text and tags"
             aria-label="Search the vault"
-            className="h-9 w-full rounded-lg border border-line bg-white/5 pr-14 pl-8 text-[13px] text-fg transition outline-none placeholder:text-faint focus:border-brain/60 focus:bg-white/8 [&::-webkit-search-cancel-button]:hidden"
+            className="h-9 w-full rounded-lg border border-line bg-tint/5 pr-14 pl-8 text-[13px] text-fg transition outline-none placeholder:text-faint focus:border-brain/60 focus:bg-tint/8 [&::-webkit-search-cancel-button]:hidden"
           />
           {query ? (
             <IconButton aria-label="Clear search" className="absolute top-1/2 right-1 size-7 -translate-y-1/2" onClick={() => setQuery('')}>

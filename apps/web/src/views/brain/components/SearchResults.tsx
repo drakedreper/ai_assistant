@@ -31,7 +31,7 @@ export function SearchResults({ hits, query, onClear, onOpen }: { hits: SearchHi
               const sensitive = h.note.sensitivity !== 'normal'
               return (
                 <li key={h.note.path}>
-                  <button type="button" onClick={() => onOpen(h.note.path)} className="flex w-full cursor-pointer flex-col gap-1 px-4 py-3 text-left transition hover:bg-white/[0.04]">
+                  <button type="button" onClick={() => onOpen(h.note.path)} className="flex w-full cursor-pointer flex-col gap-1 px-4 py-3 text-left transition hover:bg-tint/[0.04]">
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <LayerDot layer={lk} size={9} />
                       <span className="text-[14px] font-semibold text-fg">{h.note.title}</span>

@@ -33,8 +33,8 @@ export function DiffViewer({ diff, path, className }: { diff: string[]; path: st
   const rows = parse(diff)
   const { added, removed } = diffStats(diff)
   return (
-    <figure className={cn('overflow-hidden rounded-xl border border-line bg-black/30', className)} aria-label={`Diff for ${path}: ${added} added, ${removed} removed`}>
-      <figcaption className="flex items-center gap-2 border-b border-line bg-white/[0.03] px-3 py-1.5">
+    <figure className={cn('overflow-hidden rounded-xl border border-line bg-sink/30', className)} aria-label={`Diff for ${path}: ${added} added, ${removed} removed`}>
+      <figcaption className="flex items-center gap-2 border-b border-line bg-tint/[0.03] px-3 py-1.5">
         <FileDiff className="size-3.5 shrink-0 text-faint" aria-hidden />
         <span className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{path}</span>
         <span className="font-mono text-[11px] text-ok tabular-nums">+{added}</span>

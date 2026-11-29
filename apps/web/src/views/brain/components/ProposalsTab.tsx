@@ -129,7 +129,7 @@ function HistoryRow({ p, at, now }: { p: Proposal; at: string; now: Date }) {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted transition hover:bg-white/6 hover:text-fg"
+          className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted transition hover:bg-tint/6 hover:text-fg"
         >
           {open ? 'Hide diff' : 'View diff'}
           <ChevronDown className={cn('size-3 transition-transform', open && 'rotate-180')} aria-hidden />
@@ -192,7 +192,7 @@ export function ProposalsTab({ proposals, approvals, now }: { proposals: Proposa
       <Explainer />
 
       {banner && (
-        <div role="status" className={cn('flex items-center gap-3 rounded-xl border px-3.5 py-2.5', banner.status === 'approved' ? 'border-ok/35 bg-ok/10' : 'border-line-strong bg-white/5')}>
+        <div role="status" className={cn('flex items-center gap-3 rounded-xl border px-3.5 py-2.5', banner.status === 'approved' ? 'border-ok/35 bg-ok/10' : 'border-line-strong bg-tint/5')}>
           {banner.status === 'approved' ? <Check className="size-4 shrink-0 text-ok" aria-hidden /> : <X className="size-4 shrink-0 text-muted" aria-hidden />}
           <p className="min-w-0 flex-1 text-[13px] leading-snug text-fg">
             {banner.status === 'approved' ? 'Approved and committed: ' : 'Rejected: '}

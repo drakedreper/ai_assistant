@@ -84,8 +84,47 @@ export const ClaudeConnection = z.object({
     }),
   ),
   globalDailyCapUsd: z.number(),
+  /** Which backend answers: the zero-token stand-in or real Claude (daemon mode). */
+  backend: z.enum(['fake', 'sdk']).optional(),
+  /** CLAUDE_BACKEND is set in the environment, so Settings cannot change the backend. */
+  backendLocked: z.boolean().optional(),
+  /** Whether an API key is available and where it comes from. The key itself never leaves the daemon. */
+  apiKey: z
+    .object({
+      set: z.boolean(),
+      source: z.enum(['environment', 'credential-store', 'none']),
+      /** Where a key typed into Settings is kept ("Windows Credential Manager ..."), or why it cannot be kept. */
+      store: z.string(),
+      canStore: z.boolean(),
+    })
+    .optional(),
+  /** The claude program used with the subscription login (display only). */
+  claudeExecutable: z.string().optional(),
 })
 export type ClaudeConnection = z.infer<typeof ClaudeConnection>
+
+/** A claude.ai connector the app knows how to use safely (it has a tool policy), and its state on this account. */
+export const ConnectorStatus = z.object({
+  key: z.string(),
+  displayName: z.string(),
+  state: z.enum(['not_found', 'available', 'needs_auth', 'failed', 'enabled']),
+  enabled: z.boolean(),
+  /** Tool counts from the policy and the last discovery: unknown tools are treated as locked. */
+  tools: z.object({ read: z.number().int(), approval: z.number().int(), locked: z.number().int(), unknown: z.number().int() }),
+  note: z.string().optional(),
+})
+export type ConnectorStatus = z.infer<typeof ConnectorStatus>
+
+export const ConnectorsSnapshot = z.object({
+  /** Discovery needs the subscription login (it runs through your own claude program). */
+  canDiscover: z.boolean(),
+  discoveredAt: IsoDateTime.optional(),
+  error: z.string().optional(),
+  items: z.array(ConnectorStatus),
+  /** Other connectors on the account the app has no policy for (names only; they can never be switched on here). */
+  others: z.array(z.string()).optional(),
+})
+export type ConnectorsSnapshot = z.infer<typeof ConnectorsSnapshot>
 
 export const IntegrationStatus = z.object({
   id: Id,
@@ -154,6 +193,16 @@ export const SettingsSnapshot = z.object({
   terminals: z.object({ enabled: z.boolean() }).optional(),
   /** The live World screen's settings (daemon mode only). */
   world: WorldSettings.optional(),
+  /** claude.ai connectors she may use in chat (daemon mode only). */
+  connectors: ConnectorsSnapshot.optional(),
+  /** Sign-in: whether a password is set and the registered passkeys (labels only; never a secret). Daemon mode only. */
+  auth: z
+    .object({
+      passwordSet: z.boolean(),
+      passkeys: z.array(z.object({ id: z.string(), label: z.string(), createdAt: IsoDateTime, lastUsedAt: IsoDateTime.optional() })),
+      passkeyOrigin: z.string(),
+    })
+    .optional(),
   /** The second brain on disk (display only). */
   vault: z
     .object({ path: z.string(), commits: z.number().int(), lastCommitAt: IsoDateTime })

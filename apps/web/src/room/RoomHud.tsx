@@ -58,7 +58,7 @@ const SIZES: Array<{ value: RoomMode; name: string; title: string }> = [
 /** Room size control: a tablist of four tiny screen glyphs (names are for screen readers and tooltips). */
 function SizeTabs({ value, onChange, compact }: { value: RoomMode; onChange: (m: RoomMode) => void; compact: boolean }) {
   return (
-    <div role="tablist" aria-label="Room size" className="flex items-center rounded-lg bg-white/4 p-0.5">
+    <div role="tablist" aria-label="Room size" className="flex items-center rounded-lg bg-tint/4 p-0.5">
       {SIZES.map((o) => (
         <button
           key={o.value}
@@ -70,7 +70,7 @@ function SizeTabs({ value, onChange, compact }: { value: RoomMode; onChange: (m:
           className={cn(
             'grid h-6 cursor-pointer place-items-center rounded-md transition',
             compact ? 'w-6' : 'w-7',
-            o.value === value ? 'bg-white/14 text-fg shadow-sm' : 'text-muted hover:text-fg',
+            o.value === value ? 'bg-tint/14 text-fg shadow-sm' : 'text-muted hover:text-fg',
           )}
         >
           <SizeGlyph mode={o.value} />
@@ -109,8 +109,8 @@ function HudButton({
       aria-pressed={pressed}
       title={title ?? label}
       className={cn(
-        'grid size-7 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-white/10 hover:text-fg',
-        pressed && 'bg-white/10 text-fg',
+        'grid size-7 cursor-pointer place-items-center rounded-lg text-muted transition hover:bg-tint/10 hover:text-fg',
+        pressed && 'bg-tint/10 text-fg',
         className,
       )}
     >
@@ -190,7 +190,7 @@ function PresenceBtn({
       aria-pressed={pressed}
       title={title ?? label}
       className={cn(
-        'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition hover:bg-white/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted',
+        'flex h-8 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2 text-xs font-medium text-muted transition hover:bg-tint/10 hover:text-fg disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-muted',
         pressed && (danger ? 'bg-bad/20 text-bad ring-1 ring-bad/40' : 'bg-mira/20 text-mira ring-1 ring-mira/50'),
       )}
     >
@@ -243,7 +243,7 @@ function PresenceBar({ compact }: { compact: boolean }) {
             onMouseLeave={() => hovered === id && setHovered(null)}
             onFocus={() => setHovered(id)}
             onBlur={() => hovered === id && setHovered(null)}
-            className={cn('grid size-8 cursor-pointer place-items-center rounded-lg transition hover:bg-white/10', PROP_TEXT[id], hovered === id && 'bg-white/10')}
+            className={cn('grid size-8 cursor-pointer place-items-center rounded-lg transition hover:bg-tint/10', PROP_TEXT[id], hovered === id && 'bg-tint/10')}
           >
             <Icon className="size-4" />
           </button>

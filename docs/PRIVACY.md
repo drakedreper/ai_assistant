@@ -28,7 +28,11 @@ Retention and handling of data on Anthropic's side are governed by those terms a
 
 | Source | Leaves the PC? | Goes to | What exactly | Default policy |
 |---|---|---|---|---|
-| Chat text (typed, or voice transcript) | Yes | Anthropic (Claude API) | The messages of the current conversation | Sent; stored locally in the ops database and in Claude's own session transcript |
+| Chat text (typed, or voice transcript) | Yes | Anthropic (Claude API) | The messages of the current conversation | Sent; stored locally in the ops database and in Claude's own session transcript. With the subscription login (the default when your `claude` program is installed, 2026-11-29) this runs under your claude.ai plan and terms; with an API key, under the API terms |
+| IBKR through the claude.ai connector (built, 2026-11-29) | Yes, when switched on | Anthropic, then IBKR's MCP server, through your claude.ai account | What she asks IBKR (symbols, account reads, alert or watchlist changes you approve) and what IBKR answers, which enters the Claude conversation | Off until you switch it on in Settings, Claude connection (subscription login only). Reads run without asking; changes need an approval card; placing or cancelling orders is locked and hidden; every call is audited (sensitive for account reads) |
+| Connector discovery | No message | Your own claude program asks claude.ai for the list of connectors on your account | No prompt is sent to the model | Only when you press "Find my connectors" |
+| App password and passkeys | No | Stay local | A scrypt hash of the password and the public keys of passkeys, in `secrets.json` | Never logged or audited in clear; a forgotten password is reset from the command line |
+| Anthropic API key typed into Settings | Only to Anthropic, when the key mode is in use | Windows Credential Manager on this PC | The key | Write-only in the app: never shown again, never in a file, log, snapshot or audit entry |
 | Tool results | Yes | Anthropic | Whatever a tool returns into context: note snippets, calendar items, mail snippets, finance aggregates | Narrow read tools return snippets with a cap; each call is audited |
 | Vault notes | Only as retrieved snippets | Anthropic | The few chunks `brain_search` returns, not the vault | Notes marked `sensitive` never enter cloud context; `private` only on demand |
 | Journal and memory | Short excerpts on demand | Anthropic | Entries the assistant reads for a question or a job | Entries tagged intimate are excluded from cloud context by default |

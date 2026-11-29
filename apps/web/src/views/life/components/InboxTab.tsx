@@ -142,7 +142,7 @@ function ThreadRow({
         aria-label={`${m.from}: ${m.subject}${unread ? ', unread' : ''}`}
         className={cn(
           'flex w-full cursor-pointer gap-2.5 border-l-2 px-3 py-2.5 text-left transition',
-          selected ? 'border-l-mira bg-white/[0.06]' : 'border-l-transparent hover:bg-white/[0.035]',
+          selected ? 'border-l-mira bg-tint/[0.06]' : 'border-l-transparent hover:bg-tint/[0.035]',
         )}
       >
         <span className="mt-1.5 grid size-2 shrink-0 place-items-center" aria-hidden>

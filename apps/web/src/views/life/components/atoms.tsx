@@ -49,7 +49,7 @@ export function WarmthMeter({ pips, warmth, className }: { pips: number; warmth:
   return (
     <span role="meter" aria-label={`Warmth: ${w.label}`} aria-valuemin={0} aria-valuemax={5} aria-valuenow={pips} className={cn('inline-flex items-center gap-0.5', className)}>
       {Array.from({ length: 5 }, (_, i) => (
-        <span key={i} className={cn('h-2 w-3 rounded-sm', i < pips ? w.bar : 'bg-white/10')} />
+        <span key={i} className={cn('h-2 w-3 rounded-sm', i < pips ? w.bar : 'bg-tint/10')} />
       ))}
     </span>
   )

@@ -95,6 +95,26 @@ function pairingProof(): string | undefined {
   }
 }
 
+/**
+ * Keep the proof a password or passkey sign-in returned (POST /api/auth/login, /api/auth/terminal-proof). Same rules as the
+ * address-bar capture: only a well-formed value, kept in this origin's storage. Returns false for a malformed one.
+ */
+export function storePairingProof(tp: string): boolean {
+  if (!/^[A-Za-z0-9_-]{16,128}$/.test(tp)) return false
+  memoryProof = tp
+  try {
+    localStorage.setItem(PROOF_KEY, tp)
+  } catch {
+    /* storage blocked: the proof lives for this page only */
+  }
+  return true
+}
+
+/** The pairing proof this page holds, if any (setting the first app password needs it: see apps/daemon/src/auth/routes.ts). */
+export function currentPairingProof(): string | undefined {
+  return pairingProof()
+}
+
 /** Has this browser been paired for terminals (does it hold a proof)? A stale one, from an earlier daemon run, still says true. */
 export function hasPairingProof(): boolean {
   return pairingProof() !== undefined

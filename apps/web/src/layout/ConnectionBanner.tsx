@@ -78,7 +78,7 @@ export function ConnectionBanner() {
           role={n.level === 'error' ? 'alert' : 'status'}
           className={cn(
             'flex items-start gap-2 rounded-lg border px-3 py-1.5 text-[12px] leading-snug',
-            n.level === 'error' ? 'border-bad/35 bg-bad/10 text-fg' : 'border-line-strong bg-white/5 text-muted',
+            n.level === 'error' ? 'border-bad/35 bg-bad/10 text-fg' : 'border-line-strong bg-tint/5 text-muted',
           )}
         >
           {n.level === 'error' ? <TriangleAlert className="mt-px size-3.5 shrink-0 text-bad" aria-hidden /> : <Info className="mt-px size-3.5 shrink-0 text-faint" aria-hidden />}

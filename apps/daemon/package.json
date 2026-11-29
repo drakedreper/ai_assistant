@@ -16,13 +16,15 @@
   "dependencies": {
     "@ai-assistant/agent-core": "workspace:*",
     "@ai-assistant/shared": "workspace:*",
+    "@ai-assistant/stage-core": "workspace:*",
     "@hono/node-server": "^2.1.5",
+    "@napi-rs/keyring": "^1.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "better-sqlite3": "^13.0.3",
     "hono": "^4.7.0",
-    "ws": "^8.18.0",
-    "zod": "catalog:",
     "node-pty": "^1.1.0",
-    "@ai-assistant/stage-core": "workspace:*"
+    "ws": "^8.18.0",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",

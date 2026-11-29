@@ -27,7 +27,7 @@ function MoreToggle({ shown, total, open, onToggle }: { shown: number; total: nu
 }
 
 function Count({ n }: { n: number }) {
-  return <span className="rounded-full bg-white/8 px-1.5 text-[11px] leading-4 text-muted tabular-nums">{n}</span>
+  return <span className="rounded-full bg-tint/8 px-1.5 text-[11px] leading-4 text-muted tabular-nums">{n}</span>
 }
 
 interface Touch {
@@ -108,7 +108,7 @@ export function NoteSide({ note, index, proposals, memory, now, inline }: { note
                 <button
                   type="button"
                   onClick={() => open(b.from.path)}
-                  className="flex w-full cursor-pointer flex-col gap-0.5 px-4 py-2 text-left transition hover:bg-white/5"
+                  className="flex w-full cursor-pointer flex-col gap-0.5 px-4 py-2 text-left transition hover:bg-tint/5"
                 >
                   <span className="flex items-center gap-1.5">
                     <LayerDot layer={layerKeyOf(b.from)} />
@@ -138,7 +138,7 @@ export function NoteSide({ note, index, proposals, memory, now, inline }: { note
                   <button
                     type="button"
                     onClick={() => open(o.note?.path ?? '', o.heading ? { heading: o.heading } : {})}
-                    className="flex w-full cursor-pointer items-center gap-1.5 px-4 py-1.5 text-left transition hover:bg-white/5"
+                    className="flex w-full cursor-pointer items-center gap-1.5 px-4 py-1.5 text-left transition hover:bg-tint/5"
                   >
                     <LayerDot layer={layerKeyOf(o.note)} />
                     <span className="min-w-0 flex-1 truncate text-[13px] text-muted hover:text-fg">{o.note.title}</span>

@@ -119,7 +119,7 @@ export function NetWorthCard({ series, accountCount, className }: { series: NetW
               tickCount={4}
               domain={[(min: number) => Math.floor(min / 5000) * 5000, (max: number) => Math.ceil(max / 5000) * 5000]}
             />
-            <Tooltip content={<NwTip />} cursor={{ stroke: 'rgba(255,255,255,0.22)', strokeDasharray: '3 3' }} />
+            <Tooltip content={<NwTip />} cursor={{ stroke: 'var(--color-line-strong)', strokeDasharray: '3 3' }} />
             <Area
               type="monotone"
               dataKey="net"
@@ -127,7 +127,7 @@ export function NetWorthCard({ series, accountCount, className }: { series: NetW
               strokeWidth={2}
               fill="url(#nw-fill)"
               dot={false}
-              activeDot={{ r: 4, stroke: CHART.money, fill: '#0a0c16', strokeWidth: 2 }}
+              activeDot={{ r: 4, stroke: CHART.money, fill: 'var(--color-surface)', strokeWidth: 2 }}
               isAnimationActive={false}
             />
           </AreaChart>

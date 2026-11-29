@@ -87,7 +87,7 @@ export function CashFlowCard({ points, className }: { points: CashFlowPoint[]; c
                   <CartesianGrid stroke={CHART.grid} vertical={false} />
                   <XAxis dataKey="month" tickFormatter={monthShort} tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
                   <YAxis width={38} tickFormatter={fmtK} tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} tickCount={4} />
-                  <Tooltip content={<FlowTip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+                  <Tooltip content={<FlowTip />} cursor={{ fill: 'var(--color-line)' }} />
                   <Bar dataKey="income" fill={CHART.income} fillOpacity={0.85} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                   <Bar dataKey="spend" fill={CHART.money} fillOpacity={0.85} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                 </BarChart>

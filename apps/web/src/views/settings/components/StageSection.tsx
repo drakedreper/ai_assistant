@@ -89,7 +89,7 @@ function ConnectionPanel({ snap }: { snap: StageSnapshot }) {
       )}
       <p className="mt-2 text-[11.5px] text-faint">One stage at a time: a second connection is refused until this one closes.</p>
 
-      <div className="mt-3 rounded-xl border border-line bg-black/15 px-3 py-2.5" data-testid="stage-draft-room">
+      <div className="mt-3 rounded-xl border border-line bg-sink/15 px-3 py-2.5" data-testid="stage-draft-room">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[13px] font-semibold text-fg">Room (draft stage)</span>
           <Badge tone="warn">limited</Badge>
@@ -123,7 +123,7 @@ function CharactersPanel({ snap }: { snap: StageSnapshot }) {
               {snap.characters
                 .filter((c) => c.role === g.role)
                 .map((c) => (
-                  <li key={c.id} className={cn('flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5', shown?.id === c.id ? 'border-mira/40 bg-mira/[0.06]' : 'border-line bg-black/15')} data-character={c.id}>
+                  <li key={c.id} className={cn('flex flex-wrap items-center gap-2 rounded-lg border px-2.5 py-1.5', shown?.id === c.id ? 'border-mira/40 bg-mira/[0.06]' : 'border-line bg-sink/15')} data-character={c.id}>
                     <button type="button" onClick={() => select(c.id)} aria-pressed={shown?.id === c.id} className="min-w-[140px] flex-1 cursor-pointer text-left">
                       <span className="block text-[13px] font-medium text-fg">{c.name}</span>
                       <span className="block truncate text-[11px] text-faint">{base(c.baseAssetId)}</span>

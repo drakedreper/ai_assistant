@@ -35,7 +35,7 @@ function Ladder({ rules }: { rules: TrustRule[] }) {
           const auto = rs.filter((r) => r.mode === 'auto').length
           const locked = rs.filter((r) => r.locked).length
           return (
-            <li key={t.tier} className={cn('relative flex flex-col gap-1.5 rounded-xl border bg-white/[0.025] p-3', TIER_RING[t.tier])}>
+            <li key={t.tier} className={cn('relative flex flex-col gap-1.5 rounded-xl border bg-tint/[0.025] p-3', TIER_RING[t.tier])}>
               <div className="flex items-center gap-2">
                 <TierChip tier={t.tier} short />
                 {i < TIERS.length - 1 && <ArrowRight className="ml-auto hidden size-3.5 text-faint @2xl:block" aria-hidden />}

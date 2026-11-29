@@ -70,7 +70,7 @@ function ReplyBox({ session }: { session: Session }) {
           onChange={(e) => setText(e.target.value)}
           aria-label={`Reply to "${session.title}"`}
           placeholder="Type a one-line reply"
-          className="h-7 min-w-0 flex-1 rounded-lg border border-line-strong bg-black/25 px-2.5 text-xs text-fg placeholder:text-faint"
+          className="h-7 min-w-0 flex-1 rounded-lg border border-line-strong bg-sink/25 px-2.5 text-xs text-fg placeholder:text-faint"
         />
         <Button type="submit" variant="primary" disabled={!text.trim()}>
           <Send className="size-3" aria-hidden /> Reply
@@ -104,7 +104,7 @@ export function SessionCard({ session, selected }: { session: Session; selected:
       className={cn(
         'relative rounded-xl border p-3 transition',
         'has-[.session-select:focus-visible]:outline-2 has-[.session-select:focus-visible]:outline-offset-2 has-[.session-select:focus-visible]:outline-mira',
-        selected ? 'border-work/45 bg-work/[0.07]' : 'border-line bg-white/[0.025] hover:border-line-strong hover:bg-white/[0.045]',
+        selected ? 'border-work/45 bg-work/[0.07]' : 'border-line bg-tint/[0.025] hover:border-line-strong hover:bg-tint/[0.045]',
         st.needsYou && !selected && 'border-warn/25',
       )}
     >
@@ -135,7 +135,7 @@ export function SessionCard({ session, selected }: { session: Session; selected:
           {running && (
             <div className="mt-2 flex min-w-0 items-center gap-2 text-[12px]">
               <StatusDot color="var(--color-work)" pulse />
-              {session.currentTool && <code className="rounded bg-white/8 px-1.5 py-px font-mono text-[11px] text-fg">{session.currentTool}</code>}
+              {session.currentTool && <code className="rounded bg-tint/8 px-1.5 py-px font-mono text-[11px] text-fg">{session.currentTool}</code>}
               <span className="min-w-0 truncate text-muted">{detailLine}</span>
             </div>
           )}

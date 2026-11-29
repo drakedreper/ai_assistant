@@ -3,6 +3,7 @@ import type { BudgetGuardImpl, FakeBackend, FakeBackendOptions, LaneOptions, Sec
 import { buildSnapshot } from '@ai-assistant/shared/fixtures'
 import type {
   AgentBackend,
+  ExternalMcpServer,
   Approval,
   AuditEntry,
   BackendEvent,
@@ -90,6 +91,7 @@ export interface HarnessOptions {
   globalDailyCapUsd?: number
   mode?: 'api-key' | 'local-login'
   apiKey?: string | undefined
+  externalServers?: () => ExternalMcpServer[]
 }
 
 export function makeHarness(o: HarnessOptions = {}): Harness {
@@ -120,6 +122,7 @@ export function makeHarness(o: HarnessOptions = {}): Harness {
     newId: (prefix) => `${prefix}-${++n}`,
     cwd: process.cwd(),
     env: { apiKey: 'sk-ant-test-0000000000000000', ...(o.apiKey !== undefined ? { apiKey: o.apiKey } : {}) },
+    ...(o.externalServers ? { externalServers: o.externalServers } : {}),
   }
   const lane = createSecretaryLane(deps, { backoffMs: () => 1, ...o.lane })
   return {

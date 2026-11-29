@@ -95,12 +95,16 @@ export interface DaemonConfig {
   /** SQLite file. ':memory:' is allowed for tests. */
   dbFile: string
   backend: 'fake' | 'sdk'
+  /** CLAUDE_BACKEND was set: the environment decides and Settings cannot change it (tests and e2e scripts set it). */
+  backendFromEnv: boolean
   authMode: 'api-key' | 'local-login'
   /** How Secretary conversations with Claude are kept (CLAUDE_CONVERSATION): see LaneOptions.conversation in agent-core. */
   conversation: 'fresh-daily' | 'resume'
   /** Read from ANTHROPIC_API_KEY only here. Non-enumerable so JSON.stringify and console.log never show it. */
   apiKey?: string
   claudeExecutable?: string
+  /** Where claudeExecutable came from: CLAUDE_EXECUTABLE, or found at the standard install path (~/.local/bin). */
+  claudeExecutableSource?: 'env' | 'detected'
   /** DEMO=1 keeps the fixture sessions, tasks, events and approvals (in a separate, disposable demo.db). */
   demo: boolean
   /** apps/web/dist when it exists. */
@@ -216,10 +220,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
   const port = parseNumber('DAEMON_PORT', env.DAEMON_PORT, DEFAULT_DAEMON_PORT, 1, 65535)
   if (!Number.isInteger(port)) throw new ConfigError('DAEMON_PORT must be an integer')
 
-  const backendRaw = (env.CLAUDE_BACKEND ?? 'fake').trim().toLowerCase()
+  const backendFromEnv = env.CLAUDE_BACKEND !== undefined && env.CLAUDE_BACKEND.trim() !== ''
+  const backendRaw = (env.CLAUDE_BACKEND ?? 'fake').trim().toLowerCase() || 'fake'
   if (backendRaw !== 'fake' && backendRaw !== 'sdk') throw new ConfigError(`CLAUDE_BACKEND must be "fake" or "sdk" (got "${backendRaw.slice(0, 20)}")`)
 
-  const authRaw = (env.CLAUDE_AUTH_MODE ?? 'api-key').trim().toLowerCase()
+  // The user's own claude program (the native installer puts it in ~/.local/bin). With it, the default is the subscription
+  // login; without it, an API key. CLAUDE_EXECUTABLE and CLAUDE_AUTH_MODE override both.
+  const envExecutable = env.CLAUDE_EXECUTABLE?.trim() || undefined
+  const installed = p.join(c.homedir, '.local', 'bin', c.platform === 'win32' ? 'claude.exe' : 'claude')
+  const detectedExecutable = !envExecutable && c.exists(installed) ? installed : undefined
+  const authRaw = (env.CLAUDE_AUTH_MODE ?? (envExecutable || detectedExecutable ? 'local-login' : 'api-key')).trim().toLowerCase()
   if (authRaw !== 'api-key' && authRaw !== 'local-login') {
     throw new ConfigError(`CLAUDE_AUTH_MODE must be "api-key" or "local-login" (got "${authRaw.slice(0, 20)}")`)
   }
@@ -244,7 +254,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
   const webDist = c.exists(p.join(webCandidate, 'index.html')) ? webCandidate : undefined
 
   const apiKey = env.ANTHROPIC_API_KEY?.trim() || undefined
-  const claudeExecutable = env.CLAUDE_EXECUTABLE?.trim() || undefined
+  const claudeExecutable = envExecutable ?? detectedExecutable
   const claudeCommandOverride = env.TERMINAL_CLAUDE_COMMAND?.trim() || undefined
 
   const config: DaemonConfig = {
@@ -255,9 +265,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
     // The demo runs on its own disposable database so fixture rows never mix with real data.
     dbFile: p.join(dataDir, demo ? 'demo.db' : 'app.db'),
     backend: backendRaw,
+    backendFromEnv,
     authMode: authRaw,
     conversation: conversationRaw,
-    ...(claudeExecutable ? { claudeExecutable } : {}),
+    ...(claudeExecutable ? { claudeExecutable, claudeExecutableSource: envExecutable ? ('env' as const) : ('detected' as const) } : {}),
     demo,
     ...(webDist ? { webDist } : {}),
     allowedDevOrigins: parseOrigins(env.DEV_ORIGINS),

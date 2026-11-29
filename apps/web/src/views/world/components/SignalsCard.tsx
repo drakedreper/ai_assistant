@@ -25,7 +25,7 @@ export function SignalsCard() {
           const S = STRENGTH[g.strength]
           const active = activeId === g.id
           return (
-            <li key={g.id} className={cn('rounded-xl border p-3 transition', active ? 'border-brain/50 bg-brain/[0.08]' : 'border-line bg-white/[0.03]')}>
+            <li key={g.id} className={cn('rounded-xl border p-3 transition', active ? 'border-brain/50 bg-brain/[0.08]' : 'border-line bg-tint/[0.03]')}>
               <div className="flex items-start gap-2">
                 <h3 className="min-w-0 flex-1 text-[13px] leading-snug font-semibold text-fg">{g.title}</h3>
                 <Badge tone={S.tone}>
@@ -40,7 +40,7 @@ export function SignalsCard() {
                   onClick={() => setSignal(g.id)}
                   className={cn(
                     'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] leading-4 font-medium transition',
-                    active ? 'border-brain/50 bg-brain/20 text-fg' : 'border-line-strong text-muted hover:bg-white/6 hover:text-fg',
+                    active ? 'border-brain/50 bg-brain/20 text-fg' : 'border-line-strong text-muted hover:bg-tint/6 hover:text-fg',
                   )}
                 >
                   {active ? 'Showing' : 'Show'} {g.itemIds.length} stories

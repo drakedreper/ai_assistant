@@ -39,7 +39,7 @@ export function ThreadCard({ thread }: { thread: BriefingThread }) {
   const Icon = k.icon
   const go = target(thread, now)
   return (
-    <article className="fade-up group flex min-h-0 flex-1 flex-col gap-2 rounded-xl border border-line bg-white/[0.03] p-3.5 transition hover:border-line-strong hover:bg-white/[0.05]">
+    <article className="fade-up group flex min-h-0 flex-1 flex-col gap-2 rounded-xl border border-line bg-tint/[0.03] p-3.5 transition hover:border-line-strong hover:bg-tint/[0.05]">
       <div className="flex items-center gap-1.5">
         <Badge tone={k.tone}>
           <Icon className="size-3" /> {k.label}

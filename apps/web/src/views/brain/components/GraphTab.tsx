@@ -189,7 +189,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
                 <span
                   aria-hidden
                   className="inline-block size-2 rounded-full"
-                  style={on ? { background: m.hex, boxShadow: lk === 'federated' ? `0 0 0 2px #11142a, 0 0 0 3px ${m.hex}` : undefined } : { background: 'transparent', border: `1px solid ${m.hex}` }}
+                  style={on ? { background: m.hex, boxShadow: lk === 'federated' ? `0 0 0 2px var(--color-surface), 0 0 0 3px ${m.hex}` : undefined } : { background: 'transparent', border: `1px solid ${m.hex}` }}
                 />
                 {m.label}
                 <span className="text-faint tabular-nums">{layerCounts.get(lk) ?? 0}</span>
@@ -212,7 +212,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
         <div
           ref={wrapRef}
           className="relative min-h-0 flex-1 overflow-hidden rounded-b-[inherit]"
-          style={{ backgroundImage: 'radial-gradient(circle at 50% 45%, rgb(167 139 250 / 0.07), transparent 62%), radial-gradient(rgb(255 255 255 / 0.05) 1px, transparent 1px)', backgroundSize: '100% 100%, 22px 22px' }}
+          style={{ backgroundImage: 'radial-gradient(circle at 50% 45%, rgb(167 139 250 / 0.07), transparent 62%), radial-gradient(color-mix(in srgb, var(--color-tint) 6%, transparent) 1px, transparent 1px)', backgroundSize: '100% 100%, 22px 22px' }}
         >
           <svg
             ref={svgRef}
@@ -292,14 +292,14 @@ export function GraphTab({ index }: { index: VaultIndex }) {
                     <circle r={r + 6} fill="transparent" stroke="transparent" strokeWidth={2} />
                     {lk === 'federated' && <circle r={r + 4.5} fill="none" stroke={meta.hex} strokeWidth={1.2} strokeDasharray="3 3" opacity={0.9} />}
                     <circle r={r} fill={meta.hex} fillOpacity={n.status === 'superseded' ? 0.3 : lk === 'federated' ? 0.35 : 0.88} stroke={isActive ? '#ffffff' : '#0a0c16'} strokeWidth={isActive ? 2 : 1.5} />
-                    {isSel && <circle r={r + 5} fill="none" stroke="#ffffff" strokeWidth={1.6} />}
+                    {isSel && <circle r={r + 5} fill="none" stroke="var(--color-fg)" strokeWidth={1.6} />}
                     {showLabel && (
                       <text
                         y={r + 4 + fs}
                         textAnchor="middle"
                         fontSize={fs}
-                        fill="#e9ebf7"
-                        stroke="#0a0c16"
+                        fill="var(--color-fg)"
+                        stroke="var(--color-canvas)"
                         strokeWidth={3 / view.k}
                         strokeLinejoin="round"
                         paintOrder="stroke"
@@ -317,7 +317,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
           <p className="pointer-events-none absolute bottom-2 left-3 max-w-[calc(100%-190px)] truncate text-[11px] text-faint">
             Size = importance · lines = [[wikilinks]] · dashed ring = Secondbrain · scroll to zoom, drag to pan
           </p>
-          <span className="pointer-events-none absolute right-3 bottom-2 rounded-md bg-black/30 px-1.5 py-0.5 text-[11px] text-muted tabular-nums">
+          <span className="pointer-events-none absolute right-3 bottom-2 rounded-md bg-sink/30 px-1.5 py-0.5 text-[11px] text-muted tabular-nums">
             {visibleNotes.length} notes · {visibleEdges.length} links · {Math.round(view.k * 100)}%
           </span>
         </div>
@@ -335,7 +335,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
                   <button
                     type="button"
                     onClick={() => select(n.path)}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-white/5"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-tint/5"
                   >
                     <LayerDot layer={layerKeyOf(n)} />
                     <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{n.title}</span>
@@ -353,7 +353,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
               <ul className="flex flex-col">
                 {orphans.map((n) => (
                   <li key={n.path}>
-                    <button type="button" onClick={() => select(n.path)} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-white/5">
+                    <button type="button" onClick={() => select(n.path)} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1.5 text-left transition hover:bg-tint/5">
                       <LayerDot layer={layerKeyOf(n)} />
                       <span className="min-w-0 flex-1 truncate text-[13px] text-muted">{n.title}</span>
                     </button>
@@ -377,7 +377,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
                     <span className="min-w-0 flex-1 truncate">{LAYERS[c.to].label}</span>
                     <span className="text-[11px] text-faint tabular-nums">{c.n}</span>
                   </div>
-                  <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-white/8" aria-hidden>
+                  <div className="mt-1 h-[3px] overflow-hidden rounded-full bg-tint/8" aria-hidden>
                     <div className="h-full rounded-full bg-brain/70" style={{ width: `${(c.n / (cross[0]?.n ?? 1)) * 100}%` }} />
                   </div>
                 </li>
@@ -418,7 +418,7 @@ function SelectedCard({ note, index, onSelect, onOpen }: { note: Note; index: Va
       {note.tags.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {note.tags.map((t) => (
-            <span key={t} className="rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] leading-4 text-muted">
+            <span key={t} className="rounded-md bg-tint/6 px-1.5 py-0.5 text-[11px] leading-4 text-muted">
               {t}
             </span>
           ))}
@@ -441,7 +441,7 @@ function LinkList({ title, items, onSelect }: { title: string; items: Note[]; on
       <ul className="flex max-h-44 flex-col overflow-y-auto">
         {items.map((n) => (
           <li key={n.path}>
-            <button type="button" onClick={() => onSelect(n.path)} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-white/5">
+            <button type="button" onClick={() => onSelect(n.path)} className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1.5 py-1 text-left transition hover:bg-tint/5">
               <LayerDot layer={layerKeyOf(n)} />
               <span className="min-w-0 flex-1 truncate text-[12.5px] text-muted">{n.title}</span>
             </button>

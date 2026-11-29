@@ -8,7 +8,7 @@ import { TIER_LABEL } from '../../../lib/status'
 export function SectionHeader({ icon: Icon, title, children, actions }: { icon: LucideIcon; title: string; children?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-start gap-3 px-1">
-      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-white/6 text-muted">
+      <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-tint/6 text-muted">
         <Icon className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -77,4 +77,4 @@ export function SettingRow({ label, hint, children, className }: { label: ReactN
 }
 
 export const INPUT_CLS =
-  'h-9 w-full rounded-lg border border-line-strong bg-black/25 px-3 text-[13px] text-fg placeholder:text-faint transition hover:border-white/25 focus:border-mira/60 focus:outline-none'
+  'h-9 w-full rounded-lg border border-line-strong bg-sink/25 px-3 text-[13px] text-fg placeholder:text-faint transition hover:border-tint/25 focus:border-mira/60 focus:outline-none'

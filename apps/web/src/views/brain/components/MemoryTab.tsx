@@ -39,7 +39,7 @@ function LayersDiagram() {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span className="w-fit rounded-full bg-white/8 px-2 py-px text-[11px] leading-4 text-muted">{c.load}</span>
+                  <span className="w-fit rounded-full bg-tint/8 px-2 py-px text-[11px] leading-4 text-muted">{c.load}</span>
                   <span className="font-mono text-[10.5px] text-faint">{m.folder}</span>
                 </div>
                 <p className="text-[12px] leading-relaxed text-muted">{c.how}</p>
@@ -123,7 +123,7 @@ function EntryCard({ e, now, last }: { e: MemoryEntry; now: Date; last: boolean 
         <p className="mt-1 text-[13px] leading-relaxed text-muted">{e.summary}</p>
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {stats.map(([key, v]) => (
-            <span key={key} className="inline-flex items-baseline gap-1 rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] leading-4 text-muted">
+            <span key={key} className="inline-flex items-baseline gap-1 rounded-md bg-tint/6 px-1.5 py-0.5 text-[11px] leading-4 text-muted">
               <span className="font-semibold text-fg tabular-nums">{v}</span>
               {STAT_LABEL[key] ?? key}
             </span>
@@ -138,7 +138,7 @@ function EntryCard({ e, now, last }: { e: MemoryEntry; now: Date; last: boolean 
               type="button"
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
-              className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted transition hover:bg-white/6 hover:text-fg"
+              className="ml-auto inline-flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-muted transition hover:bg-tint/6 hover:text-fg"
             >
               What changed ({changes.length})
               <ChevronDown className={cn('size-3 transition-transform', open && 'rotate-180')} aria-hidden />
@@ -146,7 +146,7 @@ function EntryCard({ e, now, last }: { e: MemoryEntry; now: Date; last: boolean 
           )}
         </div>
         {open && (
-          <ul className="mt-2.5 flex flex-col gap-1.5 rounded-xl border border-line bg-white/[0.025] p-2.5">
+          <ul className="mt-2.5 flex flex-col gap-1.5 rounded-xl border border-line bg-tint/[0.025] p-2.5">
             {changes.map((c, i) => (
               <li key={`${c.path}-${i}`} className="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <Badge tone={CHANGE[c.kind].tone} className="w-[72px] justify-center">
@@ -230,7 +230,7 @@ function Learned({ facts, now }: { facts: LearnedFact[]; now: Date }) {
       ) : (
         <ul className="flex flex-col gap-3">
           {facts.map((f) => (
-            <li key={f.id} className="rounded-xl border border-line bg-white/[0.025] p-3">
+            <li key={f.id} className="rounded-xl border border-line bg-tint/[0.025] p-3">
               <p className="text-[13px] leading-relaxed text-fg" data-sensitive>
                 {f.text}
               </p>

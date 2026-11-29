@@ -38,14 +38,14 @@ function Node({
         depth > 0 && (last ? 'before:h-[17px]' : 'before:h-full'),
       )}
     >
-      <div className="flex items-start gap-2 rounded-lg px-2 py-1.5 transition hover:bg-white/[0.035]">
+      <div className="flex items-start gap-2 rounded-lg px-2 py-1.5 transition hover:bg-tint/[0.035]">
         <Icon className={cn('mt-0.5 size-3.5 shrink-0', st.cls, st.pulse && 'pulse-dot')} aria-hidden />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="text-[12.5px] font-semibold text-fg">{isMain ? 'Main agent' : agent.type}</span>
             <span className={cn('text-[11px] font-medium', st.cls)}>{st.label}</span>
             {status === 'running' && (agent.currentTool || (isMain && session.currentTool)) && (
-              <code className="rounded bg-white/8 px-1.5 py-px font-mono text-[11px] text-fg">{agent.currentTool ?? session.currentTool}</code>
+              <code className="rounded bg-tint/8 px-1.5 py-px font-mono text-[11px] text-fg">{agent.currentTool ?? session.currentTool}</code>
             )}
           </div>
           {agent.description && !isMain && <p className="truncate text-[11px] text-faint" title={agent.description}>Asked: {agent.description}</p>}

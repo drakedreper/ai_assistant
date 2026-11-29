@@ -19,7 +19,7 @@ export function MarketsCard() {
           const Arrow = up ? TrendingUp : TrendingDown
           const color = up ? 'var(--color-ok)' : 'var(--color-bad)'
           return (
-            <li key={m.symbol} className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-white/[0.03] px-3 py-2.5">
+            <li key={m.symbol} className="flex min-w-0 flex-col gap-1 rounded-xl border border-line bg-tint/[0.03] px-3 py-2.5">
               <div className="flex items-center gap-1.5">
                 <span className="font-mono text-[12px] font-semibold text-fg">{m.symbol}</span>
                 <span className="truncate text-[11px] text-faint">{m.label}</span>

@@ -10,7 +10,7 @@ const ACTIVE_COLOR: Record<View, string> = {
   life: AREA.life.text + ' ' + AREA.life.bg,
   money: AREA.money.text + ' ' + AREA.money.bg,
   world: AREA.world.text + ' ' + AREA.world.bg,
-  settings: 'text-fg bg-white/10',
+  settings: 'text-fg bg-tint/10',
 }
 
 /** Left icon rail. Badges show what needs you per area. */
@@ -37,7 +37,7 @@ export function Rail() {
   )
 
   return (
-    <nav aria-label="Main" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-black/20 py-3">
+    <nav aria-label="Main" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-sink/20 py-3">
       <div className="mb-2 grid size-9 place-items-center rounded-xl bg-gradient-to-br from-mira to-brain text-sm font-black text-canvas" aria-hidden>
         M
       </div>
@@ -54,7 +54,7 @@ export function Rail() {
             aria-label={v.label}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'group relative grid size-11 cursor-pointer place-items-center rounded-xl text-muted transition hover:bg-white/8 hover:text-fg',
+              'group relative grid size-11 cursor-pointer place-items-center rounded-xl text-muted transition hover:bg-tint/8 hover:text-fg',
               v.id === 'settings' && 'mt-auto',
               active && ACTIVE_COLOR[v.id],
             )}

@@ -24,6 +24,12 @@ import { createTerminalFeature, type TerminalFeature, type TerminalOverrides } f
 import { createLaneStore, createRecordingBudget, hydrateBudget, openStore, type Store } from './store'
 import { attachWebSocket, type WsHub } from './ws'
 import type { FetchLike } from './world/fetch'
+import { probeClaudeConnectors, type DiscoveredConnector } from '@ai-assistant/agent-core'
+import { ClaudeSettings } from './claude/settings'
+import { registerClaudeRoutes } from './claude/routes'
+import { registerAuthRoutes } from './auth/routes'
+import { createConnectorsFeature, type ConnectorsFeature } from './connectors/feature'
+import { createOsSecretStore, type SecretStore } from './secrets/store'
 import { createWorldFeature, type WorldFeature } from './world/feature'
 
 /** What a lane needs from the daemon: LaneDeps minus the parts the composition root chooses (backend, tools). */
@@ -62,6 +68,10 @@ export interface CreateDaemonOptions {
   stage?: StageOverrides
   /** Live weather and news: replace the outbound fetch (tests never touch the network) or the refresh interval. */
   world?: { fetch?: FetchLike; intervalMs?: number }
+  /** Where Settings keeps the API key. Default: the OS credential store. Tests pass a memory store (never the real one). */
+  secrets?: SecretStore
+  /** Lists the account's claude.ai connectors. Default: agent-core probeClaudeConnectors with the user's claude program. */
+  connectorsProbe?: () => Promise<DiscoveredConnector[]>
 }
 
 export interface StartInfo {
@@ -86,6 +96,10 @@ export interface Daemon {
   readonly stage: StageFeature
   /** Live weather and news for the World screen (off until the user turns them on in Settings). */
   readonly world: WorldFeature
+  /** claude.ai connectors she may use in chat (off until switched on). */
+  readonly connectors: ConnectorsFeature
+  /** The backend choice and the API key. */
+  readonly claude: ClaudeSettings
   /** Listen on 127.0.0.1 (config.port, 0 for an ephemeral port), attach the WebSocket hub, start the lane. */
   start(): Promise<StartInfo>
   /** Graceful shutdown: interrupt and stop the lane, stop timers, close sockets, drain hooks, close the DB. */
@@ -131,7 +145,12 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   // Exact secrets the daemon holds; every log line and stored summary is masked against them: the hook and stage tokens,
   // the pending sign-in code, the session tokens issued by this run and the API key. main.ts does NOT inject its own
   // logger any more (the one it used knew only the API key): this is the logger of the daemon.
-  const literals = () => [...security.secretLiterals(), ...(config.apiKey ? [config.apiKey] : [])]
+  const secrets = opts.secrets ?? createOsSecretStore()
+  const claude = new ClaudeSettings({ config, store, secrets, now })
+  const literals = () => {
+    const key = claude.apiKey()
+    return [...security.secretLiterals(), ...(key ? [key] : [])]
+  }
   const log = opts.log ?? createLogger({ level: config.logLevel, literals })
 
   const bus = new EventBus({ bufferSize: config.busBufferSize, now })
@@ -152,9 +171,10 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   let terminals: TerminalFeature | undefined
   let stage: StageFeature | undefined
   let world: WorldFeature | undefined
+  let connectors: ConnectorsFeature | undefined
   let unsubscribeRevoked: (() => void) | undefined
 
-  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service })
+  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
 
   const announceReset = (): void => {
     bus.publishLazy((seq) => ({ type: 'snapshot.reset', snapshot: { ...snapshots.build(), seq } }))
@@ -205,6 +225,18 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     if (projection.dropSession(sessionId)) announceReset()
   }
 
+  connectors = createConnectorsFeature({
+    store,
+    log,
+    now,
+    newId,
+    probe: opts.connectorsProbe ?? (() => probeClaudeConnectors({ ...(config.claudeExecutable ? { claudeExecutable: config.claudeExecutable } : {}), cwd: join(config.dataDir, 'agent') })),
+    subscription: () => snapshots.claudeMode() === 'local-login',
+    renewConversation: () => void lane?.startFresh({ keepSeed: true }).catch(() => undefined),
+    publishSettings: () => commands?.publishSettings(),
+  })
+  const theConnectors = connectors
+
   const laneStore = createLaneStore(store, { now, newId, onOwnedSession })
   const laneCtx: LaneContext = {
     store: laneStore,
@@ -219,7 +251,14 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     now,
     newId,
     cwd: join(config.dataDir, 'agent'),
-    env: { ...(config.apiKey ? { apiKey: config.apiKey } : {}), ...(config.claudeExecutable ? { claudeExecutable: config.claudeExecutable } : {}) },
+    // A getter: a key saved in Settings applies to the next session without a restart.
+    env: {
+      get apiKey() {
+        return claude.apiKey()
+      },
+      ...(config.claudeExecutable ? { claudeExecutable: config.claudeExecutable } : {}),
+    },
+    externalServers: () => theConnectors.externalServers(),
   }
   // The stage backend exists before the lane: its tools are merged into the lane's tools by the lane factory, and it
   // listens to the same bus the lane publishes on (chat, avatar, approvals).
@@ -292,7 +331,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
           type: 'text',
           emotion: 'happy',
           text:
-            config.backend === 'fake'
+            claude.backend() === 'fake'
               ? `Hi, I'm ${persona.name}. I'm running on the zero-token stand-in right now, so my replies are scripted. Everything else you see here is wired up for real.`
               : `Hi, I'm ${persona.name}. I'm up and running on your PC. What shall we work on?`,
         },
@@ -306,9 +345,20 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   app.use('*', securityHeaders())
   app.use('*', guards(security, log))
   registerRoutes(app, ctx, commands)
+  registerAuthRoutes(app, { security, store, log, now: clock, newId, port: () => security.getPort(), publishSettings: () => commands?.publishSettings() })
   terminals.registerRoutes(app)
   stage.registerRoutes(app)
   world.registerRoutes(app)
+  theConnectors.registerRoutes(app)
+  registerClaudeRoutes(app, {
+    claude,
+    store,
+    now,
+    newId,
+    apiKeyMode: () => snapshots.claudeMode() === 'api-key',
+    renewConversation: () => void theLane.startFresh({ keepSeed: true }).catch(() => undefined),
+    publishSettings: () => commands?.publishSettings(),
+  })
   const serveStatic = createStaticHandler({ root: config.webDist, security })
   app.get('*', serveStatic)
 
@@ -325,6 +375,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     terminals,
     stage,
     world,
+    connectors: theConnectors,
+    claude,
 
     address: () => (server?.address() as AddressInfo | null) ?? undefined,
 
@@ -351,7 +403,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
         server: s,
         bus,
         security,
-        hello: () => ({ backend: config.backend, version: config.version }),
+        hello: () => ({ backend: claude.backend(), version: config.version }),
         options: { maxClients: config.wsMaxClients, heartbeatMs: config.wsHeartbeatMs, maxBufferedBytes: config.wsMaxBufferedBytes },
         log,
         // A dev-origin page (Vite) may read the feed but not the details of the embedded terminals.

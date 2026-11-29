@@ -153,7 +153,7 @@ export function CalendarTab() {
                     onClick={() => toggleCal(k)}
                     className={cn(
                       'inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-[12px] leading-4 transition',
-                      off ? 'border-line text-faint line-through' : 'border-line-strong bg-white/[0.04] text-fg hover:bg-white/8',
+                      off ? 'border-line text-faint line-through' : 'border-line-strong bg-tint/[0.04] text-fg hover:bg-tint/8',
                     )}
                   >
                     <span className={cn('size-2 rounded-full', CAL[k].dot, off && 'opacity-40')} aria-hidden />

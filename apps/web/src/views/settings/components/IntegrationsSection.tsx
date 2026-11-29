@@ -53,7 +53,7 @@ function Row({ i, goClaude, goPersona, worldSetup }: { i: IntegrationStatus; goC
   const viaWorld = worldSetup && (i.kind === 'news' || i.kind === 'weather')
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white/6 text-muted">
+      <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-tint/6 text-muted">
         <Icon className="size-4" aria-hidden />
       </span>
       <div className="min-w-0 flex-1 basis-[240px]">

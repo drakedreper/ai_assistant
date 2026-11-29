@@ -1,3 +1,4 @@
+import { createMemorySecretStore } from '../src/secrets/store'
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -292,7 +293,7 @@ describe('the logger knows every secret (LOGGER-MISSES-HOOK-STAGE-TOKENS)', () =
     const written: string[] = []
     const spy = vi.spyOn(process.stderr, 'write').mockImplementation(((chunk: string | Uint8Array) => (written.push(String(chunk)), true)) as never)
     try {
-      const daemon = createDaemon({ config: testConfig(t.dir, { logLevel: 'warn' }), budget: createTestBudget(), clock: makeClock().fn, lane: (ctx) => new FakeLane(ctx) })
+      const daemon = createDaemon({ secrets: createMemorySecretStore(), config: testConfig(t.dir, { logLevel: 'warn' }), budget: createTestBudget(), clock: makeClock().fn, lane: (ctx) => new FakeLane(ctx) })
       const hook = daemon.security.hookToken()
       const stage = daemon.security.stageToken()
       // a wrong Host makes the guards log the path: a path that happens to hold the tokens must come out masked

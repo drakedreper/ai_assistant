@@ -18,7 +18,8 @@
  * against the types in sdk.d.ts and covered by tests that inject a fake query function.
  */
 import type { CanUseTool, Options, PermissionResult, Query, SDKMessage, SDKUserMessage, SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk'
-import type { AgentBackend, AgentSession, BackendErrorKind, BackendEvent, OpenSessionOptions, PermissionDecision, TokenUsage, ToolBinding, UserTurn } from '@ai-assistant/shared'
+import type { AgentBackend, AgentSession, BackendErrorKind, BackendEvent, ExternalMcpServer, OpenSessionOptions, PermissionDecision, TokenUsage, ToolBinding, UserTurn } from '@ai-assistant/shared'
+import { externalToolName, isValidConnectorKey } from '@ai-assistant/shared'
 import { AsyncQueue, BackendError, errorText, isAutoTier, oneLine, rawShapeOf, redactSecrets, truncate } from './util'
 
 type SdkModule = typeof import('@anthropic-ai/claude-agent-sdk')
@@ -83,6 +84,51 @@ export function buildMcpToolEntries(tools: ToolBinding[], lane: OpenSessionOptio
       { annotations: { readOnlyHint: spec.readOnly, openWorldHint: false } },
     )
     out.push({ server: spec.server, specName: spec.name, sdkName: mcpToolName(spec), definition })
+  }
+  return out
+}
+
+// ------------------------------------------------------------------ claude.ai connectors
+
+export interface ExternalBuild {
+  /** Config entries to merge into Options.mcpServers. */
+  mcpServers: Record<string, unknown>
+  /** SDK names of connector tools that run without asking (tier T0/T1, not locked). */
+  allowedTools: string[]
+  /** SDK names of locked connector tools: removed from the model's context (the broker denies them too). */
+  disallowedTools: string[]
+  /** SDK name to app name (<key>_<tool>), so events, chips and cards use the app's names. */
+  toolNames: Array<[string, string]>
+}
+
+/**
+ * claude.ai connectors (type claudeai-proxy) for the SDK. They authenticate through the user's claude.ai login, so they
+ * are skipped entirely under an API key. A key that is malformed, reserved or already used by an in-process server is a
+ * programming error and throws before anything is spawned.
+ */
+export function buildExternalServers(servers: ExternalMcpServer[], authMode: OpenSessionOptions['authMode'], taken: ReadonlySet<string>): ExternalBuild {
+  const out: ExternalBuild = { mcpServers: {}, allowedTools: [], disallowedTools: [], toolNames: [] }
+  if (authMode !== 'local-login') return out
+  const seen = new Set<string>()
+  for (const s of servers) {
+    if (!isValidConnectorKey(s.key) || taken.has(s.key) || seen.has(s.key)) throw new Error(`sdk-backend: connector key "${s.key}" is invalid or already in use`)
+    if (s.config.type !== 'claudeai-proxy' || !/^https:\/\//.test(s.config.url) || !/^mcpsrv_[A-Za-z0-9]{8,64}$/.test(s.config.id)) {
+      throw new Error(`sdk-backend: connector "${s.key}" has an invalid configuration`)
+    }
+    seen.add(s.key)
+    // The SDK's McpServerConfig type does not list claudeai-proxy, but the CLI accepts it in mcpServers (sdk.d.ts,
+    // McpClaudeAIProxyServerConfig; verified against the IBKR connector on 2026-11-29).
+    out.mcpServers[s.key] = { type: 'claudeai-proxy', url: s.config.url, id: s.config.id }
+    for (const t of s.tools) {
+      if (!/^[a-z0-9_]{1,64}$/.test(t.name)) continue
+      const sdkName = `mcp__${s.key}__${t.name}`
+      if (t.locked) {
+        out.disallowedTools.push(sdkName)
+        continue
+      }
+      out.toolNames.push([sdkName, externalToolName(s.key, t.name)])
+      if (isAutoTier(t.tier)) out.allowedTools.push(sdkName)
+    }
   }
   return out
 }
@@ -528,11 +574,13 @@ export function createSdkBackend(opts: SdkBackendOptions = {}): AgentBackend {
       const sdk = opts.sdk ?? loaded!
 
       const entries = buildMcpToolEntries(open.tools, open.lane, sdk.tool as unknown as SdkToolFn)
-      const mcpServers: NonNullable<Options['mcpServers']> = {}
+      const mcpServers: Record<string, unknown> = {}
       for (const server of [...new Set(entries.map((e) => e.server))]) {
         mcpServers[server] = sdk.createSdkMcpServer({ name: server, tools: entries.filter((e) => e.server === server).map((e) => e.definition) })
       }
       const auto = new Set(open.autoAllow ?? open.tools.filter((b) => isAutoTier(b.spec.tier)).map((b) => b.spec.name))
+      const external = buildExternalServers(open.externalServers ?? [], open.authMode, new Set(Object.keys(mcpServers)))
+      Object.assign(mcpServers, external.mcpServers)
 
       const options: Options = {
         systemPrompt: open.systemPrompt,
@@ -540,8 +588,11 @@ export function createSdkBackend(opts: SdkBackendOptions = {}): AgentBackend {
         effort: open.effort,
         cwd: open.cwd,
         tools: [], // no built-in tools at all
-        allowedTools: entries.filter((e) => auto.has(e.specName)).map((e) => e.sdkName),
-        mcpServers,
+        allowedTools: [...entries.filter((e) => auto.has(e.specName)).map((e) => e.sdkName), ...external.allowedTools],
+        ...(external.disallowedTools.length > 0 ? { disallowedTools: external.disallowedTools } : {}),
+        mcpServers: mcpServers as NonNullable<Options['mcpServers']>,
+        // Strict: only the servers above. A claude.ai connector passed here explicitly still connects (verified 2026-11-29);
+        // every other connector on the account stays out.
         strictMcpConfig: true,
         settingSources: [],
         permissionMode: 'default',
@@ -550,10 +601,12 @@ export function createSdkBackend(opts: SdkBackendOptions = {}): AgentBackend {
         ...(open.resumeSessionId ? { resume: open.resumeSessionId } : {}),
         ...(open.maxBudgetUsd !== undefined ? { maxBudgetUsd: open.maxBudgetUsd } : {}),
         ...(open.claudeExecutable ? { pathToClaudeCodeExecutable: open.claudeExecutable } : {}),
-        ...(opts.maxTurns !== undefined ? { maxTurns: opts.maxTurns } : {}),
+        // The SDK counts maxTurns per user message in a streaming session (num_turns starts again at 1 for every message), so
+        // this caps the tool round trips of one reply, not the length of the conversation.
+        ...((open.maxTurnsPerMessage ?? opts.maxTurns) !== undefined ? { maxTurns: open.maxTurnsPerMessage ?? opts.maxTurns } : {}),
       }
 
-      const state = createSdkMapState(entries.map((e) => [e.sdkName, e.specName] as [string, string]))
+      const state = createSdkMapState([...entries.map((e) => [e.sdkName, e.specName] as [string, string]), ...external.toolNames])
       const session = new SdkSession(state, { permissionTimeoutMs, interruptGraceMs }, open.resumeSessionId ?? 'pending')
       session.start(queryFn, options)
       return session

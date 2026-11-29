@@ -121,7 +121,7 @@ export function MemoryPanel() {
           )}
           <ul className="mt-2 flex flex-col gap-1.5" data-testid="stage-memory">
             {rows.map((m) => (
-              <li key={m.id} className="rounded-lg border border-line bg-black/15 px-2.5 py-2" data-memory={m.id} data-sensitivity={m.sensitivity}>
+              <li key={m.id} className="rounded-lg border border-line bg-sink/15 px-2.5 py-2" data-memory={m.id} data-sensitivity={m.sensitivity}>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge tone="brain">{KIND_LABEL[m.kind]}</Badge>
                   <Badge tone={SENSITIVITY_TONE[m.sensitivity]} title={SENSITIVITY_HINT[m.sensitivity]}>

@@ -52,7 +52,7 @@ function LinkToCard({ session, linked }: { session: Session; linked: Task[] }) {
         <Link2 className="size-3.5" aria-hidden /> Link to card
       </Button>
       {open && (
-        <div id={`link-picker-${session.id}`} role="group" aria-label="Cards to link" className="fade-up max-h-56 w-full basis-full overflow-y-auto rounded-xl border border-line-strong bg-black/25 p-1.5">
+        <div id={`link-picker-${session.id}`} role="group" aria-label="Cards to link" className="fade-up max-h-56 w-full basis-full overflow-y-auto rounded-xl border border-line-strong bg-sink/25 p-1.5">
           {candidates.length === 0 ? (
             <p className="px-2 py-3 text-center text-[12px] text-faint">{linked.length ? 'Every open card of this project is already linked.' : 'No open cards for this project.'}</p>
           ) : (
@@ -65,7 +65,7 @@ function LinkToCard({ session, linked }: { session: Session; linked: Task[] }) {
                   setOpen(false)
                   toast(`Linked to "${t.title}".`, 'ok')
                 }}
-                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] text-fg transition hover:bg-white/8"
+                className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12.5px] text-fg transition hover:bg-tint/8"
               >
                 <Plus className="size-3 shrink-0 text-faint" aria-hidden />
                 <span className="min-w-0 flex-1 truncate">{t.title}</span>
@@ -182,7 +182,7 @@ export function SessionDetail({ session }: { session: Session }) {
                       setTab('board')
                       flash({ task: t.id })
                     }}
-                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[12.5px] text-fg transition hover:border-line-strong hover:bg-white/[0.04]"
+                    className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-line px-2.5 py-1.5 text-left text-[12.5px] text-fg transition hover:border-line-strong hover:bg-tint/[0.04]"
                   >
                     <span className="size-2 shrink-0 rounded-sm" style={{ background: project?.color }} aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{t.title}</span>

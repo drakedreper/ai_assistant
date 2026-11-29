@@ -6,15 +6,15 @@ import { useSnap, useStore } from '../../../state/store'
 import { dayName, dayTotal, fmtDuration, shortModel, shortProject, sumValues, useCostDays } from '../lib'
 
 // Chart styling from the design tokens (hex, because SVG attributes cannot rely on Tailwind classes).
-const AXIS = '#6c7499'
-const GRID = 'rgba(255,255,255,0.06)'
-const FG = '#e9ebf7'
+const AXIS = 'var(--color-faint)'
+const GRID = 'var(--color-line)'
+const FG = 'var(--color-fg)'
 const MODEL_COLOR: Record<string, string> = {
-  'claude-opus-5-5': '#a78bfa',
-  'claude-sonnet-5-5': '#2dd4bf',
-  'claude-haiku-5-5': '#60a5fa',
+  'claude-opus-5-5': 'var(--color-brain)',
+  'claude-sonnet-5-5': 'var(--color-work)',
+  'claude-haiku-5-5': 'var(--color-world)',
 }
-const FALLBACK_COLOR = '#9ca4c9'
+const FALLBACK_COLOR = 'var(--color-muted)'
 
 interface TipRow {
   name?: string | number
@@ -30,7 +30,7 @@ interface TipProps {
 
 function TipBox({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-line-strong px-3 py-2 text-[12px] shadow-2xl" style={{ background: '#161a33', color: FG }}>
+    <div className="rounded-lg border border-line-strong px-3 py-2 text-[12px] shadow-2xl" style={{ background: 'var(--color-surface)', color: FG }}>
       <div className="mb-1 font-semibold">{title}</div>
       {children}
     </div>
@@ -90,7 +90,7 @@ function ModelTip({ active, payload }: TipProps) {
 /** Single-line category label (the default tick wraps long titles into two lines). */
 function SessionTick({ x, y, payload }: { x?: number; y?: number; payload?: { value?: string } }) {
   return (
-    <text x={(x ?? 0) - 4} y={y} dy={4} textAnchor="end" fill="#9ca4c9" fontSize={11}>
+    <text x={(x ?? 0) - 4} y={y} dy={4} textAnchor="end" fill="var(--color-muted)" fontSize={11}>
       {payload?.value}
     </text>
   )
@@ -202,7 +202,7 @@ export function CostTab() {
                 <CartesianGrid stroke={GRID} vertical={false} />
                 <XAxis dataKey="day" tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} axisLine={{ stroke: GRID }} interval="preserveStartEnd" minTickGap={14} />
                 <YAxis tick={{ fill: AXIS, fontSize: 11 }} tickLine={false} axisLine={false} tickFormatter={(v: number) => `$${v}`} width={44} />
-                <Tooltip content={<DayTip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+                <Tooltip content={<DayTip />} cursor={{ fill: 'var(--color-line)' }} />
                 {projects.map((p) => (
                   <Bar key={p.id} dataKey={p.id} name={shortProject(p.name)} stackId="cost" fill={p.color} isAnimationActive={false} maxBarSize={28} />
                 ))}
@@ -285,7 +285,7 @@ export function CostTab() {
                 <CartesianGrid stroke={GRID} horizontal={false} />
                 <XAxis type="number" hide />
                 <YAxis type="category" dataKey="name" width={176} tick={<SessionTick />} tickLine={false} axisLine={false} />
-                <Tooltip content={<SessionTip />} cursor={{ fill: 'rgba(255,255,255,0.05)' }} />
+                <Tooltip content={<SessionTip />} cursor={{ fill: 'var(--color-line)' }} />
                 <Bar dataKey="cost" radius={[0, 4, 4, 0]} isAnimationActive={false} barSize={14}>
                   {topSessions.map((s, i) => (
                     <Cell key={i} fill={s.color} />
@@ -321,7 +321,7 @@ export function CostTab() {
           </div>
           <Gauge pct={block.usedPct} height={8} className="mt-2" label="5-hour usage block used, estimate" />
           <div className="relative mt-4">
-            <div className="h-1.5 rounded-full bg-white/8" role="img" aria-label={`${Math.round(elapsedPct)} percent of the 5-hour window has elapsed`}>
+            <div className="h-1.5 rounded-full bg-tint/8" role="img" aria-label={`${Math.round(elapsedPct)} percent of the 5-hour window has elapsed`}>
               <div className="h-full rounded-full bg-world/70" style={{ width: `${elapsedPct}%` }} />
             </div>
             <div className="mt-1.5 flex justify-between text-[11px] text-faint tabular-nums">
@@ -334,7 +334,7 @@ export function CostTab() {
             <b className="text-fg tabular-nums">{fmtUsd(block.costUsd)}</b> API-equivalent so far in this window.
           </p>
         </div>
-        <div className="mt-4 space-y-2 rounded-xl border border-line bg-white/[0.025] p-3 text-[12.5px] leading-relaxed text-muted @3xl:mt-0">
+        <div className="mt-4 space-y-2 rounded-xl border border-line bg-tint/[0.025] p-3 text-[12.5px] leading-relaxed text-muted @3xl:mt-0">
           <h3 className="text-[12px] font-semibold text-fg">Why every number here is an estimate</h3>
           <p>
             On a subscription Claude Code never reports dollars, and the plan&apos;s limits are not exposed anywhere. Mira multiplies the tokens she sees in hook

@@ -1,3 +1,4 @@
+import { createMemorySecretStore } from '../secrets/store'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createBudgetGuard, createFakeBackend, createMockToolBindings, createSecretaryLane, type FakeBackend, type SecretaryLaneImpl } from '@ai-assistant/agent-core'
@@ -120,7 +121,7 @@ export async function makeStageDaemon(o: StageDaemonOptions): Promise<StageDaemo
   let lane!: SecretaryLaneImpl
   const backend = createFakeBackend()
   const budget = createBudgetGuard({ lanes: [{ lane: 'secretary', dailyBudgetUsd: 4 }, { lane: 'reader', dailyBudgetUsd: 1 }, { lane: 'voice', dailyBudgetUsd: 1 }], globalDailyCapUsd: 10 })
-  const daemon = createDaemon({
+  const daemon = createDaemon({ secrets: createMemorySecretStore(),
     config,
     budget,
     log: o.log ?? silentLogger,

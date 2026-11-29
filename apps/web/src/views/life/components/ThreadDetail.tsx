@@ -45,7 +45,7 @@ export function ThreadDetail({ thread }: { thread: MailThread }) {
 
       {/* Snippet only: the full body is never stored. */}
       <section aria-label="Message snippet" className="flex flex-col gap-2">
-        <div data-sensitive={sensitive ? '' : undefined} className="rounded-xl border border-line bg-black/20 px-3.5 py-3">
+        <div data-sensitive={sensitive ? '' : undefined} className="rounded-xl border border-line bg-sink/20 px-3.5 py-3">
           <div className="mb-1 text-[11px] font-medium tracking-wide text-faint uppercase">Snippet</div>
           <p className="text-[14px] leading-relaxed text-fg">{thread.snippet}</p>
         </div>
@@ -56,9 +56,9 @@ export function ThreadDetail({ thread }: { thread: MailThread }) {
               <span className="font-medium text-fg">Full body fetched on demand.</span> Mira has read this snippet only. Opening the whole message is logged in your privacy audit.
             </p>
             <div className="mt-2 flex flex-col gap-1.5" aria-hidden>
-              <span className="h-1.5 w-11/12 rounded-full bg-white/6" />
-              <span className="h-1.5 w-9/12 rounded-full bg-white/6" />
-              <span className="h-1.5 w-10/12 rounded-full bg-white/6" />
+              <span className="h-1.5 w-11/12 rounded-full bg-tint/6" />
+              <span className="h-1.5 w-9/12 rounded-full bg-tint/6" />
+              <span className="h-1.5 w-10/12 rounded-full bg-tint/6" />
             </div>
           </div>
         </div>
@@ -114,7 +114,7 @@ function DraftCard({ thread, approval, state }: { thread: MailThread; approval: 
       aria-label="Mira's suggested reply"
       className={cn(
         'rounded-xl border p-3',
-        pending ? 'border-mira/35 bg-mira/[0.05]' : sent ? 'border-ok/30 bg-ok/[0.05]' : 'border-line bg-white/[0.02]',
+        pending ? 'border-mira/35 bg-mira/[0.05]' : sent ? 'border-ok/30 bg-ok/[0.05]' : 'border-line bg-tint/[0.02]',
       )}
     >
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -136,7 +136,7 @@ function DraftCard({ thread, approval, state }: { thread: MailThread; approval: 
         {edited && !dismissed && <Badge tone="info">Edited by you</Badge>}
       </div>
 
-      <div className={cn('rounded-lg border bg-black/25', editing ? 'border-mira/60' : 'border-line', dismissed && 'opacity-60')}>
+      <div className={cn('rounded-lg border bg-sink/25', editing ? 'border-mira/60' : 'border-line', dismissed && 'opacity-60')}>
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 border-b border-line px-3 py-2 text-[12px]">
           <dt className="text-faint">To</dt>
           <dd className="truncate text-muted">{thread.from} &lt;{thread.fromEmail}&gt;</dd>

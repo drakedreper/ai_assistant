@@ -106,7 +106,7 @@ export function BrainPulse() {
         )}
       </div>
       {last && (
-        <div className="mt-3 rounded-lg border border-line bg-white/[0.03] p-2.5">
+        <div className="mt-3 rounded-lg border border-line bg-tint/[0.03] p-2.5">
           <div className="text-[11px] text-faint">{last.title} · {timeAgo(last.at, now)}</div>
           <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{last.summary}</p>
         </div>

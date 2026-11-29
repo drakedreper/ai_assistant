@@ -203,7 +203,7 @@ export function renderInline(text: string, ctx: MdCtx, key = 'i'): ReactNode[] {
     const k = `${key}-${n++}`
     if (m[1]) {
       out.push(
-        <code key={k} className="rounded bg-white/8 px-1 py-px font-mono text-[0.88em] text-fg">
+        <code key={k} className="rounded bg-tint/8 px-1 py-px font-mono text-[0.88em] text-fg">
           {tok.slice(1, -1)}
         </code>,
       )
@@ -242,7 +242,7 @@ const CALLOUT: Record<string, { icon: LucideIcon; label: string; box: string; he
   tip: { icon: Lightbulb, label: 'Tip', box: 'border-ok/30 bg-ok/8', head: 'text-ok' },
   warning: { icon: AlertTriangle, label: 'Careful', box: 'border-warn/35 bg-warn/8', head: 'text-warn' },
   decision: { icon: Gavel, label: 'Decision', box: 'border-money/35 bg-money/8', head: 'text-money' },
-  quote: { icon: Quote, label: 'Quote', box: 'border-line-strong bg-white/4', head: 'text-muted' },
+  quote: { icon: Quote, label: 'Quote', box: 'border-line-strong bg-tint/4', head: 'text-muted' },
   mira: { icon: Sparkles, label: 'Mira', box: 'border-mira/30 bg-mira/8', head: 'text-mira' },
 }
 
@@ -260,7 +260,7 @@ function RenderList({ list, ctx, k }: { list: ListBlock; ctx: MdCtx; k: string }
                 aria-hidden
                 className={cn(
                   'mt-[5px] grid size-3.5 shrink-0 place-items-center rounded-[4px] border',
-                  it.task === 'done' ? 'border-ok/50 bg-ok/20 text-ok' : 'border-line-strong bg-white/4',
+                  it.task === 'done' ? 'border-ok/50 bg-ok/20 text-ok' : 'border-line-strong bg-tint/4',
                 )}
               >
                 {it.task === 'done' && (
@@ -304,7 +304,7 @@ function RenderBlocks({ blocks, ctx, k }: { blocks: Block[]; ctx: MdCtx; k: stri
             return <hr key={key} className="my-5 border-line" />
           case 'code':
             return (
-              <pre key={key} className="my-3 overflow-x-auto rounded-xl border border-line bg-black/30 px-3.5 py-2.5 font-mono text-[12px] leading-relaxed text-fg/90">
+              <pre key={key} className="my-3 overflow-x-auto rounded-xl border border-line bg-sink/30 px-3.5 py-2.5 font-mono text-[12px] leading-relaxed text-fg/90">
                 {b.lang && <span className="mb-1 block text-[10px] tracking-wide text-faint uppercase">{b.lang}</span>}
                 <code>{b.text}</code>
               </pre>

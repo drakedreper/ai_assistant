@@ -25,6 +25,7 @@ import type {
   ChatMessage,
   ChatPart,
   Emotion,
+  ExternalMcpServer,
   LaneDeps,
   LaneState,
   LaneStatus,
@@ -38,7 +39,7 @@ import type {
 import { EmotionStreamParser } from './emotion'
 import type { EmotionEvent } from './emotion'
 import { buildDynamicBlock, buildStablePrompt, localDate } from './persona'
-import { auditTarget, createPermissionBroker, hasPrivateInput } from './permissions'
+import { auditTarget, createPermissionBroker, findExternalTool, hasPrivateInput } from './permissions'
 import type { PermissionBroker } from './permissions'
 import { cloudNote, toolLabel } from './tool-labels'
 import { BackendError, deferred, errorText, isAutoTier, oneLine, redactSecrets, truncate } from './util'
@@ -71,6 +72,8 @@ export interface LaneOptions {
    * for ever (renewed daily). The default costs fewer tokens, because a resumed history is re-read on every turn and only grows.
    */
   conversation?: 'fresh-daily' | 'resume'
+  /** Cap on tool round trips within one user message. Default 12. */
+  maxTurnsPerMessage?: number
 }
 
 /** The lane plus a way for tests and the daemon to wait until nothing is running or queued. */
@@ -127,13 +130,22 @@ export function createSecretaryLane(deps: LaneDeps, opts: LaneOptions = {}): Sec
   const interruptTimeoutMs = opts.interruptTimeoutMs ?? 5000
   const seedMessages = opts.seedMessages ?? 8
   const conversation = opts.conversation ?? 'fresh-daily'
+  const maxTurnsPerMessage = opts.maxTurnsPerMessage ?? 12
+  /** The connectors switched on right now (a failing read means none: nothing extra is ever let through). */
+  const externalNow = (): ExternalMcpServer[] => {
+    try {
+      return deps.externalServers?.() ?? []
+    } catch {
+      return []
+    }
+  }
   const isAuto = opts.isAutoApproved ?? ((spec: ToolSpec) => isAutoTier(spec.tier))
 
   // The lane's tools: its own lane, never a locked one. The broker and the backend enforce the same rule again.
   const tools: ToolBinding[] = deps.tools.filter((b) => (b.spec.lanes as readonly string[]).includes(LANE) && !b.spec.locked)
   const autoNames = tools.filter((b) => isAuto(b.spec)).map((b) => b.spec.name)
   const autoSet = new Set(autoNames)
-  const broker: PermissionBroker = createPermissionBroker({ lane: LANE, store: deps.store, tools, emit: (d) => emit(d), now: deps.now, newId: deps.newId, cwd: deps.cwd, assistantName: () => deps.getPersona().name })
+  const broker: PermissionBroker = createPermissionBroker({ lane: LANE, store: deps.store, tools, emit: (d) => emit(d), now: deps.now, newId: deps.newId, cwd: deps.cwd, assistantName: () => deps.getPersona().name, ...(deps.externalServers ? { externalServers: deps.externalServers } : {}) })
 
   let phase: 'new' | 'running' | 'stopped' = 'new'
   let state: LaneState = 'stopped'
@@ -290,6 +302,8 @@ export function createSecretaryLane(deps: LaneDeps, opts: LaneOptions = {}): Sec
       ...(cfg && cfg.dailyBudgetUsd > 0 ? { maxBudgetUsd: cfg.dailyBudgetUsd } : {}),
       ...(deps.env.apiKey && claude.mode === 'api-key' ? { apiKey: deps.env.apiKey } : {}),
       ...(deps.env.claudeExecutable && claude.mode === 'local-login' ? { claudeExecutable: deps.env.claudeExecutable } : {}),
+      ...(externalNow().length > 0 ? { externalServers: externalNow() } : {}),
+      maxTurnsPerMessage,
     }
     let resumeId: string | undefined
     if (conversation === 'resume') {
@@ -573,10 +587,13 @@ export function createSecretaryLane(deps: LaneDeps, opts: LaneOptions = {}): Sec
         avatar({ type: 'pose', state: 'thinking' })
         const msg = ensureMessage(t)
         t.toolParts.set(ev.toolUseId, msg.parts.length)
-        t.toolLabels.set(ev.toolUseId, { running: toolLabel(ev.tool, ev.input, 'running'), done: toolLabel(ev.tool, ev.input, 'done') })
+        const ext = findExternalTool(externalNow(), ev.tool)
+        t.toolLabels.set(ev.toolUseId, ext ? { running: ext.policy.label[0], done: ext.policy.label[1] } : { running: toolLabel(ev.tool, ev.input, 'running'), done: toolLabel(ev.tool, ev.input, 'done') })
         msg.parts.push({ type: 'tool', tool: ev.tool, summary: t.toolLabels.get(ev.toolUseId)!.running, status: 'running' })
         commit(msg)
-        if (autoSet.has(ev.tool)) {
+        if (ext && !ext.policy.locked && isAutoTier(ext.policy.tier)) {
+          audit({ at: nowIso(), actor: 'mira', action: `tool:${ev.tool}`, target: auditTarget(ev.tool, ev.input), outcome: 'auto', sentToCloud: `${ext.server.displayName}: the request and its result`, ...(ext.policy.sensitive ? { sensitive: true } : {}) })
+        } else if (autoSet.has(ev.tool)) {
           const spec = TOOL_SURFACE.find((s) => s.name === ev.tool)
           const cloud = cloudNote(ev.tool)
           audit({
@@ -738,10 +755,13 @@ export function createSecretaryLane(deps: LaneDeps, opts: LaneOptions = {}): Sec
       return true
     },
 
-    async startFresh() {
+    async startFresh(opts?: { keepSeed?: boolean }) {
       backendSessionId = undefined
       conversationDay = ''
-      skipSeedOnce = true
+      // Forget passes nothing: no seed, because it would quote what she was just made to forget. A settings change (a
+      // connector, the backend) keeps the short recent-chat seed so the new conversation still knows what you were doing.
+      // Once Forget asked for no seed, a settings change before the next message must not bring it back (review finding 3).
+      skipSeedOnce = skipSeedOnce || opts?.keepSeed !== true
       try {
         deps.store.clearBackendSessionId?.(LANE)
       } catch {

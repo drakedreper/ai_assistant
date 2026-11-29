@@ -113,7 +113,7 @@ export function Overview() {
                   type="button"
                   aria-pressed={on}
                   onClick={() => toggleProject(p.id)}
-                  className={`cursor-pointer rounded-full transition ${on ? 'ring-2 ring-white/40' : 'opacity-70 hover:opacity-100'}`}
+                  className={`cursor-pointer rounded-full transition ${on ? 'ring-2 ring-tint/40' : 'opacity-70 hover:opacity-100'}`}
                 >
                   <ProjectChip project={p} />
                 </button>

@@ -78,6 +78,44 @@ export interface ToolBinding {
   handler: (input: unknown) => Promise<ToolResult>
 }
 
+/**
+ * One tool of a remote MCP server (a claude.ai connector) and what the assistant may do with it. Only tools listed in a
+ * server's policy can ever run: anything else the server offers is denied and audited by the permission broker.
+ */
+export interface ExternalToolPolicy {
+  /** The tool's name on the remote server ([a-z0-9_]). */
+  name: string
+  tier: 'T0' | 'T1' | 'T2' | 'T3' | 'T4'
+  readOnly: boolean
+  /** Never callable and hidden from the model (for example placing a trade). */
+  locked?: boolean
+  /** Short description for the approval card. */
+  description: string
+  /** Chip text while it runs and when it is done ("checking your positions", "checked your positions"). */
+  label: readonly [running: string, done: string]
+  /** The area its approval cards belong to. */
+  area: Approval['area']
+  /** Its inputs or results are private (money, mail): audit entries are marked sensitive and blurred in Guest mode. */
+  sensitive?: boolean
+}
+
+/** A claude.ai connector the lane may use, with an explicit allowlist of its tools. Works only with the subscription login. */
+export interface ExternalMcpServer {
+  /** [a-z][a-z0-9]{1,15}. The SDK names its tools mcp__<key>__<tool>; the app calls them <key>_<tool>. */
+  key: string
+  displayName: string
+  config: { type: 'claudeai-proxy'; url: string; id: string }
+  tools: ExternalToolPolicy[]
+}
+
+/** The app's name for a connector tool: <key>_<tool> (what chips, audit entries and approval cards show). */
+export const externalToolName = (key: string, tool: string): string => `${key}_${tool}`
+
+/** Server keys that belong to the app's own in-process tools and can never name a connector. */
+export const RESERVED_SERVER_KEYS: ReadonlySet<string> = new Set(['brain', 'calendar', 'mail', 'contacts', 'finance', 'worklog', 'news', 'stage'])
+
+export const isValidConnectorKey = (key: string): boolean => /^[a-z][a-z0-9]{1,15}$/.test(key) && !RESERVED_SERVER_KEYS.has(key)
+
 export interface OpenSessionOptions {
   lane: LaneId
   /** Persona + digest. Kept stable so the prompt cache holds. */
@@ -101,6 +139,10 @@ export interface OpenSessionOptions {
   apiKey?: string
   /** Path to the user's own installed claude binary (local-login), or undefined for the SDK-bundled one. */
   claudeExecutable?: string
+  /** claude.ai connectors this session may use (local-login only), each with its tool allowlist. */
+  externalServers?: ExternalMcpServer[]
+  /** Cap on tool round trips within ONE user message (the SDK counts per message, verified 2026-11-29). */
+  maxTurnsPerMessage?: number
 }
 
 /** A long-lived streaming conversation. One user turn in, a stream of BackendEvents out. */
@@ -163,7 +205,10 @@ export interface LaneDeps {
   now(): Date
   newId(prefix: string): string
   cwd: string
+  /** Read when a session opens, so a key saved in Settings applies to the next session (the object may use getters). */
   env: { apiKey?: string; claudeExecutable?: string }
+  /** claude.ai connectors switched on in Settings. Read when a session opens. */
+  externalServers?: () => ExternalMcpServer[]
 }
 
 export type LaneState = 'starting' | 'ready' | 'busy' | 'error' | 'stopped'
@@ -190,8 +235,9 @@ export interface SecretaryLane {
   /**
    * Start the next conversation from the stored memory and a short seed of recent chat, not from the old thread: the live
    * Claude session ends (after the turn in flight, if any) and the stored conversation id is forgotten. Used when she is
-   * made to forget something, so the old thread, which holds what she wrote down, is no longer re-read.
+   * made to forget something, so the old thread, which holds what she wrote down, is no longer re-read. Without options the
+   * first new conversation gets no recent-chat seed; `keepSeed` (settings changes: connectors, backend) keeps it.
    */
-  startFresh(): Promise<void>
+  startFresh(opts?: { keepSeed?: boolean }): Promise<void>
   stop(): Promise<void>
 }

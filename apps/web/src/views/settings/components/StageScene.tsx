@@ -49,7 +49,7 @@ export function ScenePanel({ snap }: { snap: StageSnapshot }) {
       <h3 className="mt-4 text-[13px] font-semibold text-fg">Objects</h3>
       <ul className="mt-1.5 flex flex-col gap-1.5" data-testid="stage-objects">
         {scene.objects.map((o) => (
-          <li key={o.id} className="flex items-center gap-2 rounded-lg border border-line bg-black/15 px-2.5 py-1.5" data-object={o.id}>
+          <li key={o.id} className="flex items-center gap-2 rounded-lg border border-line bg-sink/15 px-2.5 py-1.5" data-object={o.id}>
             <Box className="size-3.5 shrink-0 text-faint" aria-hidden />
             <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg">
               {assets.get(o.assetId)?.name ?? o.assetId} <span className="text-[11px] text-faint">{o.id}</span>
@@ -63,7 +63,7 @@ export function ScenePanel({ snap }: { snap: StageSnapshot }) {
       </ul>
       {props.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <select aria-label="Object to place" value={chosen} onChange={(e) => setPropId(e.target.value)} className="h-9 min-w-[180px] rounded-lg border border-line-strong bg-black/25 px-2 text-[13px] text-fg">
+          <select aria-label="Object to place" value={chosen} onChange={(e) => setPropId(e.target.value)} className="h-9 min-w-[180px] rounded-lg border border-line-strong bg-sink/25 px-2 text-[13px] text-fg">
             {props.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name}
@@ -105,7 +105,7 @@ export function CatalogPanel({ snap }: { snap: StageSnapshot }) {
         <summary className="cursor-pointer text-[13px] font-medium text-fg">Show every entry</summary>
         <ul className="mt-2 flex max-h-[420px] flex-col gap-1.5 overflow-y-auto pr-1" data-testid="stage-catalog">
           {sorted.map((a) => (
-            <li key={a.id} className="rounded-lg border border-line bg-black/15 px-2.5 py-1.5 text-[12px]" data-asset={a.id}>
+            <li key={a.id} className="rounded-lg border border-line bg-sink/15 px-2.5 py-1.5 text-[12px]" data-asset={a.id}>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium text-fg">{a.name}</span>
                 <Badge>{a.kind.replace('_', ' ')}</Badge>

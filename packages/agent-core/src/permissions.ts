@@ -10,8 +10,8 @@
  * Previews are redacted before they are persisted or shown.
  */
 import nodePath from 'node:path'
-import { STAGE_TOOL_SURFACE, TOOL_SURFACE } from '@ai-assistant/shared'
-import type { Approval, AuditEntry, BackendEvent, LaneId, LaneStore, PermissionDecision, ServerEventDraft, ToolBinding, ToolSpec } from '@ai-assistant/shared'
+import { STAGE_TOOL_SURFACE, TOOL_SURFACE, externalToolName } from '@ai-assistant/shared'
+import type { Approval, AuditEntry, BackendEvent, ExternalMcpServer, ExternalToolPolicy, LaneId, LaneStore, PermissionDecision, ServerEventDraft, ToolBinding, ToolSpec } from '@ai-assistant/shared'
 import { errorText, isRecord, oneLine, redactSecrets, safeJson, tierRank, truncate } from './util'
 
 export type PermissionRequestEvent = Extract<BackendEvent, { type: 'permission_request' }>
@@ -30,6 +30,19 @@ export interface BrokerDeps {
   cwd: string
   /** The persona's name for card text ("Mira wants to..."). The name is editable, so it is never hard-coded. */
   assistantName?: () => string
+  /** claude.ai connectors switched on now, with their tool allowlists (read on every request: Settings can change them). */
+  externalServers?: () => ExternalMcpServer[]
+}
+
+/** A connector tool by its app name (<key>_<tool>), or undefined when no switched-on connector lists it. */
+export function findExternalTool(servers: ExternalMcpServer[], appName: string): { server: ExternalMcpServer; policy: ExternalToolPolicy } | undefined {
+  for (const server of servers) {
+    const prefix = `${server.key}_`
+    if (!appName.startsWith(prefix)) continue
+    const policy = server.tools.find((t) => externalToolName(server.key, t.name) === appName)
+    if (policy) return { server, policy }
+  }
+  return undefined
 }
 
 export type BrokerOutcome =
@@ -245,8 +258,53 @@ export function createPermissionBroker(deps: BrokerDeps): PermissionBroker {
     deps.emit({ type: 'approval.resolved', id, status })
   }
 
+  const safeServers = (): ExternalMcpServer[] => {
+    try {
+      return deps.externalServers?.() ?? []
+    } catch {
+      return [] // a failing settings read must never let a tool through
+    }
+  }
+
+  /** A connector tool: only what its policy lists, locked ones never, and a card for everything above tier T1. */
+  const requestExternal = (ev: PermissionRequestEvent, server: ExternalMcpServer, policy: ExternalToolPolicy): BrokerOutcome => {
+    const sensitive = policy.sensitive === true
+    const target = auditTarget(ev.tool, ev.input)
+    if (policy.locked) {
+      audit({ actor: 'mira', action: `tool:${ev.tool}`, target, outcome: 'blocked', detail: 'Locked: this action can never be enabled.', sensitive })
+      return { kind: 'denied', reason: 'locked', decision: { behavior: 'deny', message: `${ev.tool} is permanently locked and can never be used. Tell the user plainly that you cannot do this.` } }
+    }
+    const existingId = byRequest.get(ev.requestId)
+    const existing = existingId ? entries.get(existingId) : undefined
+    if (existing) return { kind: 'pending', approval: existing.approval }
+
+    const who = deps.assistantName?.().replace(/\s+/g, ' ').trim() || 'The assistant'
+    const risk = assessRiskDetailed({ name: ev.tool, tier: policy.tier, readOnly: policy.readOnly }, ev.input, deps.cwd)
+    const flag = risk.level !== 'low' && risk.reasons[0] ? ` Flagged ${risk.level} risk: ${risk.reasons.join(', ')}.` : ''
+    const approval: Approval = {
+      id: deps.newId('ap'),
+      kind: 'tool_permission',
+      title: truncate(oneLine(redactSecrets(policy.description.replace(/\.\s*$/, ''))), 120),
+      detail: truncate(oneLine(redactSecrets(`${who} wants to do this through your ${server.displayName} connector. Nothing changes unless you approve.`)) + flag, 300),
+      requestedAt: deps.now().toISOString(),
+      status: 'pending',
+      risk: risk.level,
+      tier: (['T1', 'T1', 'T2', 'T3', 'T4'] as const)[tierRank(policy.tier)] ?? 'T4',
+      preview: truncate(redactSecrets(oneLine(safeJson(ev.input))), 500),
+      ...(sensitive ? { sensitive: true } : {}),
+      area: policy.area,
+    }
+    entries.set(approval.id, { approval, requestId: ev.requestId, tool: ev.tool, target, sensitive, privateInput: false })
+    byRequest.set(ev.requestId, approval.id)
+    deps.store.saveApproval(approval)
+    deps.emit({ type: 'approval.new', approval })
+    return { kind: 'pending', approval }
+  }
+
   return {
     request(ev) {
+      const ext = findExternalTool(safeServers(), ev.tool)
+      if (ext) return requestExternal(ev, ext.server, ext.policy)
       const known = TOOL_SURFACE.find((s) => s.name === ev.tool)
       const privateInput = hasPrivateInput(ev.tool)
       const sensitive = (known ? SENSITIVE_SERVERS.has(known.server) : false) || privateInput

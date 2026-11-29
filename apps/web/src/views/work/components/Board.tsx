@@ -142,7 +142,7 @@ function TaskCard({
                   setTab('overview')
                 }}
                 title={`${s.title} (${st.label}). Open in Overview`}
-                className="flex w-full max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-line bg-white/[0.03] px-1.5 py-0.5 text-left text-[11px] text-muted transition hover:border-line-strong hover:text-fg"
+                className="flex w-full max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-line bg-tint/[0.03] px-1.5 py-0.5 text-left text-[11px] text-muted transition hover:border-line-strong hover:text-fg"
               >
                 <StatusDot color={st.color} pulse={st.pulse} className="size-1.5 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{s.title}</span>
@@ -223,7 +223,7 @@ function AddCard({ column, label, defaultProject }: { column: TaskColumn; label:
   }
   return (
     <form
-      className="flex flex-col gap-1.5 rounded-lg border border-line-strong bg-black/25 p-2"
+      className="flex flex-col gap-1.5 rounded-lg border border-line-strong bg-sink/25 p-2"
       onKeyDown={(e) => {
         if (e.key === 'Escape') close()
       }}
@@ -242,7 +242,7 @@ function AddCard({ column, label, defaultProject }: { column: TaskColumn; label:
         onChange={(e) => setTitle(e.target.value)}
         aria-label={`New card title for ${label}`}
         placeholder="What needs doing?"
-        className="h-7 w-full rounded-md border border-line-strong bg-black/30 px-2 text-xs text-fg placeholder:text-faint"
+        className="h-7 w-full rounded-md border border-line-strong bg-sink/30 px-2 text-xs text-fg placeholder:text-faint"
       />
       <select
         value={projectId}
@@ -293,9 +293,9 @@ function Column({
     <section
       aria-label={`${col.label}, ${ids.length} cards`}
       className={cn(
-        'flex min-h-[260px] min-w-0 flex-col rounded-xl border border-t-2 border-line bg-white/[0.02] p-2 transition',
+        'flex min-h-[260px] min-w-0 flex-col rounded-xl border border-t-2 border-line bg-tint/[0.02] p-2 transition',
         col.accent,
-        isOver && 'bg-white/[0.06] ring-1 ring-white/20',
+        isOver && 'bg-tint/[0.06] ring-1 ring-tint/20',
       )}
     >
       <header className="flex items-center gap-2 px-1 pb-2">
@@ -481,7 +481,7 @@ export function Board() {
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggleProject(p.id)}
-                className={cn('cursor-pointer rounded-full transition', on ? 'ring-2 ring-white/40' : 'opacity-70 hover:opacity-100')}
+                className={cn('cursor-pointer rounded-full transition', on ? 'ring-2 ring-tint/40' : 'opacity-70 hover:opacity-100')}
               >
                 <ProjectChip project={p} />
               </button>

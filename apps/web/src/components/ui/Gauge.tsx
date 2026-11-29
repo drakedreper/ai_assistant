@@ -11,7 +11,7 @@ export function Gauge({ pct, color, className, height = 5, label }: { pct: numbe
       aria-valuemin={0}
       aria-valuemax={100}
       aria-label={label}
-      className={cn('w-full overflow-hidden rounded-full bg-white/8', className)}
+      className={cn('w-full overflow-hidden rounded-full bg-tint/8', className)}
       style={{ height }}
     >
       <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${v}%`, background: color ?? auto }} />

@@ -13,8 +13,13 @@
 export { createFakeBackend, chunkSentence } from './fake-backend'
 export type { FakeBackend, FakeBackendOptions } from './fake-backend'
 
-export { createSdkBackend, buildMcpToolEntries, buildSdkEnv, createSdkMapState, mapSdkMessage, mcpToolName } from './sdk-backend'
-export type { McpToolEntry, SdkBackendOptions, SdkEnvInput, SdkMapState, SdkQueryFn } from './sdk-backend'
+export { createSdkBackend, buildExternalServers, buildMcpToolEntries, buildSdkEnv, createSdkMapState, mapSdkMessage, mcpToolName } from './sdk-backend'
+export type { ExternalBuild, McpToolEntry, SdkBackendOptions, SdkEnvInput, SdkMapState, SdkQueryFn } from './sdk-backend'
+
+export { createSwitchableBackend } from './switchable-backend'
+
+export { ConnectorProbeError, probeClaudeConnectors } from './connectors'
+export type { DiscoveredConnector, ProbeOptions, ProbeQueryFn } from './connectors'
 
 export { createSecretaryLane } from './lane'
 export type { LaneOptions, LaneTimers, SecretaryLaneImpl } from './lane'
@@ -31,7 +36,7 @@ export type { EmotionEvent, EmotionParserOptions, EmotionSegment } from './emoti
 export { buildDynamicBlock, buildStablePrompt, buildSystemPrompt, isQuietHours, localDate } from './persona'
 export type { PersonaContext } from './persona'
 
-export { assessRisk, assessRiskDetailed, auditTarget, createPermissionBroker, hasPrivateInput, isOutside } from './permissions'
+export { assessRisk, assessRiskDetailed, auditTarget, createPermissionBroker, findExternalTool, hasPrivateInput, isOutside } from './permissions'
 export type { BrokerDeps, BrokerOutcome, PermissionBroker, PermissionRequestEvent, RiskAssessment } from './permissions'
 
 export { cloudNote, toolLabel } from './tool-labels'

@@ -3,6 +3,7 @@
  * network) and the real SQLite store: chat round trip, tool permission -> approval -> decision, restart and resume.
  * Nothing here talks to Anthropic. It proves the wiring between daemon and lane, not the live SDK backend.
  */
+import { createMemorySecretStore } from '../src/secrets/store'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
@@ -58,7 +59,7 @@ async function rig(opts: RigOptions = {}): Promise<Rig> {
     globalDailyCapUsd: 10,
   })
   let lane!: SecretaryLaneImpl
-  const daemon = createDaemon({
+  const daemon = createDaemon({ secrets: createMemorySecretStore(),
     config: testConfig(dataDir, { dbFile: join(dataDir, 'app.db'), port: 7421 }),
     budget,
     lane: (ctx) => (lane = createSecretaryLane({ ...ctx, backend, tools: createMockToolBindings() }, opts.laneOptions)),

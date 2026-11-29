@@ -8,6 +8,8 @@ import type { FsLike } from '../src/hooks/projects'
 import { createProjectResolver } from '../src/hooks/projects'
 import type { Scheduler } from '../src/hooks/service'
 import type { FetchLike } from '../src/world/fetch'
+import { createMemorySecretStore, type SecretStore } from '../src/secrets/store'
+import type { DiscoveredConnector } from '@ai-assistant/agent-core'
 
 export const T0 = Date.parse('2026-11-02T10:00:00.000Z')
 
@@ -181,6 +183,10 @@ export interface TestDaemonOptions {
   keepDir?: boolean
   /** The World feature's outbound fetch. Default: one that refuses, so no test ever reaches the internet. */
   worldFetch?: FetchLike
+  /** Where the API key is kept. Default: a fresh memory store (tests never touch the real Credential Manager). */
+  secrets?: SecretStore
+  /** The connector discovery. Default: one that refuses (no test ever spawns claude). */
+  connectorsProbe?: () => Promise<DiscoveredConnector[]>
 }
 
 /** The default World fetch in tests: any call is a test bug (the feature is off unless a test turns it on). */
@@ -232,6 +238,8 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     ...(opts.scheduler ? { scheduler: opts.scheduler } : {}),
     ...(opts.projection ? { projection: opts.projection } : {}),
     world: { fetch: opts.worldFetch ?? refuseFetch },
+    secrets: opts.secrets ?? createMemorySecretStore(),
+    connectorsProbe: opts.connectorsProbe ?? (async () => { throw new Error('connector discovery disabled in tests') }),
   })
   const events: ServerEvent[] = []
   daemon.bus.subscribe((e) => void events.push(e))

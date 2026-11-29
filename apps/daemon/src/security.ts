@@ -15,7 +15,10 @@ import { z } from 'zod'
  *  - terminal proof: a second secret, per run and never persisted, that the terminal routes require besides the cookie
  *    (header X-Terminal-Proof). A cookie is scoped to the HOST, not the port, so another local server the user browses to
  *    (127.0.0.1:3000) receives it; the proof is never in a cookie: it travels in the FRAGMENT of the printed sign-in link,
- *    which no server ever sees, and the page keeps it in its own origin's storage (which no other port can read).
+ *    which no server ever sees, or in the JSON body of a successful password or passkey sign-in (src/auth), which only
+ *    the daemon's own page can read (no CORS), and the page keeps it in its own origin's storage.
+ *  - app password and passkeys (src/auth): a scrypt hash of the password and the public keys of registered passkeys,
+ *    in the same file. Neither is a secret that unlocks anything on its own.
  *
  * Secrets live in dataDir/secrets.json (mode 0600 where the OS honours it). On Windows that file is protected
  * only by the user profile ACLs; Windows Credential Manager (@napi-rs/keyring) is the planned upgrade.
@@ -80,12 +83,29 @@ export function hardenDbFiles(dbFile: string, platform: NodeJS.Platform = proces
 // ---------------------------------------------------------------- secrets file
 
 const StoredSession = z.object({ hash: z.string().length(64), createdAt: z.number(), expiresAt: z.number() })
+export const StoredPasskey = z.object({
+  /** The credential id (base64url). */
+  id: z.string().min(8).max(1400),
+  /** The COSE public key (base64url). */
+  publicKey: z.string().min(8).max(4000),
+  counter: z.number().int().nonnegative(),
+  transports: z.array(z.string().max(32)).max(8).optional(),
+  label: z.string().max(60),
+  createdAt: z.number(),
+  lastUsedAt: z.number().optional(),
+})
+export type StoredPasskey = z.infer<typeof StoredPasskey>
+
 const SecretsFile = z.object({
   version: z.literal(1),
   hookToken: z.string().min(32),
   /** Optional in the schema so a Phase 1 file still loads; createSecurity adds one on the first start that needs it. */
   stageToken: z.string().min(32).optional(),
   sessions: z.array(StoredSession).default([]),
+  /** The app password as a scrypt hash (src/auth/password.ts). Absent until the owner sets one. */
+  passwordHash: z.string().max(400).optional(),
+  /** Registered passkeys (Windows Hello and the like): public keys only. */
+  passkeys: z.array(StoredPasskey).max(20).optional(),
 })
 export type SecretsFile = z.infer<typeof SecretsFile>
 
@@ -186,6 +206,16 @@ export interface Security {
   verifyStageToken(authorization: string | undefined): boolean
   issueExchangeCode(): { code: string; expiresAt: number }
   exchange(code: string): ExchangeResult
+  /** A new browser session (after a verified password or passkey). Same storage and limits as the exchange. */
+  issueSession(): { token: string; maxAgeSec: number }
+  /** Is there a pending, unexpired one-time sign-in code (the console link)? */
+  exchangeCodePending(): boolean
+  passwordHash(): string | undefined
+  setPasswordHash(hash: string): void
+  passkeys(): StoredPasskey[]
+  addPasskey(p: StoredPasskey): void
+  updatePasskey(id: string, patch: { counter: number; lastUsedAt: number }): void
+  removePasskey(id: string): boolean
   setCookieHeader(token: string, maxAgeSec: number): string
   clearCookieHeader(): string
   parseSessionCookie(cookieHeader: string | undefined): string | undefined
@@ -275,7 +305,7 @@ export function createSecurity(opts: SecurityOptions): Security {
     const fresh = readSecretsFile(opts.dataDir)
     if (!fresh) return
     const had = secrets.sessions.map((x) => x.hash)
-    secrets = { ...secrets, hookToken: fresh.hookToken, ...(fresh.stageToken ? { stageToken: fresh.stageToken } : {}), sessions: fresh.sessions }
+    secrets = { ...secrets, hookToken: fresh.hookToken, ...(fresh.stageToken ? { stageToken: fresh.stageToken } : {}), sessions: fresh.sessions, passwordHash: fresh.passwordHash, passkeys: fresh.passkeys }
     if (had.some((h) => !fresh.sessions.some((x) => x.hash === h))) notifyRevoked()
   }
 
@@ -349,6 +379,12 @@ export function createSecurity(opts: SecurityOptions): Security {
       }
       active = null // single use
       failures = []
+      return { ok: true, ...security.issueSession() }
+    },
+
+    issueSession() {
+      refreshFromDisk()
+      const t = now()
       const token = newToken(32)
       issued.push(token)
       if (issued.length > MAX_ISSUED_LITERALS) issued.shift()
@@ -356,7 +392,43 @@ export function createSecurity(opts: SecurityOptions): Security {
       const sessions = [...secrets.sessions, { hash: sha256hex(token), createdAt: t, expiresAt: t + opts.sessionTtlMs }]
       secrets = { ...secrets, sessions: sessions.slice(-20) }
       save()
-      return { ok: true, token, maxAgeSec: Math.floor(opts.sessionTtlMs / 1000) }
+      return { token, maxAgeSec: Math.floor(opts.sessionTtlMs / 1000) }
+    },
+
+    exchangeCodePending: () => active !== null && active.expiresAt > now(),
+
+    passwordHash() {
+      refreshFromDisk()
+      return secrets.passwordHash
+    },
+    setPasswordHash(hash) {
+      refreshFromDisk()
+      secrets = { ...secrets, passwordHash: hash }
+      save()
+    },
+    passkeys() {
+      refreshFromDisk()
+      return [...(secrets.passkeys ?? [])]
+    },
+    addPasskey(pk) {
+      refreshFromDisk()
+      const list = (secrets.passkeys ?? []).filter((x) => x.id !== pk.id)
+      secrets = { ...secrets, passkeys: [...list, pk].slice(-20) }
+      save()
+    },
+    updatePasskey(id, patch) {
+      refreshFromDisk()
+      secrets = { ...secrets, passkeys: (secrets.passkeys ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) }
+      save()
+    },
+    removePasskey(id) {
+      refreshFromDisk()
+      const before = secrets.passkeys ?? []
+      const after = before.filter((x) => x.id !== id)
+      if (after.length === before.length) return false
+      secrets = { ...secrets, passkeys: after }
+      save()
+      return true
     },
 
     setCookieHeader(token, maxAgeSec) {

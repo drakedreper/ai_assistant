@@ -6,11 +6,11 @@ export function RangeStyles() {
     <style>{`
       .vibe-range { -webkit-appearance: none; appearance: none; width: 100%; height: 20px; background: transparent; cursor: pointer; margin: 0; }
       .vibe-range::-webkit-slider-runnable-track { height: 6px; border-radius: 999px;
-        background: linear-gradient(to right, var(--color-mira) var(--pct), rgb(255 255 255 / 0.1) var(--pct)); }
+        background: linear-gradient(to right, var(--color-mira) var(--pct), var(--color-line-strong) var(--pct)); }
       .vibe-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; margin-top: -5px; border-radius: 999px;
         background: var(--color-fg); border: 2px solid var(--color-mira); box-shadow: 0 1px 6px rgb(0 0 0 / 0.5); transition: transform .12s; }
       .vibe-range:hover::-webkit-slider-thumb { transform: scale(1.12); }
-      .vibe-range::-moz-range-track { height: 6px; border-radius: 999px; background: rgb(255 255 255 / 0.1); }
+      .vibe-range::-moz-range-track { height: 6px; border-radius: 999px; background: var(--color-line-strong); }
       .vibe-range::-moz-range-progress { height: 6px; border-radius: 999px; background: var(--color-mira); }
       .vibe-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 999px; background: var(--color-fg); border: 2px solid var(--color-mira); }
       .vibe-range:focus-visible { outline: 2px solid var(--color-mira); outline-offset: 4px; border-radius: 999px; }

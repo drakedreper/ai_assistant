@@ -25,7 +25,7 @@ function Row({ row }: { row: AccountRow }) {
   const { change } = row
   return (
     <li className="flex items-center gap-3 rounded-lg px-1.5 py-1">
-      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-white/5 text-muted">
+      <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-tint/5 text-muted">
         <Icon className="size-3.5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">

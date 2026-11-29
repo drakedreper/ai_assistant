@@ -68,7 +68,7 @@ function NoteRow({ note, depth, active, pending, onOpen }: { note: Note; depth: 
         style={{ paddingLeft: 8 + depth * 14, boxShadow: active ? `inset 2px 0 0 ${hex}` : undefined, background: active ? tint(hex, 0.12) : undefined }}
         className={cn(
           'group flex w-full cursor-pointer items-center gap-1.5 rounded-lg py-[5px] pr-2 text-left transition',
-          !active && 'hover:bg-white/5',
+          !active && 'hover:bg-tint/5',
         )}
       >
         <Icon className={cn('size-3.5 shrink-0', active ? 'text-fg' : 'text-faint group-hover:text-muted')} aria-hidden />
@@ -106,7 +106,7 @@ function Items({ items, depth, activePath, pending, onOpen }: { items: TreeItem[
               onClick={() => toggle(it.key)}
               aria-expanded={!collapsed[it.key]}
               style={{ paddingLeft: 6 + depth * 14 }}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg py-[5px] pr-2 text-left text-muted transition hover:bg-white/5 hover:text-fg"
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg py-[5px] pr-2 text-left text-muted transition hover:bg-tint/5 hover:text-fg"
             >
               <ChevronRight className={cn('size-3.5 shrink-0 text-faint transition-transform', !collapsed[it.key] && 'rotate-90')} aria-hidden />
               <span className="min-w-0 flex-1 truncate font-mono text-[12px]">{it.name}</span>
@@ -181,7 +181,7 @@ export function VaultTree({ index, activePath, pendingPaths, onOpen }: { index: 
                 onClick={() => toggle(meta.folder)}
                 aria-expanded={open}
                 title={meta.blurb}
-                className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-[5px] text-left transition hover:bg-white/5"
+                className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-[5px] text-left transition hover:bg-tint/5"
               >
                 <ChevronRight className={cn('size-3.5 shrink-0 text-faint transition-transform', open && 'rotate-90')} aria-hidden />
                 <LayerDot layer={lk} size={9} />
@@ -208,7 +208,7 @@ export function VaultTree({ index, activePath, pendingPaths, onOpen }: { index: 
               type="button"
               onClick={() => toggle('secondbrain')}
               aria-expanded={!collapsed.secondbrain}
-              className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-1 py-[5px] text-left transition hover:bg-white/5"
+              className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg px-1 py-[5px] text-left transition hover:bg-tint/5"
             >
               <ChevronRight className={cn('size-3.5 shrink-0 text-faint transition-transform', !collapsed.secondbrain && 'rotate-90')} aria-hidden />
               <Link2 className="size-3.5 shrink-0 text-muted" aria-hidden />

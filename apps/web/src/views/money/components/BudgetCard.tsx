@@ -118,7 +118,7 @@ export function BudgetCard({ budget, categories, className }: { budget: BudgetLi
           ))}
         </ul>
         <div className="mt-auto pt-4">
-          <div className="rounded-xl border border-line bg-white/[0.025] px-3 py-2.5">
+          <div className="rounded-xl border border-line bg-tint/[0.025] px-3 py-2.5">
             <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1" data-sensitive>
               <span className="text-[12px] text-muted">
                 <span className="text-[15px] font-semibold text-fg tabular-nums">{fmtWhole(totals.actual)}</span> of {fmtWhole(totals.planned)} planned

@@ -105,7 +105,7 @@ function Preview({ className }: { className?: string }) {
         {lines.map((l) => (
           <li key={l.id}>
             <div className="mb-1 text-[11px] text-faint">{l.label}</div>
-            <div className="rounded-2xl rounded-tl-md border border-line bg-white/[0.05] px-3 py-2 text-[13px] leading-relaxed text-fg">{l.text}</div>
+            <div className="rounded-2xl rounded-tl-md border border-line bg-tint/[0.05] px-3 py-2 text-[13px] leading-relaxed text-fg">{l.text}</div>
           </li>
         ))}
       </ul>
@@ -129,7 +129,7 @@ function Boundaries() {
     <Panel title="Boundaries" subtitle="Plain-language rules she always follows" icon={Lock}>
       <ul className="flex flex-col gap-1.5">
         {LOCKED_BOUNDARIES.map((b) => (
-          <li key={b} className="flex items-start gap-2.5 rounded-lg border border-line bg-white/[0.025] px-3 py-2">
+          <li key={b} className="flex items-start gap-2.5 rounded-lg border border-line bg-tint/[0.025] px-3 py-2">
             <Lock className="mt-0.5 size-3.5 shrink-0 text-faint" aria-hidden />
             <span className="flex-1 text-[13px] text-fg">{b}</span>
             <Badge title="Shipped as a default. It cannot be removed.">Locked default</Badge>
@@ -181,7 +181,7 @@ function QuietAndVoice() {
                 type="time"
                 value={quietHours[k]}
                 onChange={(e) => e.target.value && void api.updatePersona({ quietHours: { ...quietHours, [k]: e.target.value } })}
-                className={cn(INPUT_CLS, '[color-scheme:dark] tabular-nums')}
+                className={cn(INPUT_CLS, 'tabular-nums')}
               />
             </label>
           ))}

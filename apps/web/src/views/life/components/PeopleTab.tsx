@@ -59,7 +59,7 @@ export function PeopleTab() {
             {coming.map((c) => (
               <li
                 key={c.id}
-                className="flex w-[200px] shrink-0 items-center gap-2.5 rounded-xl border border-line bg-white/[0.03] px-3 py-2"
+                className="flex w-[200px] shrink-0 items-center gap-2.5 rounded-xl border border-line bg-tint/[0.03] px-3 py-2"
               >
                 <span
                   className={cn('grid size-8 shrink-0 place-items-center rounded-full', c.kind === 'birthday' ? 'bg-mira/15 text-mira' : 'bg-life/15 text-life')}
@@ -92,7 +92,7 @@ export function PeopleTab() {
         ) : (
           <ul className="grid gap-2 @3xl/life:grid-cols-2">
             {nudges.map((n) => (
-              <li key={n.id} className="flex gap-3 rounded-xl border border-line bg-white/[0.03] p-3">
+              <li key={n.id} className="flex gap-3 rounded-xl border border-line bg-tint/[0.03] p-3">
                 <Initials name={n.contact.name.replace(/\s*\(.*\)/, '')} className="size-9" />
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] leading-snug text-fg">{n.text}</p>

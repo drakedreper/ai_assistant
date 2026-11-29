@@ -34,11 +34,11 @@ export function formatBanner(i: BannerInfo): string[] {
   if (i.backend === 'fake') {
     lines.push(
       '  Backend     FAKE: scripted replies, zero tokens, no network. Nothing here talks to Claude.',
-      '              Set CLAUDE_BACKEND=sdk (and ANTHROPIC_API_KEY) for the real thing.',
+      '              Switch to real Claude in Settings, Claude connection (or set CLAUDE_BACKEND=sdk).',
     )
   } else {
-    lines.push(`  Backend     sdk (auth mode: ${i.authMode}${i.authMode === 'api-key' ? `, API key ${i.apiKeyPresent ? 'set' : 'NOT SET'}` : ''})`)
-    if (i.authMode === 'api-key' && !i.apiKeyPresent) lines.push('              WARNING: ANTHROPIC_API_KEY is not set, the chat lane will fail to start.')
+    lines.push(`  Backend     real Claude (${i.authMode === 'local-login' ? 'your subscription login' : `API key ${i.apiKeyPresent ? 'set' : 'NOT SET'}`})`)
+    if (i.authMode === 'api-key' && !i.apiKeyPresent) lines.push('              WARNING: no API key. Add one in Settings, Claude connection, or set ANTHROPIC_API_KEY.')
   }
   if (i.demo) lines.push('  Demo mode   fixture sessions, tasks and approvals are loaded (demo.db, disposable)')
   if (!i.webBuilt) lines.push('  Web UI      not built (pnpm --filter @ai-assistant/web build), or use the Vite dev server')

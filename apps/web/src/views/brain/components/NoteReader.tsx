@@ -50,7 +50,7 @@ function PropertiesPanel({ note, now, justUpdated }: { note: Note; now: Date; ju
   const review = note.reviewAfter
   const days = review ? Math.round((new Date(`${review}T00:00:00`).getTime() - now.getTime()) / 86_400_000) : null
   return (
-    <section aria-label="Properties" className="rounded-xl border border-line bg-white/[0.025]">
+    <section aria-label="Properties" className="rounded-xl border border-line bg-tint/[0.025]">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -122,7 +122,7 @@ function PropertiesPanel({ note, now, justUpdated }: { note: Note; now: Date; ju
               <span className="text-[12px] text-faint">none</span>
             ) : (
               note.tags.map((t) => (
-                <span key={t} className="inline-flex items-center gap-0.5 rounded-md bg-white/6 px-1.5 py-0.5 text-[11px] leading-4 text-muted">
+                <span key={t} className="inline-flex items-center gap-0.5 rounded-md bg-tint/6 px-1.5 py-0.5 text-[11px] leading-4 text-muted">
                   <Tag className="size-2.5 text-faint" aria-hidden />
                   {t}
                 </span>
@@ -141,7 +141,7 @@ function Banner({ tone, icon, children, action, dashed }: { tone: 'brain' | 'mir
     mira: 'border-mira/30 bg-mira/8 text-mira',
     money: 'border-money/30 bg-money/8 text-money',
     ok: 'border-ok/30 bg-ok/8 text-ok',
-    neutral: 'border-line-strong bg-white/4 text-muted',
+    neutral: 'border-line-strong bg-tint/4 text-muted',
   }[tone]
   return (
     <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl border px-3.5 py-2.5', dashed && 'border-dashed', cls)}>
@@ -157,7 +157,7 @@ function SourceView({ text }: { text: string }) {
   const lines = text.split('\n')
   let fm = 0
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-black/30 py-2.5">
+    <div className="overflow-x-auto rounded-xl border border-line bg-sink/30 py-2.5">
       <pre className="min-w-max font-mono text-[12px] leading-[1.7]" aria-label="Markdown source">
         {lines.map((line, i) => {
           const isFence = line === '---'

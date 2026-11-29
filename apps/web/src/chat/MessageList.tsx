@@ -25,7 +25,7 @@ function TypingBubble() {
   return (
     <div className="mt-3 flex gap-2" role="status" aria-label="Mira is thinking">
       <MiraDisc size={24} className="mt-0.5" />
-      <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-white/[0.045] px-3.5 py-3">
+      <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-tint/[0.045] px-3.5 py-3">
         {[0, 1, 2].map((i) => (
           <span
             key={i}

@@ -108,7 +108,7 @@ describe('GET /api/snapshot', () => {
     const noKey = await daemon({ config: { backend: 'sdk' } })
     s = await snapshot(noKey)
     expect(s.settings.integrations.find((i) => i.id === 'int-claude')?.state).toBe('needs_auth')
-    expect(s.settings.integrations.find((i) => i.id === 'int-claude')?.detail).toMatch(/ANTHROPIC_API_KEY/)
+    expect(s.settings.integrations.find((i) => i.id === 'int-claude')?.detail).toMatch(/No API key/)
 
     noKey.lane.state = 'error'
     noKey.lane.error = 'spawn failed'

@@ -59,7 +59,7 @@ function ParamSlider({ def, value, onCommit, disabled }: { def: MorphParam; valu
           onBlur={() => {
             if (text !== fmt(value)) void commit(Number(text))
           }}
-          className="h-6 w-[72px] rounded-md border border-line-strong bg-black/25 px-1.5 text-right text-[12px] text-fg tabular-nums focus:border-mira/60 focus:outline-none"
+          className="h-6 w-[72px] rounded-md border border-line-strong bg-sink/25 px-1.5 text-right text-[12px] text-fg tabular-nums focus:border-mira/60 focus:outline-none"
         />
       </div>
       <input
@@ -131,7 +131,7 @@ export function AppearancePanel({ snap, character }: { snap: StageSnapshot; char
       )}
       <div className="mt-3 flex flex-col gap-2">
         {groups.map(({ g, items }) => (
-          <details key={g} open={g === 'body'} className="rounded-xl border border-line bg-black/15 px-3 py-2">
+          <details key={g} open={g === 'body'} className="rounded-xl border border-line bg-sink/15 px-3 py-2">
             <summary className="flex cursor-pointer items-center gap-2 text-[13px] font-semibold text-fg">
               {g === 'skin' || g === 'hair' || g === 'makeup' ? <Palette className="size-3.5 text-faint" aria-hidden /> : null}
               {GROUP_LABEL[g] ?? g}

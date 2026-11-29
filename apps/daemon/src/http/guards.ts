@@ -6,9 +6,13 @@ import type { Security, Verdict } from '../security'
 export type RouteClass = 'hook' | 'exchange' | 'browser' | 'static'
 
 /** Which authentication regime a path falls under. */
+const OPEN_AUTH_ROUTES: ReadonlySet<string> = new Set([DaemonRoutes.authExchange, DaemonRoutes.authState, DaemonRoutes.authLogin, DaemonRoutes.passkeyLoginOptions, DaemonRoutes.passkeyLoginVerify])
+
 export function classify(path: string): RouteClass {
   if (path === '/hooks' || path.startsWith('/hooks/')) return 'hook'
-  if (path === DaemonRoutes.authExchange) return 'exchange'
+  // Open (no cookie): the one-time code exchange and the sign-in routes. Host and Origin are still checked, and a POST needs
+  // the daemon's own Origin and a JSON body, so another site cannot sign anyone in or probe passwords.
+  if (OPEN_AUTH_ROUTES.has(path)) return 'exchange'
   if (path === '/api' || path.startsWith('/api/') || path === DaemonRoutes.ws) return 'browser'
   // A plain HTTP request to a terminal socket path needs the cookie like any browser route (the real upgrade is
   // checked in src/terminal/ws.ts, which never goes through this middleware).

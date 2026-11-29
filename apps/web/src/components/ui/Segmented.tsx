@@ -18,7 +18,7 @@ export function Segmented<T extends string>({
   ariaLabel?: string
 }) {
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex rounded-lg border border-line bg-white/4 p-0.5', className)}>
+    <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex rounded-lg border border-line bg-tint/4 p-0.5', className)}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -30,7 +30,7 @@ export function Segmented<T extends string>({
           className={cn(
             'cursor-pointer rounded-md font-medium transition',
             size === 'xs' ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs',
-            o.value === value ? 'bg-white/12 text-fg shadow-sm' : 'text-muted hover:text-fg',
+            o.value === value ? 'bg-tint/12 text-fg shadow-sm' : 'text-muted hover:text-fg',
           )}
         >
           {o.label}

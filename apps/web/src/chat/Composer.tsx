@@ -21,7 +21,7 @@ export function MicButton({ className, size = 'md' }: { className?: string; size
       className={cn(
         'grid shrink-0 cursor-pointer place-items-center rounded-lg transition',
         size === 'md' ? 'size-8' : 'size-7',
-        micOn ? 'bg-mira/20 text-mira ring-1 ring-mira/50' : 'text-muted hover:bg-white/8 hover:text-fg',
+        micOn ? 'bg-mira/20 text-mira ring-1 ring-mira/50' : 'text-muted hover:bg-tint/8 hover:text-fg',
         className,
       )}
     >
@@ -41,7 +41,7 @@ export function ActionButton({ canSend, onSend, size = 'md' }: { canSend: boolea
         onClick={() => void stopReply()}
         aria-label="Stop reply"
         title="Stop her reply"
-        className={cn('grid shrink-0 cursor-pointer place-items-center rounded-lg border border-line-strong bg-white/10 text-fg transition hover:bg-white/16', dim)}
+        className={cn('grid shrink-0 cursor-pointer place-items-center rounded-lg border border-line-strong bg-tint/10 text-fg transition hover:bg-tint/16', dim)}
       >
         <Square className="size-3 fill-current" />
       </button>
@@ -97,7 +97,7 @@ export function Composer({ compact, className }: { compact?: boolean; className?
   }
 
   return (
-    <div className={cn('flex items-end gap-1 rounded-xl border border-line-strong bg-black/25 p-1 transition focus-within:border-mira/50 focus-within:ring-1 focus-within:ring-mira/30', className)}>
+    <div className={cn('flex items-end gap-1 rounded-xl border border-line-strong bg-sink/25 p-1 transition focus-within:border-mira/50 focus-within:ring-1 focus-within:ring-mira/30', className)}>
       <MicButton />
       {micOn ? (
         <ListeningStrip compact={compact} />
@@ -131,7 +131,7 @@ export function MiniInput() {
   }
   return (
     <form
-      className="flex items-center gap-1 rounded-xl border border-line-strong bg-black/25 p-0.5 focus-within:border-mira/50"
+      className="flex items-center gap-1 rounded-xl border border-line-strong bg-sink/25 p-0.5 focus-within:border-mira/50"
       onSubmit={(e) => {
         e.preventDefault()
         submit()
@@ -164,7 +164,7 @@ export function SuggestionChips({ className }: { className?: string }) {
           key={s}
           type="button"
           onClick={() => void sendMessage(s)}
-          className="shrink-0 cursor-pointer rounded-full border border-line bg-white/[0.04] px-2.5 py-1 text-[11.5px] whitespace-nowrap text-muted transition hover:border-mira/40 hover:bg-mira/10 hover:text-fg"
+          className="shrink-0 cursor-pointer rounded-full border border-line bg-tint/[0.04] px-2.5 py-1 text-[11.5px] whitespace-nowrap text-muted transition hover:border-mira/40 hover:bg-mira/10 hover:text-fg"
         >
           {s}
         </button>

@@ -127,7 +127,7 @@ export function Briefing() {
           {visible.map((n, i) => (
             <li key={n.id}>
               {i === firstLow && firstLow > 0 && (
-                <div className="flex items-center gap-2 bg-white/[0.03] px-4 py-1.5 text-[11px] text-faint">
+                <div className="flex items-center gap-2 bg-tint/[0.03] px-4 py-1.5 text-[11px] text-faint">
                   <span className="h-px flex-1 bg-line" />
                   Low match: filed, not pushed
                   <span className="h-px flex-1 bg-line" />
@@ -159,7 +159,7 @@ function Ring({ score }: { score: number }) {
   return (
     <div className="flex w-11 shrink-0 flex-col items-center gap-0.5" role="meter" aria-label="Relevance to you" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
-        <circle cx="20" cy="20" r={r} fill="none" stroke="rgb(255 255 255 / 0.09)" strokeWidth="3.5" />
+        <circle cx="20" cy="20" r={r} fill="none" stroke="var(--color-line)" strokeWidth="3.5" />
         <circle
           cx="20"
           cy="20"
@@ -225,7 +225,7 @@ function NewsRow({ n, now }: { n: NewsItem; now: Date }) {
             </p>
           ))}
 
-        <div className={cn('mt-2.5 rounded-lg border px-3 py-2', low ? 'border-line bg-white/[0.02]' : 'border-brain/20 bg-brain/[0.06]')}>
+        <div className={cn('mt-2.5 rounded-lg border px-3 py-2', low ? 'border-line bg-tint/[0.02]' : 'border-brain/20 bg-brain/[0.06]')}>
           <div className={cn('text-[11px] font-medium tracking-wide uppercase', low ? 'text-faint' : 'text-brain')}>Why this matters to you</div>
           <p className="mt-0.5 text-[12px] leading-snug text-fg/90">{n.relevance.why}</p>
           {n.relevance.note && (

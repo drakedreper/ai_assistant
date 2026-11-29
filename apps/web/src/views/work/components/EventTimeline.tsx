@@ -30,7 +30,7 @@ function Row({ ev, session, now, last }: { ev: AgentEvent; session: Session; now
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge tone={hookTone(ev.hookEvent)} className="font-mono">{ev.hookEvent}</Badge>
-          {ev.toolName && <code className="rounded bg-white/8 px-1.5 py-px font-mono text-[11px] text-fg">{ev.toolName}</code>}
+          {ev.toolName && <code className="rounded bg-tint/8 px-1.5 py-px font-mono text-[11px] text-fg">{ev.toolName}</code>}
           {agent && <span className="rounded border border-line px-1.5 text-[11px] text-muted" title={agent.description}>{agent.type}</span>}
           <time dateTime={ev.ts} title={fullTime(ev.ts)} className="ml-auto shrink-0 text-[11px] text-faint tabular-nums">
             {rel(ev.ts, now)}

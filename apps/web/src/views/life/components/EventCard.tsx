@@ -96,7 +96,7 @@ export function EventCard({
               <dt className="mt-0.5 text-faint"><Users className="size-3.5" aria-label="Attendees" /></dt>
               <dd className="flex flex-wrap gap-1.5">
                 {event.attendees.map((a) => (
-                  <span key={a} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white/4 py-0.5 pr-2 pl-0.5 text-[12px] text-fg">
+                  <span key={a} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-tint/4 py-0.5 pr-2 pl-0.5 text-[12px] text-fg">
                     <Initials name={a.replace(/\s*\(.*\)/, '')} className="size-5 text-[11px]" />
                     {a}
                   </span>

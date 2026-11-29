@@ -209,10 +209,13 @@ function buildWeb(outDir) {
   if (process.env.SKIP_BUILD && process.env.WEB_DIST) return path.resolve(process.env.WEB_DIST)
   log('building apps/web into a temp folder (the shared apps/web/dist is not touched)')
   // The package binaries (a shell shim on Windows, so through the shell there); `pnpm build` itself would write apps/web/dist.
-  const bin = (name) => path.join(webDir, 'node_modules', '.bin', WIN ? `${name}.cmd` : name)
+  // With shell: true (needed for .cmd files on Windows) Node joins the command and its arguments unquoted, so a path with a
+  // space (a clone in "D:/Athena 12") split into two words: quote both on Windows.
+  const q = (s) => (WIN && / /.test(s) ? `"${s}"` : s)
+  const bin = (name) => q(path.join(webDir, 'node_modules', '.bin', WIN ? `${name}.cmd` : name))
   const typecheck = spawnSync(bin('tsc'), ['-p', 'tsconfig.json'], { cwd: webDir, stdio: 'inherit', shell: WIN })
   if (typecheck.status !== 0) throw new Error('the web typecheck failed')
-  const r = spawnSync(bin('vite'), ['build', '--outDir', outDir, '--emptyOutDir'], { cwd: webDir, stdio: VERBOSE ? 'inherit' : 'ignore', shell: WIN })
+  const r = spawnSync(bin('vite'), ['build', '--outDir', q(outDir), '--emptyOutDir'], { cwd: webDir, stdio: VERBOSE ? 'inherit' : 'ignore', shell: WIN })
   if (r.status !== 0) throw new Error('the web build failed (run with E2E_VERBOSE=1 to see why)')
   return outDir
 }

@@ -48,7 +48,7 @@ export function AgendaCard() {
             const current = new Date(e.start) <= now && new Date(e.end) > now
             const next = e.id === nextId
             return (
-              <li key={e.id} className={cn('flex gap-3 rounded-lg px-2 py-1.5', (current || next) && 'bg-white/[0.04]')}>
+              <li key={e.id} className={cn('flex gap-3 rounded-lg px-2 py-1.5', (current || next) && 'bg-tint/[0.04]')}>
                 <div className="w-11 shrink-0 pt-0.5 text-right text-[12px] text-muted tabular-nums">{fmtTime(e.start)}</div>
                 <span className={cn('mt-1.5 size-2 shrink-0 rounded-full', CAL_DOT[e.calendar] ?? 'bg-faint')} />
                 <div className="min-w-0 flex-1">

@@ -17,11 +17,13 @@ import type {
   UsageBlock,
   WorldSettings,
   WorldSnapshot,
+  ConnectorsSnapshot,
 } from '@ai-assistant/shared'
 import { buildSnapshot, dateOnly } from '@ai-assistant/shared/fixtures'
 import { SDK_VERSION, type DaemonConfig } from './config'
 import type { EventBus } from './bus'
 import type { Store } from './store'
+import type { ClaudeSettings } from './claude/settings'
 
 /** Lane model defaults (the mockup's numbers). Only the Secretary lane exists in Phase 1. */
 export const LANE_DEFAULTS: Record<LaneId, { model: string; effort: 'low' | 'medium' | 'high'; enabled: boolean }> = {
@@ -89,6 +91,12 @@ export interface SnapshotDeps {
   stage?: () => StageSnapshotSource | undefined
   /** Live weather and news (off until the user turns them on). Absent: World is all sample data. */
   world?: () => WorldSnapshotSource | undefined
+  /** The backend choice and the API key (environment first, then Settings). Absent in older tests: the config decides. */
+  claude?: ClaudeSettings
+  /** claude.ai connectors for chat. */
+  connectors?: () => { snapshot(): ConnectorsSnapshot } | undefined
+  /** Sign-in state for Settings (password set, passkey labels). */
+  auth?: () => SettingsSnapshot['auth']
 }
 
 function addInto(into: Record<string, number>, from: Record<string, number>): void {
@@ -117,17 +125,27 @@ export class SnapshotBuilder {
     return stored === 'api-key' || stored === 'local-login' ? stored : this.deps.config.authMode
   }
 
+  /** Which backend answers now: the stand-in or real Claude. */
+  backend(): 'fake' | 'sdk' {
+    return this.deps.claude?.backend() ?? this.deps.config.backend
+  }
+
+  private apiKeySet(): boolean {
+    return this.deps.claude ? this.deps.claude.apiKeyInfo().set : Boolean(this.deps.config.apiKey)
+  }
+
   laneStatus(): LaneStatus {
-    return this.deps.lane()?.status() ?? { state: 'starting', backend: this.deps.config.backend }
+    return this.deps.lane()?.status() ?? { state: 'starting', backend: this.backend() }
   }
 
   /** The real Claude connection: mode, lane health and budgets. */
   claude(): ClaudeConnection {
     const { config } = this.deps
+    const backend = this.backend()
     const st = this.laneStatus()
     const budget = this.deps.budget.status()
     const status: ClaudeConnection['status'] =
-      st.state === 'error' || st.state === 'stopped' ? 'disconnected' : st.state === 'starting' || config.backend === 'fake' ? 'degraded' : 'connected'
+      st.state === 'error' || st.state === 'stopped' ? 'disconnected' : st.state === 'starting' || backend === 'fake' ? 'degraded' : 'connected'
     const lanes = (Object.keys(LANE_DEFAULTS) as LaneId[]).map((id) => {
       const b = budget.lanes.find((l) => l.lane === id)
       const d = LANE_DEFAULTS[id]
@@ -144,32 +162,35 @@ export class SnapshotBuilder {
       mode: this.claudeMode(),
       status,
       daemon: 'online',
-      sdkVersion: config.backend === 'sdk' ? SDK_VERSION : 'fake (no SDK)',
+      sdkVersion: backend === 'sdk' ? SDK_VERSION : 'fake (no SDK)',
       lanes,
       globalDailyCapUsd: budget.globalDailyCapUsd,
+      backend,
+      backendLocked: config.backendFromEnv,
+      ...(this.deps.claude ? { apiKey: this.deps.claude.apiKeyInfo() } : {}),
+      ...(config.claudeExecutable ? { claudeExecutable: config.claudeExecutable } : {}),
     }
   }
 
   private claudeIntegration(): IntegrationStatus {
-    const { config } = this.deps
     const st = this.laneStatus()
-    if (config.backend === 'fake') {
+    if (this.backend() === 'fake') {
       return {
         id: 'int-claude',
-        name: 'Claude (fake backend)',
+        name: 'Claude (zero-token stand-in)',
         kind: 'claude',
         state: 'mock',
-        detail: 'Scripted zero-token replies. Set CLAUDE_BACKEND=sdk for real Claude.',
+        detail: 'Scripted replies. Switch to real Claude in Settings, Claude connection.',
         dataLeaves: 'Nothing: the fake backend never leaves this PC',
       }
     }
-    const needsKey = this.claudeMode() === 'api-key' && !config.apiKey
+    const needsKey = this.claudeMode() === 'api-key' && !this.apiKeySet()
     return {
       id: 'int-claude',
-      name: 'Claude (Agent SDK)',
+      name: this.claudeMode() === 'local-login' ? 'Claude (your subscription)' : 'Claude (API key)',
       kind: 'claude',
       state: needsKey ? 'needs_auth' : st.state === 'error' || st.state === 'stopped' ? 'off' : 'connected',
-      detail: needsKey ? 'ANTHROPIC_API_KEY is not set' : st.error ? `Lane error: ${st.error.slice(0, 120)}` : `Secretary lane ${st.state}`,
+      detail: needsKey ? 'No API key: add one in Settings, Claude connection' : st.error ? `Lane error: ${st.error.slice(0, 120)}` : `Secretary lane ${st.state}`,
       dataLeaves: 'Chat text, retrieved note snippets and tool results go to Anthropic',
     }
   }
@@ -200,6 +221,8 @@ export class SnapshotBuilder {
       claude: this.claude(),
       integrations: world ? world.integrations(integrations) : integrations,
       ...(world ? { world: world.settings() } : {}),
+      ...(this.deps.connectors?.() ? { connectors: this.deps.connectors()!.snapshot() } : {}),
+      ...(this.deps.auth ? { auth: this.deps.auth() } : {}),
       trustRules: this.trustRules(fx.settings.trustRules),
       audit,
       privacy: fx.settings.privacy,

@@ -73,7 +73,7 @@ export function AuditSection() {
                   const Icon = actor.icon
                   const out = OUTCOME[a.outcome]
                   return (
-                    <tr key={a.id} className="align-top hover:bg-white/[0.025]">
+                    <tr key={a.id} className="align-top hover:bg-tint/[0.025]">
                       <td className="px-4 py-2.5 whitespace-nowrap" title={new Date(a.at).toLocaleString()}>
                         <div className="text-[12px] text-fg tabular-nums">{timeAgo(a.at, now)}</div>
                         <div className="text-[11px] text-faint tabular-nums">{fmtTime(a.at)}</div>

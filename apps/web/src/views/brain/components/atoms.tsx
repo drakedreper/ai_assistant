@@ -28,7 +28,7 @@ export function ImportanceDots({ value, className }: { value: number; className?
   return (
     <span className={cn('inline-flex items-center gap-[3px]', className)} role="img" aria-label={`Importance ${value} of 5`}>
       {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={cn('size-1.5 rounded-full', i <= value ? 'bg-brain' : 'bg-white/14')} />
+        <span key={i} className={cn('size-1.5 rounded-full', i <= value ? 'bg-brain' : 'bg-tint/14')} />
       ))}
     </span>
   )
@@ -96,7 +96,7 @@ export function CommitChip({ sha, title }: { sha: string; title?: string }) {
   return (
     <span
       title={title ?? `git commit ${sha}. Revert it to undo this change.`}
-      className="inline-flex items-center gap-1 rounded-md border border-line bg-white/4 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-muted"
+      className="inline-flex items-center gap-1 rounded-md border border-line bg-tint/4 px-1.5 py-0.5 font-mono text-[11px] leading-4 text-muted"
     >
       <GitCommitHorizontal className="size-3" aria-hidden />
       {sha}
