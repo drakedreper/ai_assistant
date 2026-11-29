@@ -177,20 +177,29 @@ export class CommsService {
       let events = prev?.events ?? []
       let attendeeEmails = prev?.attendeeEmails ?? {}
       let calAt = prev?.calAt
+      let calError: string | undefined
       const calDue = force || !calAt || now.getTime() - Date.parse(calAt) >= this.calMs
       if (calDue) {
         const from = new Date(now.getTime() - 86_400_000)
         const to = new Date(now.getTime() + 14 * 86_400_000)
-        const cal = await this.withToken(p, (t) => (p === 'google' ? syncGoogleCalendar(this.d.fetch, t, from, to) : syncOutlookCalendar(this.d.fetch, t, from, to)))
-        events = cal.events
-        attendeeEmails = cal.attendeeEmails
-        calAt = now.toISOString()
+        try {
+          const cal = await this.withToken(p, (t) => (p === 'google' ? syncGoogleCalendar(this.d.fetch, t, from, to) : syncOutlookCalendar(this.d.fetch, t, from, to)))
+          events = cal.events
+          attendeeEmails = cal.attendeeEmails
+          calAt = now.toISOString()
+        } catch (err) {
+          // The mail stays: a calendar that cannot be read (its API switched off, say) is reported, not fatal.
+          if (err instanceof NeedsSignIn) throw err
+          calError = `Calendar not synced: ${err instanceof Error ? err.message.slice(0, 200) : 'unknown error'}`
+          this.d.log.warn('calendar sync failed', { provider: p, error: calError })
+        }
       }
       if (superseded()) return
       const fresh = this.cache()
       fresh[p] = { me, threads, events, attendeeEmails, mailAt: now.toISOString(), ...(calAt ? { calAt } : {}) }
       fresh.errors = { ...fresh.errors }
-      delete fresh.errors[p]
+      if (calError) fresh.errors[p] = calError
+      else delete fresh.errors[p]
       this.saveCache(fresh)
     } catch (err) {
       // A refresh the provider refused forgets the token itself (and bumps the generation): that is recorded below.

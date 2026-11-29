@@ -27,6 +27,7 @@ What the app does with them:
    - **Branding**: app name (for example `Mira`), your email as the support and developer contact. No logo, no domains.
    - **Audience**: user type **External**. Under test users, add your own Gmail address.
    - Then press **Publish app** so the status is **In production**. While an app is in "Testing", Google expires its sign-ins after 7 days and you would have to sign in again every week. An unverified app in production is fine for personal use: Google shows a warning on the consent screen (step 6) and allows up to 100 users.
+   - The new Google Auth Platform (seen 2026-11-29) keeps **Publish app** greyed out until **Branding** has an app home page and a privacy policy link, both on an authorized domain you own (a GitHub Pages address such as `yourname.github.io` works). Without them, stay in Testing: everything works, you just sign in again every 7 days.
    - **Data access** (optional): you may add the three scopes above; the app asks for them at sign-in anyway.
 4. **Clients** (older consoles: **Credentials, Create credentials, OAuth client ID**): **Create client**, application type **Desktop app**, any name. Copy the **Client ID** and the **Client secret** at once; newer consoles show the secret only when the client is created (download the JSON if offered, then delete the file once the secret is in the app).
    - A Desktop app client needs no redirect address: Google accepts the loopback address the app uses (`http://127.0.0.1:7421/oauth/google/callback`) without registration.
@@ -80,5 +81,7 @@ Changing the client ID in Settings forgets the old tokens too.
 | "Google did not grant every permission this app needs" | A permission box was left unticked on Google's consent screen. Sign in again and tick every box (the app refuses a partial grant and revokes it). |
 | "This Google sign-in carries more permissions than this app asks for" | This client id was given other permissions before (for example in another app). Remove the app at <https://myaccount.google.com/connections>, then sign in again. |
 | The row says **Ready to sign in** again after about a week (Google) | The app is still in "Testing" at Google. Publish it (step 3) and sign in again. |
+| "The Gmail API is not enabled in your Google Cloud project" | Step 2 was skipped for Gmail. Enable the Gmail API in the same project as the client, wait a minute, then press **Sync now** on the Communication tab. |
+| "Calendar not synced: The Google Calendar API is not enabled ..." | Mail works; only the calendar is missing. Enable the Google Calendar API in the same project (step 2) and press **Sync now**, or leave it off if you only want mail. |
 | **Sync problem** on the row | The last sync failed (network, Google or Microsoft down, a permission removed). The last good data stays; the next sync retries. If the provider withdrew the sign-in, the row asks you to sign in again. |
 | The sign-in window does not open | The browser blocked the pop-up. Allow pop-ups for the app's address and press Sign in again. |

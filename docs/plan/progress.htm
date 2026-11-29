@@ -38,6 +38,8 @@
   .b-active { color: var(--comms); background: rgb(14 116 144 / 0.1); }
   .b-next { color: var(--world); background: rgb(29 78 216 / 0.08); }
   .b-planned { color: var(--muted); background: var(--tint2); }
+  .b-parked { color: var(--faint); background: transparent; border: 1px dashed var(--line-strong); }
+  .phase.parked { opacity: 0.6; }
   .b-you { color: var(--warn); background: rgb(180 83 9 / 0.1); }
 
   /* bars */
@@ -93,61 +95,264 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T21:12:00+01:00",
+  "updated": "2026-11-29T21:53:31+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 2,
-    "title": "Final verification of Phase 2, then commit and push",
+    "title": "Phase 2 is committed. Next: your Google and Microsoft registrations, then a real sign-in test. Atlas integration parked.",
     "steps": [
-      { "t": "Gmail and Google Calendar: sign-in (PKCE), sync, threads on demand, drafts", "s": "done" },
-      { "t": "Outlook.com mail and calendar through Microsoft Graph", "s": "done" },
-      { "t": "Communication tab: prioritised inbox, overview, filters, thread pane, quick links, VIPs", "s": "done" },
-      { "t": "Settings: mail and calendar accounts panel", "s": "done" },
-      { "t": "Browser check on your PC, light and dark: 4 issues found and fixed", "s": "done" },
-      { "t": "Her mail and calendar tools say \"not available yet\" once a real mailbox is connected", "s": "done" },
-      { "t": "Independent security review: 6 findings fixed, 13 of 13 mutation checks caught", "s": "done" },
-      { "t": "Setup guide (docs/ACCOUNTS-SETUP.md), privacy map, READMEs", "s": "done" },
-      { "t": "Full verification run (typecheck, all tests, build, browser checks)", "s": "active", "min": 12 },
-      { "t": "Commit and push Phase 2", "s": "todo", "min": 5 },
-      { "t": "You: create the Google Cloud client and the Azure registration (I guide you)", "s": "you", "min": 30 },
-      { "t": "Real sign-in test with your Gmail and Outlook.com", "s": "todo", "min": 15 }
+      {
+        "t": "Gmail and Google Calendar: sign-in (PKCE), sync, threads on demand, drafts",
+        "s": "done"
+      },
+      {
+        "t": "Outlook.com mail and calendar through Microsoft Graph",
+        "s": "done"
+      },
+      {
+        "t": "Communication tab: prioritised inbox, overview, filters, thread pane, quick links, VIPs",
+        "s": "done"
+      },
+      {
+        "t": "Settings: mail and calendar accounts panel",
+        "s": "done"
+      },
+      {
+        "t": "Browser check on your PC, light and dark: 4 issues found and fixed",
+        "s": "done"
+      },
+      {
+        "t": "Her mail and calendar tools say \"not available yet\" once a real mailbox is connected",
+        "s": "done"
+      },
+      {
+        "t": "Independent security review: 6 findings fixed, 13 of 13 mutation checks caught",
+        "s": "done"
+      },
+      {
+        "t": "Setup guide (docs/ACCOUNTS-SETUP.md), privacy map, READMEs",
+        "s": "done"
+      },
+      {
+        "t": "Full verification: 2,962 unit tests, C# 165, smoke 26, e2e-daemon 39, e2e-stage 38 (2 known Windows terminal checks still fail)",
+        "s": "done"
+      },
+      {
+        "t": "Committed and pushed (90b9844)",
+        "s": "done"
+      },
+      {
+        "t": "You: create the Google Cloud client and the Azure registration (I guide you)",
+        "s": "you",
+        "min": 30
+      },
+      {
+        "t": "Real sign-in test with your Gmail and Outlook.com",
+        "s": "todo",
+        "min": 15
+      }
     ]
   },
   "phases": [
-    { "n": 1, "name": "Foundation", "c": "--work", "status": "done", "pct": 100, "est": [1.3, 1.3], "spent": 1.3,
+    {
+      "n": 1,
+      "name": "Foundation",
+      "c": "--work",
+      "status": "done",
+      "pct": 100,
+      "est": [
+        1.3,
+        1.3
+      ],
+      "spent": 1.3,
       "what": "Light theme, app login (password and Windows Hello), API key in Windows Credential Manager, the real-Claude switch, the IBKR connector, a turn cap per message.",
-      "left": [], "you": ["Try a Windows Hello passkey once at the PC (optional)"] },
-    { "n": 2, "name": "Email, calendar and the Communication tab", "c": "--comms", "status": "active", "pct": 90, "est": [1.8, 2.2], "spent": 1.8,
+      "left": [],
+      "you": [
+        "Try a Windows Hello passkey once at the PC (optional)"
+      ]
+    },
+    {
+      "n": 2,
+      "name": "Email, calendar and the Communication tab",
+      "c": "--comms",
+      "status": "active",
+      "pct": 95,
+      "est": [
+        1.8,
+        2.2
+      ],
+      "spent": 1.9,
       "what": "Gmail, Google Calendar, Outlook.com mail and calendar; one prioritised inbox; replies saved as drafts (never sent).",
-      "left": ["Verification run, commit and push", "Real sign-in test after your registrations"],
-      "you": ["Google Cloud OAuth client, Desktop app (about 15 min)", "Azure app registration for personal accounts (about 15 min)", "Sign in to both on their consent screens (about 5 min)"] },
-    { "n": 3, "name": "Money: Atlas sidecar and IBKR", "c": "--money", "status": "next", "pct": 0, "est": [2, 3],
-      "what": "The daemon starts Atlas's backend and reads it (read-only); Money tab with real numbers; IBKR positions; Atlas's own screens inside the app.",
-      "left": ["Spike: start Atlas from its venv, embed its screens", "Adapter and contract tests", "Money tab real", "IBKR positions and P&L, watchlist on World"],
-      "you": ["Close Atlas.exe while the sidecar runs", "Confirm the Atlas folder"] },
-    { "n": 4, "name": "Athena in the living room, voice", "c": "--mira", "status": "planned", "pct": 0, "est": [4, 6],
+      "left": [
+        "Real sign-in test after your registrations"
+      ],
+      "you": [
+        "Google Cloud OAuth client, Desktop app (about 15 min)",
+        "Azure app registration for personal accounts (about 15 min)",
+        "Sign in to both on their consent screens (about 5 min)"
+      ]
+    },
+    {
+      "n": 3,
+      "name": "Money: Atlas sidecar and IBKR",
+      "c": "--money",
+      "status": "parked",
+      "pct": 0,
+      "est": [
+        2,
+        3
+      ],
+      "what": "Parked on 29 Nov until the app itself is finished. Atlas runs on its own meanwhile (dist/Atlas/Atlas.exe in the Atlas folder).",
+      "left": [
+        "Picked up after the app is finished"
+      ],
+      "you": [
+        "Close Atlas.exe while the sidecar runs",
+        "Confirm the Atlas folder"
+      ]
+    },
+    {
+      "n": "A",
+      "name": "Atlas app: check, fix and refine (side track)",
+      "c": "--money",
+      "status": "active",
+      "pct": 75,
+      "est": [
+        1.5,
+        2.5
+      ],
+      "spent": 0.9,
+      "what": "Your Atlas desktop app on its own (the integration stays parked): every screen walked on throwaway data; 7 display and layout fixes, each caught by the extended smoke test; 71 of 71 tests pass.",
+      "left": [
+        "Rebuild Atlas.exe once you close the running one",
+        "Commit the fixes (needs your yes)",
+        "Small rough spots: \"—\" for a file that filled two accounts, the \"Del\" button label"
+      ],
+      "you": [
+        "Close Atlas.exe so I can rebuild it",
+        "Say yes to commit the fixes and push all 6 Atlas commits to GitHub"
+      ]
+    },
+    {
+      "n": 4,
+      "name": "Athena in the living room, voice",
+      "c": "--mira",
+      "status": "next",
+      "pct": 0,
+      "est": [
+        4,
+        6
+      ],
       "what": "Athena's VRM with clothes, the Neumoon living room exported to GLB, expressions and gaze, her voice (ZONOS3) and speech-to-text (Whisper on the GPU).",
-      "left": ["Spike: export the living room from Unity with its lighting", "VRM loader, room, camera, hotspots", "Voice out with lip sync", "Speech in: push to talk, then hands-free"],
-      "you": ["Keep Docker Desktop running (voice and speech-to-text)", "Unity installed for the room export", "Try the voice and the frame rate at the PC"] },
-    { "n": 5, "name": "Independent second brain", "c": "--brain", "status": "planned", "pct": 0, "est": [2.5, 3.5],
+      "left": [
+        "Spike: export the living room from Unity with its lighting",
+        "VRM loader, room, camera, hotspots",
+        "Voice out with lip sync",
+        "Speech in: push to talk, then hands-free"
+      ],
+      "you": [
+        "Keep Docker Desktop running (voice and speech-to-text)",
+        "Unity installed for the room export",
+        "Try the voice and the frame rate at the PC"
+      ]
+    },
+    {
+      "n": 5,
+      "name": "Independent second brain",
+      "c": "--brain",
+      "status": "planned",
+      "pct": 0,
+      "est": [
+        2.5,
+        3.5
+      ],
       "what": "A markdown vault with layers, links, history and search; real brain tools; daily notes, capture, nightly consolidation and proposals.",
-      "left": ["Vault service, index and history", "Brain tab real", "Capture and consolidation"],
-      "you": ["Pick the vault folder (default D:\\Mira\\brain)"] },
-    { "n": 6, "name": "One brain, continuous assistant", "c": "--world", "status": "planned", "pct": 0, "est": [2.5, 3.5],
+      "left": [
+        "Vault service, index and history",
+        "Brain tab real",
+        "Capture and consolidation"
+      ],
+      "you": [
+        "Pick the vault folder (default D:\\Mira\\brain)"
+      ]
+    },
+    {
+      "n": 6,
+      "name": "One brain, continuous assistant",
+      "c": "--world",
+      "status": "planned",
+      "pct": 0,
+      "est": [
+        2.5,
+        3.5
+      ],
       "what": "One Secretary with real tools for every area, a tool-less Reader for mail, a scheduler (briefing, triage, review), notifications and quiet hours.",
-      "left": ["Real tool bindings", "Reader lane", "Scheduler and briefing", "Notifications"],
-      "you": ["Decide on background jobs under the subscription login (off by default)"] },
-    { "n": 7, "name": "Polish, install, final review", "c": "--life", "status": "planned", "pct": 0, "est": [2, 3],
+      "left": [
+        "Real tool bindings",
+        "Reader lane",
+        "Scheduler and briefing",
+        "Notifications"
+      ],
+      "you": [
+        "Decide on background jobs under the subscription login (off by default)"
+      ]
+    },
+    {
+      "n": 7,
+      "name": "Polish, install, final review",
+      "c": "--life",
+      "status": "planned",
+      "pct": 0,
+      "est": [
+        2,
+        3
+      ],
       "what": "Empty, loading and error states everywhere, accessibility, speed; installable app window; autostart; backups; the full end-to-end run and a final security review.",
-      "left": ["Best-practice pass", "PWA and autostart", "Backups and a restore drill", "Final review package"],
-      "you": ["Install the app in Edge or Chrome", "Allow autostart at logon"] }
+      "left": [
+        "Best-practice pass",
+        "PWA and autostart",
+        "Backups and a restore drill",
+        "Final review package"
+      ],
+      "you": [
+        "Install the app in Edge or Chrome",
+        "Allow autostart at logon"
+      ]
+    }
   ],
   "log": [
-    { "at": "2026-11-29T21:12:00+01:00", "text": "Progress page created; updates every 30 minutes while the session is open, and when you ask." },
-    { "at": "2026-11-29T21:06:00+01:00", "text": "All 6 security-review findings fixed with tests; 10 of 10 mutation checks caught, plus 3 for the browser checks." },
-    { "at": "2026-11-29T20:30:00+01:00", "text": "Communication tab checked in Chrome on your PC: counters, ordering, thread scrolling and setup hints fixed." },
-    { "at": "2026-11-29T19:52:00+01:00", "text": "Phase 1 committed and pushed (95c0cc7)." },
-    { "at": "2026-11-29T18:43:00+01:00", "text": "Live World (real weather and news) and the 7-phase plan committed (d221740)." }
+    {
+      "at": "2026-11-29T21:46:46+01:00",
+      "text": "Atlas: 7 fixes (sideways scrolling at 1024 px, English month names, percentages and chart numbers in your number format, no -0.0 %, readable statuses, honest privacy line); smoke test now covers Connections and catches each one."
+    },
+    {
+      "at": "2026-11-29T21:32:07+01:00",
+      "text": "Atlas side track started: 71 of 71 Atlas tests pass, the exe matches the last commit; 5 Atlas commits were never pushed to GitHub."
+    },
+    {
+      "at": "2026-11-29T21:26:00+01:00",
+      "text": "Atlas integration parked until the app is finished; Atlas launched on its own for your check (it added one table, backup saved first)."
+    },
+    {
+      "at": "2026-11-29T21:13:00+01:00",
+      "text": "Phase 2 committed and pushed (90b9844); the daemon on your PC restarted on it."
+    },
+    {
+      "at": "2026-11-29T21:12:00+01:00",
+      "text": "Progress page created; updates every 30 minutes while the session is open, and when you ask."
+    },
+    {
+      "at": "2026-11-29T21:06:00+01:00",
+      "text": "All 6 security-review findings fixed with tests; 10 of 10 mutation checks caught, plus 3 for the browser checks."
+    },
+    {
+      "at": "2026-11-29T20:30:00+01:00",
+      "text": "Communication tab checked in Chrome on your PC: counters, ordering, thread scrolling and setup hints fixed."
+    },
+    {
+      "at": "2026-11-29T19:52:00+01:00",
+      "text": "Phase 1 committed and pushed (95c0cc7)."
+    }
   ]
 }
 </script>
@@ -171,26 +376,31 @@
   const time = (iso) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
   const clock = (d) => d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
-  const total = D.phases.reduce((a, p) => a + mid(p), 0)
-  const done = D.phases.reduce((a, p) => a + (mid(p) * p.pct) / 100, 0)
+  // Parked phases are out of the totals until they are picked up again.
+  const counted = D.phases.filter((p) => p.status !== 'parked')
+  const total = counted.reduce((a, p) => a + mid(p), 0)
+  const done = counted.reduce((a, p) => a + (mid(p) * p.pct) / 100, 0)
   const overallPct = Math.round((done / total) * 100)
-  const leftLo = D.phases.reduce((a, p) => a + p.est[0] * (1 - p.pct / 100), 0)
-  const leftHi = D.phases.reduce((a, p) => a + p.est[1] * (1 - p.pct / 100), 0)
-  const phasesDone = D.phases.filter((p) => p.status === 'done').length
+  const leftLo = counted.reduce((a, p) => a + p.est[0] * (1 - p.pct / 100), 0)
+  const leftHi = counted.reduce((a, p) => a + p.est[1] * (1 - p.pct / 100), 0)
+  const parked = D.phases.filter((p) => p.status === 'parked')
+  // Side tracks (a letter, not a number) are work too, but not one of the plan's phases.
+  const numbered = D.phases.filter((p) => typeof p.n === 'number')
+  const phasesDone = numbered.filter((p) => p.status === 'done').length
   const youMin = D.now.steps.filter((s) => s.s === 'you').reduce((a, s) => a + (s.min || 0), 0)
-  const youOpen = D.phases.reduce((a, p) => a + (p.status === 'done' ? 0 : p.you.length), 0)
+  const youOpen = counted.reduce((a, p) => a + (p.status === 'done' ? 0 : p.you.length), 0)
   const cur = D.phases.find((p) => p.n === D.now.phase)
   const updated = new Date(D.updated)
   const next = new Date(updated.getTime() + D.updateEveryMin * 60000)
   const stale = Date.now() - updated.getTime() > (D.updateEveryMin + 15) * 60000
 
-  const status = { done: ['Done', 'b-done'], active: ['In progress', 'b-active'], next: ['Next', 'b-next'], planned: ['Planned', 'b-planned'] }
+  const status = { done: ['Done', 'b-done'], active: ['In progress', 'b-active'], next: ['Next', 'b-next'], planned: ['Planned', 'b-planned'], parked: ['Parked', 'b-parked'] }
   const bar = (pct, c, live) => el('div', { class: 'track' }, el('div', { class: `fill${live ? ' live' : ''}`, style: `width:${pct}%;--c:var(${c})` }))
 
   const app = document.getElementById('app')
   app.replaceChildren(
     el('div', { class: 'kicker' }, 'Athena · build progress'),
-    el('h1', {}, `Phase ${cur.n} of ${D.phases.length}: ${cur.name}`),
+    el('h1', {}, `Phase ${cur.n} of ${numbered.length}: ${cur.name}`),
     el('p', { class: 'muted' },
       `Updated ${time(D.updated)}. `,
       stale ? el('b', { style: 'color:var(--warn)' }, 'This is older than the 30-minute schedule: the Claude session may be closed. ') : `Next automatic update around ${clock(next)}. `,
@@ -202,11 +412,11 @@
           el('span', { class: 'stat' }, `${overallPct}%`),
           el('span', { class: 'muted' }, 'of the whole plan, weighted by estimated work')),
         el('div', { class: 'overall', role: 'img', 'aria-label': `Overall ${overallPct} percent` },
-          D.phases.map((p) => el('div', { class: 'seg', style: `flex:${mid(p)}`, title: `Phase ${p.n}: ${p.name}, ${p.pct}%` },
+          counted.map((p) => el('div', { class: 'seg', style: `flex:${mid(p)}`, title: `Phase ${p.n}: ${p.name}, ${p.pct}%` },
             el('div', { class: `fill${p.status === 'active' ? ' live' : ''}`, style: `width:${p.pct}%;--c:var(${p.c})` })))),
-        el('div', { class: 'legend' }, D.phases.map((p) => el('span', {}, el('i', { style: `background:var(${p.c})` }), `${p.n} ${p.name}`))),
+        el('div', { class: 'legend' }, counted.map((p) => el('span', {}, el('i', { style: `background:var(${p.c})` }), `${p.n} ${p.name}`)), parked.map((p) => el('span', { class: 'faint' }, `Parked: ${p.n} ${p.name} (est. ${range(p.est[0], p.est[1])}, not counted)`))),
         el('div', { class: 'grid g4', style: 'margin-top:18px' },
-          el('div', {}, el('div', { class: 'kicker' }, 'Phases done'), el('div', { class: 'stat' }, `${phasesDone}`, el('small', {}, ` of ${D.phases.length}`))),
+          el('div', {}, el('div', { class: 'kicker' }, 'Phases done'), el('div', { class: 'stat' }, `${phasesDone}`, el('small', {}, ` of ${numbered.length}`))),
           el('div', {}, el('div', { class: 'kicker' }, 'Build time left'), el('div', { class: 'stat' }, range(leftLo, leftHi).replace(' to ', '–'))),
           el('div', {}, el('div', { class: 'kicker' }, 'Current phase'), el('div', { class: 'stat' }, `${cur.pct}%`, el('small', {}, ` · ${range(cur.est[0] * (1 - cur.pct / 100), cur.est[1] * (1 - cur.pct / 100))} left`))),
           el('div', {}, el('div', { class: 'kicker' }, 'Waiting on you'), el('div', { class: 'stat' }, `${youMin} min`, el('small', {}, ` now · ${youOpen} tasks in all`)))),
@@ -228,8 +438,8 @@
             x.min ? el('span', { class: 'mins' }, `~${x.min} min`) : null)))),
       el('div', { class: 'card' },
         el('h2', {}, 'Only you can do'),
-        el('ul', { class: 'steps' }, D.phases.filter((p) => p.status !== 'done' && p.you.length).flatMap((p) => p.you.map((y) =>
-          el('li', { class: 's-you' }, el('span', { class: 'mark' }, '!'), el('span', { class: 't' }, y), el('span', { class: 'mins' }, `Phase ${p.n}`))))),
+        el('ul', { class: 'steps' }, counted.filter((p) => p.status !== 'done' && p.you.length).flatMap((p) => p.you.map((y) =>
+          el('li', { class: 's-you' }, el('span', { class: 'mark' }, '!'), el('span', { class: 't' }, y), el('span', { class: 'mins' }, typeof p.n === 'number' ? `Phase ${p.n}` : 'Atlas'))))),
         el('h2', { style: 'margin-top:20px' }, 'Recent'),
         el('table', {}, el('tbody', {}, D.log.slice(0, 8).map((l) => el('tr', {}, el('td', { class: 'when' }, time(l.at)), el('td', {}, l.text))))))),
 
@@ -239,10 +449,10 @@
         D.phases.map((p) => {
           const [label, cls] = status[p.status]
           const leftH = [p.est[0] * (1 - p.pct / 100), p.est[1] * (1 - p.pct / 100)]
-          return el('div', { class: 'phase' },
+          return el('div', { class: `phase${p.status === 'parked' ? ' parked' : ''}` },
             el('div', { class: 'num', style: `--c:var(${p.c})` }, String(p.n)),
             el('div', {},
-              el('h3', {}, p.name, el('span', { class: `badge ${cls}` }, label), p.you.length && p.status !== 'done' ? el('span', { class: 'badge b-you' }, `${p.you.length} for you`) : null),
+              el('h3', {}, p.name, el('span', { class: `badge ${cls}` }, label), p.you.length && p.status !== 'done' && p.status !== 'parked' ? el('span', { class: 'badge b-you' }, `${p.you.length} for you`) : null),
               el('p', { class: 'what' }, p.what),
               bar(p.pct, p.c, p.status === 'active'),
               (p.left.length || p.you.length) ? el('details', p.status === 'active' ? { open: '' } : {},

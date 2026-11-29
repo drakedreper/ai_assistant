@@ -37,6 +37,21 @@ const hostOf = (url: string): string => {
   }
 }
 
+/**
+ * Google says an API is switched off in the owner's Cloud project (reason accessNotConfigured or SERVICE_DISABLED):
+ * which one, in words, so the owner knows what to enable. Undefined for every other answer.
+ */
+function googleApiDisabled(url: string, data: unknown): string | undefined {
+  const e = (data as { error?: { errors?: Array<{ reason?: unknown }>; details?: Array<{ reason?: unknown }> } } | undefined)?.error
+  if (!e || typeof e !== 'object') return undefined
+  const reasons = [...(Array.isArray(e.errors) ? e.errors : []), ...(Array.isArray(e.details) ? e.details : [])].map((x) => x?.reason)
+  if (!reasons.includes('accessNotConfigured') && !reasons.includes('SERVICE_DISABLED')) return undefined
+  const host = hostOf(url)
+  if (host === 'gmail.googleapis.com') return 'Gmail API'
+  if (host === 'www.googleapis.com' && url.includes('/calendar/')) return 'Google Calendar API'
+  return 'Google API this app uses'
+}
+
 /** A request whose answer is JSON (or empty). Throws ProviderError with the status and the provider's error code. */
 export async function requestJson<T = unknown>(fetchFn: HttpFetch, url: string, o: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json', ...o.headers }
@@ -94,6 +109,8 @@ export async function requestJson<T = unknown>(fetchFn: HttpFetch, url: string, 
     }
   }
   if (res.status < 200 || res.status >= 300) {
+    const disabled = googleApiDisabled(url, data)
+    if (disabled) throw new ProviderError(`The ${disabled} is not enabled in your Google Cloud project. Enable it under APIs and services, Library, then press Sync now.`, res.status, 'api_disabled')
     const o2 = (data ?? {}) as { error?: unknown; error_description?: unknown }
     // Google OAuth: {error: "invalid_grant"}; Gmail/Calendar: {error: {code, status, message}}; Graph: {error: {code, message}}.
     const code = typeof o2.error === 'string' ? o2.error : typeof (o2.error as { code?: unknown })?.code === 'string' ? ((o2.error as { code: string }).code) : typeof (o2.error as { status?: unknown })?.status === 'string' ? (o2.error as { status: string }).status : undefined

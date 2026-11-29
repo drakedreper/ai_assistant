@@ -638,3 +638,37 @@ describe('independent review, 2026-11-29: the findings and the properties it sai
     await expect(requestJson(big, 'https://example.com/big', { maxBytes: 1000 })).rejects.toThrow(/more than/)
   })
 })
+
+describe('a Google API switched off in the owner\'s Cloud project', () => {
+  const disabled = (api: string) =>
+    new Response(JSON.stringify({ error: { code: 403, message: `${api} has not been used in project 1 before or it is disabled.`, status: 'PERMISSION_DENIED', errors: [{ reason: 'accessNotConfigured' }], details: [{ reason: 'SERVICE_DISABLED' }] } }), { status: 403 })
+
+  it('Calendar API off: the mail still syncs and shows, and the account says which API to enable', async () => {
+    const net = providers()
+    const f: HttpFetch = async (url, init) => (url.includes('/calendar/v3/') ? disabled('Google Calendar API') : net.fn(url, init))
+    const { t } = await setup(f)
+    td = t
+    await connect(t, 'google')
+    await t.daemon.accounts.service.refresh(true)
+    const s = await snap(t)
+    expect(s.comms?.live).toBe(true)
+    expect(s.mail.filter((m) => m.account === 'google').map((m) => m.subject)).toContain('Lease renewal')
+    const g = s.comms!.accounts[0]!
+    expect(g.state).toBe('error')
+    expect(g.error).toContain('Calendar not synced')
+    expect(g.error).toContain('Google Calendar API is not enabled')
+  })
+
+  it('Gmail API off: the account says to enable the Gmail API, in words', async () => {
+    const net = providers()
+    const f: HttpFetch = async (url, init) => (url.startsWith('https://gmail.googleapis.com/') ? disabled('Gmail API') : net.fn(url, init))
+    const { t } = await setup(f)
+    td = t
+    await connect(t, 'google')
+    await t.daemon.accounts.service.refresh(true)
+    const g = (await snap(t)).comms!.accounts[0]!
+    expect(g.state).toBe('error')
+    expect(g.error).toContain('The Gmail API is not enabled in your Google Cloud project')
+    await expect(requestJson(async () => disabled('Gmail API'), 'https://gmail.googleapis.com/gmail/v1/users/me/profile')).rejects.toMatchObject({ code: 'api_disabled' })
+  })
+})
