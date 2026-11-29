@@ -12,7 +12,20 @@ import type { RawThread } from './types'
 
 const GMAIL = 'https://gmail.googleapis.com/gmail/v1/users/me'
 const CAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events'
-const BULK_LABELS = new Set(['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_UPDATES', 'CATEGORY_FORUMS'])
+// Gmail's own tabs decide first: Promotions, Social and Forums are bulk; Primary (CATEGORY_PERSONAL) never is. Updates
+// is "confirmations, receipts, bills and statements" (Gmail's words): there only a newsletter-style sender with an
+// unsubscribe link counts as bulk, so a bank's or a shop's notice stays readable (treating all of Updates as bulk once
+// filed 38 of 40 real threads). Mail without a tab falls back to the List-Unsubscribe header.
+const BULK_LABELS = new Set(['CATEGORY_PROMOTIONS', 'CATEGORY_SOCIAL', 'CATEGORY_FORUMS'])
+const NEWSLETTER_SENDER = /^(news|newsletters?|digest|marketing|hello|info|team|offers?|deals|promo(tions)?)([+._-].*)?$/i
+
+function isBulk(labels: Set<string>, msgs: GMessage[], fromEmail: string): boolean {
+  if ([...labels].some((l) => BULK_LABELS.has(l))) return true
+  if (labels.has('CATEGORY_PERSONAL')) return false
+  const unsubscribe = msgs.some((m) => header(m, 'List-Unsubscribe') !== undefined)
+  if (labels.has('CATEGORY_UPDATES')) return unsubscribe && NEWSLETTER_SENDER.test(fromEmail.split('@')[0] ?? '')
+  return unsubscribe
+}
 
 type Header = { name?: string; value?: string }
 type GMessage = { id?: string; threadId?: string; labelIds?: string[]; snippet?: string; internalDate?: string; payload?: GPart }
@@ -51,7 +64,7 @@ export function mapGmailThread(t: { id?: string; historyId?: string; messages?: 
     lastFromMe: fromMe(last),
     toMeDirect: lastIncoming ? parseAddressList(header(lastIncoming, 'To')).includes(me) : false,
     participants: [...participants].slice(0, 30),
-    bulk: msgs.some((m) => header(m, 'List-Unsubscribe') !== undefined) || [...labels].some((l) => BULK_LABELS.has(l)),
+    bulk: isBulk(labels, msgs, from.email),
     important: labels.has('IMPORTANT') || labels.has('STARRED'),
     webLink: gmailWebLink(me, t.id),
     ...(lastIncoming && replyTo && isHeaderSafeAddress(replyTo)

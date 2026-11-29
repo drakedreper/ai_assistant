@@ -23,8 +23,9 @@ const INFO: Record<Provider, { name: string; what: string; steps: string[] }> = 
     what: 'Reads your inbox and calendar, and saves reply drafts. Never sends.',
     steps: [
       'Google Cloud console: create a project, enable the Gmail API and the Google Calendar API.',
-      'OAuth consent screen: External, add yourself as a test user, then "Publish app" (so the sign-in does not expire after 7 days).',
+      'OAuth consent screen: External, add yourself as a test user, then "Publish app" if Google allows it (in Testing you sign in again every 7 days).',
       'Credentials: Create OAuth client ID, type "Desktop app". Copy the client ID and the client secret here.',
+      'At sign-in, "Read your email messages" is required; drafts and calendar are optional.',
     ],
   },
   microsoft: {
@@ -115,6 +116,11 @@ function AccountRow({ a }: { a: CommsAccount }) {
         </span>
       </div>
       <p className="mt-1 text-[12px] text-muted">{info.what}</p>
+      {a.permissions && (!a.permissions.drafts || !a.permissions.calendar) && (
+        <p className="mt-1 text-[12px] text-faint">
+          {[!a.permissions.drafts && 'Drafts off', !a.permissions.calendar && 'Calendar off'].filter(Boolean).join(' · ')}: left unticked at sign-in. Sign in again and tick them to turn them on.
+        </p>
+      )}
       {a.lastSync && <p className="mt-0.5 text-[11.5px] text-faint">Last synced {timeAgo(a.lastSync, now)}.</p>}
       {a.error && <p className="mt-1 text-[12px] text-warn">{a.error}</p>}
 

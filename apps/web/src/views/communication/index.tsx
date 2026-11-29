@@ -1,29 +1,14 @@
-import type { MailThread } from '@ai-assistant/shared'
-import { Inbox, MessagesSquare, RefreshCw, Settings2, Star } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { MessagesSquare, RefreshCw, Settings2 } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { markCommsVisited, refreshComms } from '../../api/commsClient'
 import { describeApiError } from '../../api/http'
-import { Badge, Button, EmptyState, Panel, Segmented, type Tone } from '../../components/ui'
+import { Button, Panel } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { timeAgo } from '../../lib/format'
 import { useSnap, useStore } from '../../state/store'
-import { AccountMark } from './parts'
+import { MailList, type MailFilter } from './MailList'
 import { QuickLinksPanel, VipsPanel } from './SidePanels'
 import { ThreadPane } from './ThreadPane'
-
-type Filter = 'priority' | 'needs_reply' | 'waiting_on' | 'all' | 'newsletter'
-
-const TRIAGE: Record<MailThread['triage'], { label: string; tone: Tone }> = {
-  needs_reply: { label: 'Needs reply', tone: 'mira' },
-  waiting_on: { label: 'Waiting on them', tone: 'warn' },
-  fyi: { label: 'FYI', tone: 'neutral' },
-  newsletter: { label: 'Newsletter', tone: 'neutral' },
-  receipt: { label: 'Receipt', tone: 'info' },
-}
-
-/** Threads without a daemon score (the samples) rank by kind, with the daemon's base scores (accounts/triage.ts). */
-const BASE_SCORE: Record<MailThread['triage'], number> = { needs_reply: 55, waiting_on: 28, fyi: 24, receipt: 10, newsletter: 6 }
-const score = (m: MailThread) => m.priority?.score ?? BASE_SCORE[m.triage]
 
 /**
  * COMMUNICATION: one prioritised inbox across Gmail and Outlook.com. Rule-based priority with reasons you can check, the
@@ -36,7 +21,7 @@ export function CommunicationView() {
   const params = useStore((s) => s.viewParams)
   const clearParams = useStore((s) => s.clearParams)
   const navigate = useStore((s) => s.navigate)
-  const [filter, setFilter] = useState<Filter>('priority')
+  const [filter, setFilter] = useState<MailFilter>('priority')
   const [selected, setSelected] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -60,21 +45,6 @@ export function CommunicationView() {
     },
     [],
   )
-
-  const visible = useMemo(() => {
-    const list = mail.slice()
-    const byScore = (a: MailThread, b: MailThread) => score(b) - score(a) || b.receivedAt.localeCompare(a.receivedAt)
-    switch (filter) {
-      case 'priority':
-        return list.filter((m) => m.triage !== 'newsletter' && m.triage !== 'receipt').sort(byScore)
-      case 'needs_reply':
-      case 'waiting_on':
-      case 'newsletter':
-        return list.filter((m) => m.triage === filter).sort(byScore)
-      default:
-        return list.sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))
-    }
-  }, [mail, filter])
 
   const current = selected ? mail.find((m) => m.id === selected) : undefined
   const connected = comms?.accounts.filter((a) => a.state === 'connected' || a.state === 'error') ?? []
@@ -142,64 +112,7 @@ export function CommunicationView() {
       </div>
 
       <div className="grid items-start gap-3 @5xl/comms:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <Panel flush className="overflow-hidden">
-          <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
-            <Inbox className="size-3.5 text-comms" aria-hidden />
-            <span className="mr-auto text-[13px] font-semibold text-fg">{filter === 'priority' ? 'Prioritised for you' : 'Inbox'}</span>
-            <Segmented<Filter>
-              ariaLabel="Filter threads"
-              size="xs"
-              value={filter}
-              onChange={setFilter}
-              options={[
-                { value: 'priority', label: 'Priority' },
-                { value: 'needs_reply', label: 'Reply' },
-                { value: 'waiting_on', label: 'Waiting' },
-                { value: 'all', label: 'All' },
-                { value: 'newsletter', label: 'Bulk' },
-              ]}
-            />
-          </div>
-          {visible.length === 0 ? (
-            <EmptyState title="Nothing here." hint={filter === 'needs_reply' ? 'Nothing is waiting for your reply.' : 'Try another filter.'} />
-          ) : (
-            <ol className="divide-y divide-line" aria-label="Threads">
-              {visible.map((m) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(m.id)}
-                    aria-current={selected === m.id || undefined}
-                    className={cn('flex w-full cursor-pointer gap-3 px-4 py-2.5 text-left transition hover:bg-tint/[0.04]', selected === m.id && 'bg-comms/[0.07]')}
-                  >
-                    <AccountMark account={m.account} />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        {m.unread && <span className="size-1.5 shrink-0 rounded-full bg-comms" aria-label="Unread" />}
-                        <span className={cn('truncate text-[12.5px] text-fg', m.unread ? 'font-semibold' : 'font-medium')}>{m.from}</span>
-                        {m.vip && <Star className="size-3 shrink-0 fill-current text-comms" aria-label="VIP" />}
-                        {m.messageCount && m.messageCount > 1 && <span className="text-[11px] text-faint tabular-nums">{m.messageCount}</span>}
-                        <span className="ml-auto shrink-0 text-[11px] text-faint">{timeAgo(m.receivedAt, now)}</span>
-                      </span>
-                      <span className="block truncate text-[12.5px] text-fg">{m.subject}</span>
-                      <span className="block truncate text-[12px] text-muted" data-sensitive>
-                        {m.snippet}
-                      </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1">
-                        <Badge tone={TRIAGE[m.triage].tone}>{TRIAGE[m.triage].label}</Badge>
-                        {(m.priority?.reasons ?? []).filter((r) => r !== 'Reply asked' && r !== 'VIP').map((r) => (
-                          <span key={r} className="text-[11px] font-semibold text-comms">
-                            {r}
-                          </span>
-                        ))}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          )}
-        </Panel>
+        <MailList filter={filter} onFilter={setFilter} selected={selected} onSelect={setSelected} />
 
         <aside className="flex flex-col gap-3" aria-label="Thread and links">
           {current ? (

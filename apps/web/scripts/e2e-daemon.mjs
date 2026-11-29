@@ -476,6 +476,20 @@ try {
     await pane.click()
   })
   await shot('communication sample')
+  await check('Life, Inbox: the thread list beside the calendar works (not a pointer to Communication)', async () => {
+    await nav('Life')
+    const main = page.locator('main')
+    await main.getByRole('tablist', { name: 'Life sections' }).getByRole('tab', { name: /Inbox/ }).click()
+    const rows = main.locator('ol[aria-label="Threads"] > li')
+    await until('the Life inbox lists threads', async () => (await rows.count()) > 0, { timeout: 5_000 })
+    if (await main.getByText('Mail has its own tab now').count()) throw new Error('still the "moved" notice')
+    const listed = await rows.count()
+    await rows.first().locator('button').click()
+    await main.getByRole('button', { name: 'Close the thread' }).waitFor({ timeout: 5_000 })
+    await main.getByRole('button', { name: 'Close the thread' }).click()
+    await main.getByRole('tablist', { name: 'Life sections' }).getByRole('tab', { name: /Calendar/ }).click()
+    return `${listed} threads`
+  })
 
   // ---------------------------------------------------------------- 2. Work starts empty
   log('\n-- Work, before any hook')

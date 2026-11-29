@@ -32,7 +32,7 @@ What the app does with them:
 4. **Clients** (older consoles: **Credentials, Create credentials, OAuth client ID**): **Create client**, application type **Desktop app**, any name. Copy the **Client ID** and the **Client secret** at once; newer consoles show the secret only when the client is created (download the JSON if offered, then delete the file once the secret is in the app).
    - A Desktop app client needs no redirect address: Google accepts the loopback address the app uses (`http://127.0.0.1:7421/oauth/google/callback`) without registration.
 5. In the app, Google row: paste the client ID and the client secret, press **Save**, then **Sign in**. A Google window opens.
-6. Pick your account. Google says it **hasn't verified this app**: press **Advanced**, then **Go to Mira (unsafe)**. That warning is about your own registration, which Google has not reviewed; it is expected. Tick every permission box (reading mail, drafts, calendar) and press **Continue**.
+6. Pick your account. Google says it **hasn't verified this app**: press **Advanced**, then **Go to Mira (unsafe)**. That warning is about your own registration, which Google has not reviewed; it is expected. Tick **Read your email messages** (required); **Manage drafts** and **See your calendars** are optional (left unticked, drafts or the calendar simply stay off, and Settings says so). Press **Continue**.
 7. The window says "Signed in" and can be closed. The Google row turns **Connected**, and the Communication tab fills within a few seconds.
 
 The client secret of a Desktop app is not truly secret (Google says so for installed apps); the app still keeps it only in Windows Credential Manager, never in a file.
@@ -78,7 +78,8 @@ Changing the client ID in Settings forgets the old tokens too.
 | The Microsoft window says the redirect URI does not match | The platform is not "Mobile and desktop applications", or the address is not exactly `http://localhost/oauth/microsoft/callback`. |
 | Microsoft says the app is not available for personal accounts (`unauthorized_client`, `AADSTS50020`, or similar) | The registration's supported account types are not "Personal Microsoft accounts only" (or "any directory and personal accounts"). |
 | `access_denied` / "Signing in did not finish" | The consent window was closed. Sign in again. |
-| "Google did not grant every permission this app needs" | A permission box was left unticked on Google's consent screen. Sign in again and tick every box (the app refuses a partial grant and revokes it). |
+| "Google did not let the app read your mail" | The box "Read your email messages" was left unticked. Sign in again and tick it (the app refuses a grant without it and revokes it at Google). |
+| "Drafts off" or "Calendar off" on the Google row | Those boxes were left unticked at sign-in. Sign in again and tick them to turn them on. |
 | "This Google sign-in carries more permissions than this app asks for" | This client id was given other permissions before (for example in another app). Remove the app at <https://myaccount.google.com/connections>, then sign in again. |
 | The row says **Ready to sign in** again after about a week (Google) | The app is still in "Testing" at Google. Publish it (step 3) and sign in again. |
 | "The Gmail API is not enabled in your Google Cloud project" | Step 2 was skipped for Gmail. Enable the Gmail API in the same project as the client, wait a minute, then press **Sync now** on the Communication tab. |

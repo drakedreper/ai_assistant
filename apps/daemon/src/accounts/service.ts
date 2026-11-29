@@ -40,7 +40,15 @@ interface ProviderCache {
   attendeeEmails: Record<string, string[]>
   mailAt?: string
   calAt?: string
+  /** The thread-mapping rules the cached threads were built with (MAP_VERSION). */
+  mapVersion?: number
 }
+
+/**
+ * Bump when the way provider data becomes a RawThread changes (bulk detection, for one). Unchanged Gmail threads are
+ * reused from the cache by historyId, so without this a new rule would never reach threads already synced.
+ */
+export const MAP_VERSION = 2
 
 interface CommsCache {
   google?: ProviderCache
@@ -172,13 +180,21 @@ export class CommsService {
     const superseded = () => this.d.oauth.generation(p) !== gen || !this.d.oauth.connected(p)
     try {
       const me = prev?.me || (await this.withToken(p, (t) => (p === 'google' ? googleProfile(this.d.fetch, t) : microsoftProfile(this.d.fetch, t))))
-      const known = new Map((prev?.threads ?? []).map((t) => [t.id, t]))
+      // Threads mapped under older rules are fetched again once, not reused.
+      const known = new Map(prev?.mapVersion === MAP_VERSION ? prev.threads.map((t) => [t.id, t]) : [])
       const threads = await this.withToken(p, (t) => (p === 'google' ? syncGmail(this.d.fetch, t, me, known) : syncOutlookMail(this.d.fetch, t, me)))
       let events = prev?.events ?? []
       let attendeeEmails = prev?.attendeeEmails ?? {}
       let calAt = prev?.calAt
       let calError: string | undefined
-      const calDue = force || !calAt || now.getTime() - Date.parse(calAt) >= this.calMs
+      const calAllowed = this.d.oauth.can(p, 'calendar')
+      if (!calAllowed) {
+        // The owner left the calendar box unticked at sign-in: no calendar, and no error for it.
+        events = []
+        attendeeEmails = {}
+        calAt = undefined
+      }
+      const calDue = calAllowed && (force || !calAt || now.getTime() - Date.parse(calAt) >= this.calMs)
       if (calDue) {
         const from = new Date(now.getTime() - 86_400_000)
         const to = new Date(now.getTime() + 14 * 86_400_000)
@@ -196,7 +212,7 @@ export class CommsService {
       }
       if (superseded()) return
       const fresh = this.cache()
-      fresh[p] = { me, threads, events, attendeeEmails, mailAt: now.toISOString(), ...(calAt ? { calAt } : {}) }
+      fresh[p] = { me, threads, events, attendeeEmails, mailAt: now.toISOString(), mapVersion: MAP_VERSION, ...(calAt ? { calAt } : {}) }
       fresh.errors = { ...fresh.errors }
       if (calError) fresh.errors[p] = calError
       else delete fresh.errors[p]
@@ -266,6 +282,7 @@ export class CommsService {
         ...(err ? { error: err } : {}),
         clientIdSet: Boolean(this.d.oauth.clientId(p)),
         redirectUri: redirectUri(p),
+        ...(connected ? { permissions: { drafts: this.d.oauth.can(p, 'drafts'), calendar: this.d.oauth.can(p, 'calendar') } } : {}),
       }
     })
   }
@@ -312,6 +329,7 @@ export class CommsService {
   async draft(id: string, body: string): Promise<{ webLink?: string; provider: Provider; to?: string }> {
     const { p, raw, me } = this.find(id)
     if (!raw.reply) throw new ProviderError('There is no message from someone else to reply to in this thread.', 409)
+    if (!this.d.oauth.can(p, 'drafts')) throw new ProviderError('Drafts were not allowed when you signed in to Google. Sign in again in Settings and tick "Manage drafts" to save replies there.', 409, 'drafts_not_allowed')
     const reply = raw.reply
     if (p === 'google') {
       const mime = buildReplyMime({ to: reply.toEmail, subject: raw.subject, body, ...(reply.rfcMessageId ? { inReplyTo: reply.rfcMessageId } : {}), ...(reply.references ? { references: reply.references } : {}) })

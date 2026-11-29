@@ -6,7 +6,7 @@ import { describeApiError } from '../../api/http'
 import { Button, Panel } from '../../components/ui'
 import { cn } from '../../lib/cn'
 import { timeAgo } from '../../lib/format'
-import { useStore } from '../../state/store'
+import { useSnap, useStore } from '../../state/store'
 import { INPUT_CLS } from '../settings/components/Atoms'
 import { OpenInMailbox } from './parts'
 
@@ -56,6 +56,8 @@ export function ThreadPane({ thread, live, onClose }: { thread: MailThread; live
 
   const draftLink = safeMailLink(saved?.link)
   const mailbox = thread.account === 'microsoft' ? 'Outlook' : 'Gmail'
+  // Drafts left unticked at sign-in: no reply box, and a note on how to turn it on.
+  const draftsAllowed = useSnap((d) => d.comms?.accounts.find((a) => a.provider === thread.account)?.permissions?.drafts) !== false
 
   return (
     <div ref={box} className="scroll-mt-3">
@@ -96,7 +98,8 @@ export function ThreadPane({ thread, live, onClose }: { thread: MailThread; live
         ))}
       </div>
 
-      {live && (
+      {live && !draftsAllowed && <p className="mt-3 border-t border-line pt-3 text-[12px] text-faint">Drafts were left unticked when you signed in to {mailbox}. Sign in again in Settings, Integrations and tick them to reply from here.</p>}
+      {live && draftsAllowed && (
         <section aria-labelledby={`draft-${thread.id}`} className="mt-3 flex flex-col gap-2 border-t border-line pt-3">
           <h3 id={`draft-${thread.id}`} className="flex items-center gap-1.5 text-[12.5px] font-semibold text-fg">
             <FileText className="size-3.5 text-comms" aria-hidden /> Reply as a draft

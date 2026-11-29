@@ -57,6 +57,13 @@ export const PROVIDERS: Record<Provider, ProviderConfig> = {
 }
 
 export const KV_CLIENTS = 'accounts.clients'
+/** The scopes each provider granted at the last sign-in (not secret: names like gmail.readonly). */
+export const KV_GRANTS = 'accounts.grants'
+export const GOOGLE_SCOPE = {
+  mail: 'https://www.googleapis.com/auth/gmail.readonly',
+  drafts: 'https://www.googleapis.com/auth/gmail.compose',
+  calendar: 'https://www.googleapis.com/auth/calendar.readonly',
+} as const
 const PENDING_TTL_MS = 10 * 60_000
 const MAX_PENDING = 6
 
@@ -194,10 +201,11 @@ export class OAuthManager {
     this.remember(tok.access_token)
     this.remember(tok.refresh_token)
     if (!tok.access_token || !tok.refresh_token) throw new ProviderError(`${p === 'google' ? 'Google' : 'Microsoft'} did not give a long-lived sign-in (no refresh token). Try again.`, 502)
-    if (p === 'google') this.checkGoogleScopes(tok.scope, tok.refresh_token)
+    const granted = p === 'google' ? this.checkGoogleScopes(tok.scope, tok.refresh_token) : PROVIDERS[p].scopes
     if (this.generation(p) !== gen) throw new ProviderError('Signed out or the app registration changed while signing in. Start again from Settings.', 409, 'superseded')
     // A new sign-in (perhaps another account): work begun for the previous one keeps nothing.
     this.gens.set(p, gen + 1)
+    this.setGrants(p, granted)
     this.d.secrets.set(PROVIDERS[p].refreshSecret, tok.refresh_token)
     this.access.set(p, { token: tok.access_token, expiresAt: this.d.now() + Math.max(60, tok.expires_in ?? 3600) * 1000 })
     return { returnTo: pend.returnTo }
@@ -216,20 +224,39 @@ export class OAuthManager {
   }
 
   /**
-   * Google returns the scopes it granted. Exactly the requested set is accepted: fewer (a box left unticked) would fail
-   * later in confusing ways, more (an older grant to this client) would give the app powers it never asked for. A refused
-   * grant is revoked at Google (best effort), so nothing is left behind.
+   * Google returns the scopes it granted (its consent screen lets each box be unticked). Reading mail is required;
+   * drafts and the calendar are optional and simply stay off when left unticked (`can`). More than requested (an older
+   * grant to this client) is refused: the app must never hold powers it did not ask for. A refused grant is revoked at
+   * Google (best effort), so nothing is left behind. Returns the granted scopes.
    */
-  private checkGoogleScopes(scope: string | undefined, refreshToken: string): void {
-    if (scope === undefined) return
-    const granted = new Set(scope.split(/\s+/).filter(Boolean))
+  private checkGoogleScopes(scope: string | undefined, refreshToken: string): string[] {
     const wanted = PROVIDERS.google.scopes
-    const missing = wanted.filter((s) => !granted.has(s))
+    if (scope === undefined) return wanted
+    const granted = new Set(scope.split(/\s+/).filter(Boolean))
     const extra = [...granted].filter((s) => !wanted.includes(s))
-    if (missing.length === 0 && extra.length === 0) return
-    void requestJson(this.d.fetch, PROVIDERS.google.revokeUrl!, { form: { token: refreshToken }, timeoutMs: 8000 }).catch(() => undefined)
-    if (missing.length > 0) throw new ProviderError('Google did not grant every permission this app needs (mail, drafts and calendar). Sign in again and tick every box.', 400, 'scope_missing')
-    throw new ProviderError("This Google sign-in carries more permissions than this app asks for. Remove the app's access at myaccount.google.com/connections, then sign in again.", 400, 'scope_extra')
+    const refuse = (message: string, code: string): never => {
+      void requestJson(this.d.fetch, PROVIDERS.google.revokeUrl!, { form: { token: refreshToken }, timeoutMs: 8000 }).catch(() => undefined)
+      throw new ProviderError(message, 400, code)
+    }
+    if (extra.length > 0) refuse("This Google sign-in carries more permissions than this app asks for. Remove the app's access at myaccount.google.com/connections, then sign in again.", 'scope_extra')
+    if (!granted.has(GOOGLE_SCOPE.mail)) refuse('Google did not let the app read your mail (the box "Read your email messages" was left unticked). Sign in again and tick it; drafts and calendar are optional.', 'scope_missing')
+    return wanted.filter((s) => granted.has(s))
+  }
+
+  /** What the owner allowed at sign-in. Mail is always there for a connected account; drafts and calendar may be off. */
+  can(p: Provider, what: 'mail' | 'drafts' | 'calendar'): boolean {
+    if (p === 'microsoft') return true
+    const grants = this.d.store.kvGet<Partial<Record<Provider, string[]>>>(KV_GRANTS)?.[p]
+    // An account signed in before grants were recorded was refused unless it held every scope.
+    if (!grants) return this.connected(p)
+    return grants.includes(GOOGLE_SCOPE[what])
+  }
+
+  private setGrants(p: Provider, scopes: string[] | undefined): void {
+    const all = { ...(this.d.store.kvGet<Partial<Record<Provider, string[]>>>(KV_GRANTS) ?? {}) }
+    if (scopes) all[p] = scopes
+    else delete all[p]
+    this.d.store.kvSet(KV_GRANTS, all, new Date(this.d.now()).toISOString())
   }
 
   /** A valid access token, refreshed when it is about to expire. Concurrent callers share one refresh. */
@@ -298,5 +325,6 @@ export class OAuthManager {
     this.gens.set(p, this.generation(p) + 1)
     this.d.secrets.delete(PROVIDERS[p].refreshSecret)
     this.access.delete(p)
+    this.setGrants(p, undefined)
   }
 }

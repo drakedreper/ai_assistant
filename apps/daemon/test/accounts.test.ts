@@ -5,6 +5,7 @@ import { buildReplyMime, mapGmailThread, mapGoogleEvent } from '../src/accounts/
 import { ProviderError, requestJson, type HttpFetch } from '../src/accounts/http'
 import { groupGraphMessages, mapOutlookEvent } from '../src/accounts/microsoft'
 import { bodyText, htmlToText, parseAddress, parseAddressList } from '../src/accounts/text'
+import { MAP_VERSION } from '../src/accounts/service'
 import { triageThread } from '../src/accounts/triage'
 import type { RawThread } from '../src/accounts/types'
 import { classify } from '../src/http/guards'
@@ -548,7 +549,7 @@ describe('independent review, 2026-11-29: the findings and the properties it sai
     expect(csp).not.toContain('script-src')
   })
 
-  it('Google: no include_granted_scopes, and a grant with fewer or more scopes than asked is refused and revoked', async () => {
+  it('Google: no include_granted_scopes; more scopes than asked, or no mail access, is refused and revoked', async () => {
     const net = providers()
     const { t, secrets } = await setup(net.fn)
     td = t
@@ -560,10 +561,10 @@ describe('independent review, 2026-11-29: the findings and the properties it sai
     expect(secrets.get('google-refresh-token')).toBeUndefined()
     await new Promise((r) => setTimeout(r, 0))
     expect(net.calls.some((c) => c.url === 'https://oauth2.googleapis.com/revoke' && new URLSearchParams(c.body).get('token') === 'g-refresh-1')).toBe(true)
-    net.state.gScope = GOOGLE_SCOPES.slice(0, 2).join(' ') // the calendar box left unticked
+    net.state.gScope = GOOGLE_SCOPES.slice(1).join(' ') // "Read your email messages" left unticked
     const narrow = await connect(t, 'google')
     expect(narrow.res.status).toBe(400)
-    expect(await narrow.res.text()).toContain('tick every box')
+    expect(await narrow.res.text()).toContain('Read your email messages')
     expect(secrets.get('google-refresh-token')).toBeUndefined()
     net.state.gScope = [...GOOGLE_SCOPES].reverse().join(' ')
     expect((await connect(t, 'google')).res.status).toBe(200)
@@ -670,5 +671,109 @@ describe('a Google API switched off in the owner\'s Cloud project', () => {
     expect(g.state).toBe('error')
     expect(g.error).toContain('The Gmail API is not enabled in your Google Cloud project')
     await expect(requestJson(async () => disabled('Gmail API'), 'https://gmail.googleapis.com/gmail/v1/users/me/profile')).rejects.toMatchObject({ code: 'api_disabled' })
+  })
+})
+
+describe('Gmail first: drafts and the calendar are optional at sign-in', () => {
+  it('calendar left unticked: signed in, mail syncs, no calendar request, no error, and the account says calendar is off', async () => {
+    const net = providers()
+    net.state.gScope = GOOGLE_SCOPES.slice(0, 2).join(' ') // mail and drafts only
+    const { t } = await setup(net.fn)
+    td = t
+    expect((await connect(t, 'google')).res.status).toBe(200)
+    await t.daemon.accounts.service.refresh(true)
+    const s = await snap(t)
+    const g = s.comms!.accounts[0]!
+    expect(g).toMatchObject({ state: 'connected', permissions: { drafts: true, calendar: false } })
+    expect(g.error).toBeUndefined()
+    expect(s.mail.filter((m) => m.account === 'google').length).toBeGreaterThan(0)
+    expect(net.calls.some((c) => c.url.includes('/calendar/v3/'))).toBe(false)
+    expect(s.calendar.some((e) => e.source === 'google')).toBe(false)
+  })
+
+  it('drafts left unticked: the thread still opens, saving a draft says how to turn drafts on, nothing is sent to Gmail', async () => {
+    const net = providers()
+    net.state.gScope = [GOOGLE_SCOPES[0], GOOGLE_SCOPES[2]].join(' ') // mail and calendar only
+    const { t } = await setup(net.fn)
+    td = t
+    await connect(t, 'google')
+    await t.daemon.accounts.service.refresh(true)
+    expect((await snap(t)).comms!.accounts[0]!.permissions).toEqual({ drafts: false, calendar: true })
+    expect((await t.call('/api/comms/threads/g:tA')).status).toBe(200)
+    const r = await t.call('/api/comms/threads/g:tA/draft', { method: 'POST', json: { body: 'Confirmed.' } })
+    expect(r.status).toBe(409)
+    expect(await r.json()).toMatchObject({ error: 'drafts_not_allowed' })
+    expect(net.calls.some((c) => c.url.endsWith('/drafts'))).toBe(false)
+  })
+
+  it('signing out forgets what was granted; a full sign-in after it has everything on', async () => {
+    const net = providers()
+    net.state.gScope = GOOGLE_SCOPES.slice(0, 2).join(' ')
+    const { t } = await setup(net.fn)
+    td = t
+    await connect(t, 'google')
+    expect(t.daemon.accounts.oauth.can('google', 'calendar')).toBe(false)
+    await t.call('/api/accounts/google', { method: 'DELETE' })
+    expect(t.daemon.store.kvGet<Record<string, unknown>>('accounts.grants')?.google).toBeUndefined()
+    net.state.gScope = GOOGLE_SCOPES.join(' ')
+    await connect(t, 'google')
+    expect(t.daemon.accounts.oauth.can('google', 'calendar')).toBe(true)
+    expect(t.daemon.accounts.oauth.can('google', 'drafts')).toBe(true)
+  })
+})
+
+describe('Gmail bulk detection follows the Gmail tabs', () => {
+  const thread = (labels: string[], from: string, unsubscribe: boolean) =>
+    mapGmailThread({ id: 'x', messages: [{ id: 'm', internalDate: '1000', labelIds: ['INBOX', ...labels], payload: { headers: [{ name: 'From', value: from }, { name: 'To', value: ME_G }, { name: 'Subject', value: 's' }, ...(unsubscribe ? [{ name: 'List-Unsubscribe', value: '<mailto:u@x>' }] : [])] } }] }, ME_G)!.bulk
+
+  it('Promotions, Social and Forums are bulk; Primary never is', () => {
+    expect(thread(['CATEGORY_PROMOTIONS'], 'shop@x.example', false)).toBe(true)
+    expect(thread(['CATEGORY_SOCIAL'], 'notify@social.example', false)).toBe(true)
+    expect(thread(['CATEGORY_FORUMS'], 'list@groups.example', false)).toBe(true)
+    expect(thread(['CATEGORY_PERSONAL'], 'news@x.example', true)).toBe(false)
+  })
+
+  it('Updates (confirmations, receipts, bills, statements) stay readable unless a newsletter sender sends them', () => {
+    expect(thread(['CATEGORY_UPDATES'], 'noreply@bank.example', true)).toBe(false)
+    expect(thread(['CATEGORY_UPDATES'], 'notifications@shop.example', true)).toBe(false)
+    expect(thread(['CATEGORY_UPDATES'], 'news@shop.example', true)).toBe(true)
+    expect(thread(['CATEGORY_UPDATES'], 'news@shop.example', false)).toBe(false)
+  })
+
+  it('without a tab, an unsubscribe link marks bulk', () => {
+    expect(thread([], 'anyone@x.example', true)).toBe(true)
+    expect(thread([], 'anyone@x.example', false)).toBe(false)
+  })
+})
+
+describe('cached threads follow rule changes', () => {
+  it('threads cached under older mapping rules are fetched again once; under the current rules they are reused', async () => {
+    const net = providers()
+    const { t } = await setup(net.fn)
+    td = t
+    await connect(t, 'google')
+    await t.daemon.accounts.service.refresh(true)
+    type Cache = { google: { mapVersion?: number; threads: Array<{ id: string; bulk: boolean }> } }
+    const stale = (version: number | undefined) => {
+      const c = t.daemon.store.kvGet<Cache>('comms.cache')!
+      c.google.mapVersion = version
+      c.google.threads.find((x) => x.id === 'g:tA')!.bulk = true // what an older rule could have said
+      t.daemon.store.kvSet('comms.cache', c, new Date().toISOString())
+    }
+    const metadataCalls = () => net.calls.filter((c) => c.url.includes('/threads/tA') && !c.url.includes('format=full')).length
+    // Current rules: unchanged threads are reused (no fetch), even with a stale flag in the cache.
+    stale(MAP_VERSION)
+    let before = metadataCalls()
+    await t.daemon.accounts.service.refresh()
+    expect(metadataCalls()).toBe(before)
+    expect(t.daemon.store.kvGet<Cache>('comms.cache')!.google.threads.find((x) => x.id === 'g:tA')!.bulk).toBe(true)
+    // Older rules: fetched again and mapped with today's rules.
+    stale(undefined)
+    before = metadataCalls()
+    await t.daemon.accounts.service.refresh()
+    expect(metadataCalls()).toBe(before + 1)
+    const c = t.daemon.store.kvGet<Cache>('comms.cache')!.google
+    expect(c.mapVersion).toBe(MAP_VERSION)
+    expect(c.threads.find((x) => x.id === 'g:tA')!.bulk).toBe(false)
   })
 })

@@ -95,11 +95,11 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T21:53:31+01:00",
+  "updated": "2026-11-29T22:01:12+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 2,
-    "title": "Phase 2 is committed. Next: your Google and Microsoft registrations, then a real sign-in test. Atlas integration parked.",
+    "title": "Gmail first (Outlook.com later): waiting for your Google client ID and secret in Settings",
     "steps": [
       {
         "t": "Gmail and Google Calendar: sign-in (PKCE), sync, threads on demand, drafts",
@@ -142,14 +142,22 @@
         "s": "done"
       },
       {
-        "t": "You: create the Google Cloud client and the Azure registration (I guide you)",
-        "s": "you",
-        "min": 30
+        "t": "Gmail first: a switched-off Google API is named; calendar trouble never blocks mail (ad18e83)",
+        "s": "done"
       },
       {
-        "t": "Real sign-in test with your Gmail and Outlook.com",
+        "t": "You: Google Cloud project, Gmail API (and Calendar API), Desktop app client; paste ID and secret in Settings, Integrations; Sign in",
+        "s": "you",
+        "min": 20
+      },
+      {
+        "t": "Real Gmail sign-in test: sync, open a thread, save a draft",
         "s": "todo",
-        "min": 15
+        "min": 10
+      },
+      {
+        "t": "Outlook.com: later, when you want it",
+        "s": "todo"
       }
     ]
   },
@@ -184,12 +192,13 @@
       "spent": 1.9,
       "what": "Gmail, Google Calendar, Outlook.com mail and calendar; one prioritised inbox; replies saved as drafts (never sent).",
       "left": [
-        "Real sign-in test after your registrations"
+        "Real Gmail sign-in test after your Google client",
+        "Outlook.com later (your call)"
       ],
       "you": [
-        "Google Cloud OAuth client, Desktop app (about 15 min)",
-        "Azure app registration for personal accounts (about 15 min)",
-        "Sign in to both on their consent screens (about 5 min)"
+        "Google Cloud client, Desktop app, in Testing (about 15 min)",
+        "Sign in to Google on the consent screen (about 2 min)",
+        "Later: Azure registration for Outlook.com"
       ]
     },
     {
@@ -322,6 +331,10 @@
   ],
   "log": [
     {
+      "at": "2026-11-29T22:01:12+01:00",
+      "text": "Gmail first, Outlook later. App checked: no Google client saved yet. A disabled Google API is now named and calendar trouble never blocks mail (ad18e83)."
+    },
+    {
       "at": "2026-11-29T21:46:46+01:00",
       "text": "Atlas: 7 fixes (sideways scrolling at 1024 px, English month names, percentages and chart numbers in your number format, no -0.0 %, readable statuses, honest privacy line); smoke test now covers Connections and catches each one."
     },
@@ -348,10 +361,6 @@
     {
       "at": "2026-11-29T20:30:00+01:00",
       "text": "Communication tab checked in Chrome on your PC: counters, ordering, thread scrolling and setup hints fixed."
-    },
-    {
-      "at": "2026-11-29T19:52:00+01:00",
-      "text": "Phase 1 committed and pushed (95c0cc7)."
     }
   ]
 }

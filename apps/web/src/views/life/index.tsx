@@ -1,8 +1,10 @@
-import { CalendarDays, Inbox, Lock, Users } from 'lucide-react'
-import { useEffect, useMemo } from 'react'
+import { CalendarDays, Inbox, Lock, MessagesSquare, Users } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { MiraDisc } from '../../chat/MiraDisc'
-import { Badge, Segmented } from '../../components/ui'
+import { Badge, Panel, Segmented } from '../../components/ui'
 import { useSnap, useStore } from '../../state/store'
+import { MailList, type MailFilter } from '../communication/MailList'
+import { ThreadPane } from '../communication/ThreadPane'
 import { CalendarTab } from './components/CalendarTab'
 import { InboxTab } from './components/InboxTab'
 import { PeopleTab } from './components/PeopleTab'
@@ -133,22 +135,38 @@ export function LifeView() {
       />
 
       {tab === 'calendar' && <CalendarTab />}
-      {tab === 'inbox' && (comms ? <MovedToCommunication /> : <InboxTab />)}
+      {tab === 'inbox' && (comms ? <LiveInbox /> : <InboxTab />)}
       {tab === 'people' && <PeopleTab />}
     </div>
   )
 }
 
-/** In the app, mail lives in the Communication tab (both accounts, prioritised); Life keeps the calendar and people. */
-function MovedToCommunication() {
+/**
+ * The inbox beside the calendar, in the app: the same live list and thread pane as the Communication tab (Gmail and
+ * Outlook.com, prioritised, replies saved as drafts). Quick links, VIPs and the overview stay on Communication.
+ */
+function LiveInbox() {
+  const mail = useSnap((d) => d.mail)
+  const live = useSnap((d) => d.comms?.live === true)
   const navigate = useStore((s) => s.navigate)
+  const [filter, setFilter] = useState<MailFilter>('priority')
+  const [selected, setSelected] = useState<string | null>(null)
+  const current = selected ? mail.find((m) => m.id === selected) : undefined
   return (
-    <div className="glass flex flex-wrap items-center gap-3 p-4">
-      <Inbox className="size-5 text-comms" aria-hidden />
-      <p className="min-w-0 flex-1 text-[13px] text-muted">Mail has its own tab now: Gmail and Outlook.com together, prioritised, with drafts and quick links.</p>
-      <button type="button" onClick={() => navigate('communication')} className="cursor-pointer rounded-lg border border-line-strong px-3 py-1.5 text-[12.5px] font-semibold text-fg transition hover:bg-tint/6">
-        Open Communication
-      </button>
+    <div className="grid items-start gap-3 @5xl/life:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <MailList filter={filter} onFilter={setFilter} selected={selected} onSelect={setSelected} />
+      <aside className="flex flex-col gap-3" aria-label="Thread">
+        {current ? (
+          <ThreadPane key={current.id} thread={current} live={live} onClose={() => setSelected(null)} />
+        ) : (
+          <Panel title="Pick a thread" subtitle="Its messages open here as plain text" icon={Inbox} area="life">
+            <p className="text-[12.5px] text-muted">{live ? 'Replies are saved as drafts in your own mailbox; nothing is ever sent from this app.' : 'Sample mail. Connect Gmail or Outlook.com in Settings, Integrations.'}</p>
+          </Panel>
+        )}
+        <button type="button" onClick={() => navigate('communication')} className="inline-flex cursor-pointer items-center gap-2 self-start rounded-lg border border-line-strong px-3 py-1.5 text-[12.5px] font-semibold text-fg transition hover:bg-tint/6">
+          <MessagesSquare className="size-3.5 text-comms" aria-hidden /> Communication: overview, quick links, VIPs
+        </button>
+      </aside>
     </div>
   )
 }

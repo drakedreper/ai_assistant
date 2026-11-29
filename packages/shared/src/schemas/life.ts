@@ -90,6 +90,8 @@ export const CommsAccount = z.object({
   clientIdSet: z.boolean(),
   /** The redirect address to register in Google Cloud or Azure for this daemon. */
   redirectUri: z.string(),
+  /** What the owner allowed at sign-in (Google lets each box be unticked; reading mail is required). Connected only. */
+  permissions: z.object({ drafts: z.boolean(), calendar: z.boolean() }).optional(),
 })
 export type CommsAccount = z.infer<typeof CommsAccount>
 
