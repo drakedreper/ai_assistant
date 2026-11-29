@@ -167,7 +167,8 @@ function hostsOf(daemonPid) {
 const daemons = new Set()
 async function startDaemon({ port, dataDir, env: extra }) {
   // MIRA_SECRETS=memory: a throwaway daemon never opens the owner's Credential Manager entries. Refused in container mode.
-  const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'warn', MIRA_SECRETS: 'memory', ...extra }
+  // MIRA_ATLAS=off: a throwaway daemon never starts Atlas or reads an Atlas folder (plan phase 3), whatever this shell has set.
+  const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'warn', MIRA_SECRETS: 'memory', MIRA_ATLAS: 'off', ...extra }
   delete env.ANTHROPIC_API_KEY
   delete env.DEMO
   delete env.MIRA_CONTAINER

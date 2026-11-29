@@ -34,7 +34,7 @@ export function buildSettings(now: Date): SettingsSnapshot {
       { id: 'int-cal', name: 'Google Calendar', kind: 'calendar', state: 'mock', detail: 'Mock data; read-only first', dataLeaves: 'Nothing yet. Later: event titles and times, never attendee emails' },
       { id: 'int-mail', name: 'Gmail', kind: 'mail', state: 'mock', detail: 'Mock data; read and drafts only', dataLeaves: 'Snippets by default; full bodies only on demand and logged' },
       { id: 'int-contacts', name: 'Google Contacts', kind: 'contacts', state: 'needs_auth', detail: 'Waiting for sign-in', dataLeaves: 'Names stay local; only the people you ask about enter a prompt' },
-      { id: 'int-atlas', name: 'Atlas (finance)', kind: 'finance', state: 'mock', detail: 'Mock data. Atlas not connected', dataLeaves: 'Aggregates only by default; raw transactions on demand' },
+      { id: 'int-atlas', name: 'Atlas (finance)', kind: 'finance', state: 'mock', detail: 'Sample data. Money from Atlas is off (Settings, Money)', dataLeaves: 'Aggregates only by default; a redacted transaction sample and your positions on demand, logged. Atlas itself stays on this PC' },
       { id: 'int-sb', name: 'Secondbrain', kind: 'brain', state: 'mock', detail: 'Federated, read-only mirror under secondbrain/', dataLeaves: 'Nothing leaves the PC except through retrieved snippets' },
       { id: 'int-news', name: 'News feeds (RSS)', kind: 'news', state: 'mock', detail: 'Sample feed; ranked on this PC', dataLeaves: 'Headlines only, to the Reader lane. Your notes never go with them' },
       { id: 'int-weather', name: 'Weather', kind: 'weather', state: 'mock', detail: 'Sample forecast for your city', dataLeaves: 'City name to the weather service' },
@@ -88,7 +88,7 @@ export function buildSettings(now: Date): SettingsSnapshot {
       { id: 'pf-journal', source: 'Journal and memory', sensitivity: 'sensitive', leavesPc: true, policy: 'Short excerpts on demand. Entries tagged intimate are excluded from cloud context.' },
       { id: 'pf-mail', source: 'Email', sensitivity: 'private', leavesPc: true, policy: 'Snippets by default; full bodies only on demand and logged.' },
       { id: 'pf-cal', source: 'Calendar', sensitivity: 'normal', leavesPc: true, policy: 'Event titles and times. Attendee emails stay local.' },
-      { id: 'pf-fin', source: 'Finance (Atlas)', sensitivity: 'sensitive', leavesPc: true, policy: 'Aggregates only; raw transactions on demand with a redaction layer.' },
+      { id: 'pf-fin', source: 'Finance (Atlas)', sensitivity: 'sensitive', leavesPc: true, policy: 'Read from Atlas on this PC, read-only. Aggregates only by default; a redacted transaction sample and your positions on demand, logged. Money history is kept in the daemon database (and its backups).' },
       { id: 'pf-cam', source: 'Webcam', sensitivity: 'sensitive', leavesPc: false, policy: 'Off by default. Frames go to Claude only when you press "look at this". Never stored.' },
       { id: 'pf-news', source: 'News feeds', sensitivity: 'normal', leavesPc: true, policy: 'Headlines go to the Reader lane, which has no tools and never sees your notes.' },
       { id: 'pf-sb', source: 'Secondbrain (federated)', sensitivity: 'private', leavesPc: false, policy: 'Read-only mirror on this PC. It follows the same retrieval rules as the vault.' },
@@ -110,5 +110,7 @@ export function buildSettings(now: Date): SettingsSnapshot {
       ],
     },
     notifications: { enabled: false, urgentSenders: [], categories: { mail: true, calendar: true, jobs: false } },
+    // Phase 3: Money from Atlas, off by default like everything new.
+    money: { enabled: false, state: 'off', atlasHomeOk: false },
   }
 }

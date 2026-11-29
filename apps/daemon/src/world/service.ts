@@ -1,4 +1,4 @@
-import type { IntegrationStatus, NewsItem, WeatherNow, WorldLocation, WorldSettings, WorldSettingsPatch, WorldSnapshot, WorldSourceState } from '@ai-assistant/shared'
+import { IsoDateTime, MarketQuote, type IntegrationStatus, type NewsItem, type WeatherNow, type WorldLocation, type WorldSettings, type WorldSettingsPatch, type WorldSnapshot, type WorldSourceState } from '@ai-assistant/shared'
 import type { Logger } from '../log'
 import type { Store } from '../store'
 import { FetchError, isLocalAddress, type FetchLike } from './fetch'
@@ -25,6 +25,24 @@ export const DEFAULT_WORLD_SETTINGS: WorldSettings = { location: null, newsEnabl
 /** The most stories kept from one refresh (after de-duplication, before ranking). */
 const MAX_STORIES = 120
 
+/**
+ * Markets from another feature (plan phase 3: the user's Atlas holdings). Undefined, or a source that throws: the sample
+ * quotes. 'stale' is the last good feed after a failed refresh: shown as live with an error (WorldSourceState is not
+ * widened). Each quote is re-parsed with MarketQuote, so only its known fields survive (symbol, label, price, change,
+ * series, asOf, changeBasis, source): a quantity or a market value can never reach World (it has no data-sensitive blur
+ * and the briefing reads it).
+ */
+export interface WorldMarketsFeed {
+  quotes: MarketQuote[]
+  state: 'live' | 'stale'
+  updatedAt?: string
+  error?: string
+}
+export type WorldMarketsSource = () => WorldMarketsFeed | undefined
+
+/** The most market tiles World shows from a feed. */
+const MAX_FEED_QUOTES = 12
+
 interface WorldCache {
   weather?: { data: WeatherNow; at: string; key: string }
   news?: { stories: RawStory[]; at: string }
@@ -38,6 +56,8 @@ export interface WorldServiceDeps {
   fetch: FetchLike
   /** Called after a refresh changed what the dashboards show. */
   onChange: () => void
+  /** Phase 3 seam: markets from the money feature. Absent or undefined: the sample quotes (see WorldMarketsFeed). */
+  marketsSource?: WorldMarketsSource
   /** How often weather and news are refetched while the daemon runs. */
   intervalMs?: number
   /** Timers (tests inject fakes). */
@@ -250,18 +270,49 @@ export class WorldService {
     let news: NewsItem[] = fx.news
     if (newsLive) news = rankStories(c.news!.stories, s.interests, now).slice(0, MAX_STORIES)
 
+    // --- markets (P3 seam): the money feature's feed when it has one, else the samples. P3 never edits this file. ---
+    const feed = this.marketsFeed()
+    const markets: WorldSourceState = feed
+      ? { state: 'live', ...(feed.updatedAt ? { updatedAt: feed.updatedAt } : {}), ...(feed.state === 'stale' ? { error: feed.error ?? 'The last refresh failed; these are the last prices read.' } : feed.error ? { error: feed.error } : {}) }
+      : { state: 'sample' }
+    // --- end markets (P3 seam) ---
+
     return {
       news,
       weather: weatherLive ? c.weather!.data : fx.weather,
-      markets: fx.markets,
+      markets: feed ? feed.quotes : fx.markets,
       // The sample signals point at sample stories; with live news there are none until the Reader lane finds real ones.
       ...(newsLive ? { signals: [] } : fx.signals ? { signals: fx.signals } : {}),
       sources: {
         weather: state(weatherLive, c.weather?.at, c.errors?.weather, s.location !== null),
         news: state(newsLive, c.news?.at, c.errors?.news, s.newsEnabled),
-        markets: { state: 'sample' },
+        markets,
       },
     }
+  }
+
+  /** The money feature's markets, cleaned (known fields only, valid quotes only, at most 12); undefined on any problem. */
+  private marketsFeed(): WorldMarketsFeed | undefined {
+    let raw: WorldMarketsFeed | undefined
+    try {
+      raw = this.deps.marketsSource?.()
+    } catch (err) {
+      this.deps.log.warn('world markets source failed', { error: readable(err) })
+      return undefined
+    }
+    if (!raw || !Array.isArray(raw.quotes) || (raw.state !== 'live' && raw.state !== 'stale')) return undefined
+    const quotes: MarketQuote[] = []
+    for (const q of raw.quotes) {
+      const parsed = MarketQuote.safeParse(q)
+      if (parsed.success) quotes.push(parsed.data)
+      if (quotes.length >= MAX_FEED_QUOTES) break
+    }
+    if (quotes.length === 0) return undefined
+    const text = (v: unknown, max: number): string | undefined => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined)
+    const stamp = text(raw.updatedAt, 40)
+    const updatedAt = stamp && IsoDateTime.safeParse(stamp).success ? stamp : undefined
+    const error = text(raw.error, 200)
+    return { quotes, state: raw.state, ...(updatedAt ? { updatedAt } : {}), ...(error ? { error } : {}) }
   }
 
   /** True when at least one World part shows the user's real data. */

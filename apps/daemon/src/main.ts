@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { createBudgetGuard, createFakeBackend, createMockToolBindings, createSdkBackend, createSecretaryLane, createSwitchableBackend } from '@ai-assistant/agent-core'
-import { createDaemon } from './app'
+import { createDaemon, type Daemon } from './app'
+import { claudeBackendChooser } from './backendChoice'
 import { formatBanner } from './banner'
 import { ConfigError, describeConfig, loadConfig } from './config'
 import { composeLaneTools, joinDigest } from './features'
@@ -32,7 +33,21 @@ async function main(): Promise<void> {
   createLogger({ level: config.logLevel, literals: () => (config.apiKey ? [config.apiKey] : []) }).info('starting', describeConfig(config))
 
   const backends = { fake: createFakeBackend(), sdk: createSdkBackend() }
-  const tools = createMockToolBindings()
+  // The ONE Claude backend of this process: the stand-in or real Claude, chosen when each session opens (Settings can switch).
+  // The Secretary lane opens on it, and createDaemon hands the same object to the features (FeatureDeps.backend), so the
+  // phase 6 Reader opens its tool-less sessions here too instead of building a second backend. The choice reads the lane
+  // daemon's Claude settings directly (the same source the lane context reads), else config.backend, so it is right even
+  // before the lane factory has run. `daemonRef` is set right after createDaemon; a session only opens after that.
+  let daemonRef: Daemon | undefined
+  const backend = createSwitchableBackend(backends, claudeBackendChooser(() => (daemonRef ? { backend: daemonRef.ctx.snapshots.backend() } : undefined), config.backend))
+  // The finance tools read the money feature's live Atlas finance while Money is on (phase 3), else the samples: ONE binding
+  // per tool name.
+  const tools = createMockToolBindings({
+    finance: () => {
+      const money = daemonRef?.features.money
+      return money?.enabled() ? money.finance() : undefined
+    },
+  })
   const { budgets } = config
   const budget = createBudgetGuard({
     lanes: [
@@ -46,18 +61,21 @@ async function main(): Promise<void> {
   const daemon = createDaemon({
     config,
     budget,
+    backend,
     // The stage tools (outfit, scene, gesture, camera, memory, state) join the lane's tools; the lane filters by lane and tier.
     // Her persistent character memory goes into the persona prompt too, for the cloud audience only (never private or sensitive items).
     // The backend is chosen when each conversation opens (Settings can switch between the stand-in and real Claude).
     // With a real mail account connected, the sample mail, calendar and contacts tools say they are not wired yet.
     // The features (voice, brain, jobs; src/features.ts) add their tools to the same ONE list: a feature tool takes the place
     // of the sample tool of the same name while its feature is on. With every feature off the list is exactly the old one.
-    lane: (ctx, { stageTools, memoryDigest, accountsLive, featureTools, situation }) =>
-      createSecretaryLane(
-        { ...ctx, backend: createSwitchableBackend(backends, () => ctx.getClaude().backend ?? config.backend), tools: composeLaneTools(tools, { stageTools, accountsLive, featureTools }) },
+    lane: (ctx, { stageTools, memoryDigest, accountsLive, featureTools, situation, backend: shared }) => {
+      return createSecretaryLane(
+        { ...ctx, backend: shared ?? backend, tools: composeLaneTools(tools, { stageTools, accountsLive, featureTools }) },
         { digest: () => joinDigest(memoryDigest(), situation?.()), conversation: config.conversation },
-      ),
+      )
+    },
   })
+  daemonRef = daemon
 
   const log = daemon.ctx.log
   const info = await daemon.start()

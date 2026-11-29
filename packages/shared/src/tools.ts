@@ -66,6 +66,8 @@ export const TOOL_SURFACE: ToolSpec[] = [
   // --- finance (Atlas), read-only ---
   { name: 'finance_summary', server: 'finance', description: 'Aggregates only: balances, category totals, upcoming bills, net worth.', lanes: ['secretary'], tier: 'T0', readOnly: true, input: z.object({ period: z.string().optional() }) },
   { name: 'finance_transactions', server: 'finance', description: 'Raw transactions, on demand and logged to the audit trail.', lanes: ['secretary'], tier: 'T1', readOnly: true, input: z.object({ since: z.string().optional(), accountId: z.string().optional(), limit: z.number().int().max(100).default(25) }) },
+  // Phase 3 (Wave 0b): investment positions from Atlas (IBKR Flex, end of day). Read-only; one binding; live data comes through MockToolOptions.finance (main.ts: the money feature while on), else the fixture snapshot.
+  { name: 'finance_holdings', server: 'finance', description: 'Investment positions (symbol, value, gain against cost), end of day; logged to the audit trail.', lanes: ['secretary'], tier: 'T1', readOnly: true, input: z.object({ symbol: z.string().min(1).max(40).optional(), limit: z.number().int().min(1).max(50).default(20) }) },
   { name: 'finance_move_money', server: 'finance', description: 'Not implemented in v0.x. Money movement is permanently locked.', lanes: [], tier: 'T4', readOnly: false, locked: true, input: z.object({}) },
   // --- worklog (agent dashboard) ---
   { name: 'worklog_status', server: 'worklog', description: 'Which Claude sessions are running / blocked / done, per project.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ projectId: z.string().optional() }) },

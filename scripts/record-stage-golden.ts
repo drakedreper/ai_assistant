@@ -40,6 +40,8 @@ async function main(): Promise<void> {
   // makeStageDaemon already passes an in-memory secret store; this keeps any default store the daemon might build away
   // from the owner's Credential Manager entries too (read when the store is created, so setting it here is in time).
   process.env.MIRA_SECRETS = 'memory'
+  // Never start Atlas or read an Atlas folder (plan phase 3).
+  process.env.MIRA_ATLAS = 'off'
   delete process.env.MIRA_CONTAINER
   rmSync(out, { recursive: true, force: true })
   mkdirSync(path.join(out, 'frames'), { recursive: true })

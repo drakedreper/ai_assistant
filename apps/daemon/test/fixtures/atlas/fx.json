@@ -1,0 +1,15 @@
+{
+  "base_currency": "NOK",
+  "latest": {
+    "USD": {
+      "rate": 10.9,
+      "date": "2026-11-27",
+      "source": "manual"
+    },
+    "EUR": {
+      "rate": 11.7,
+      "date": "2026-11-27",
+      "source": "manual"
+    }
+  }
+}

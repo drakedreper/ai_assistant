@@ -428,6 +428,8 @@ export class SnapshotBuilder {
       calendar: liveCalendar ?? fx.calendar,
       mail: liveMail ?? fx.mail,
       contacts: fx.contacts,
+      // The sample finance; the money feature (phase 3) replaces it through its 'finance' fragment while it is on and has
+      // good numbers from Atlas, makes 'money' live through isLive, and rewrites the int-atlas row through integrations().
       finance: fx.finance,
       world: world ? world.compose(fx.world) : fx.world,
       ...(comms ? { comms: comms.snapshot() } : {}),

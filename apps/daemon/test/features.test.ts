@@ -60,12 +60,13 @@ const spec = (name: string): ToolSpec => {
 const answer = (text: string): ToolBinding['handler'] => async () => ({ text })
 
 describe('features: off by default', () => {
-  it('voice, brain and jobs exist, are off, and add nothing to the snapshot or Settings', async () => {
+  it('voice, brain, jobs and money exist, are off, and add nothing to the snapshot or Settings', async () => {
     const d = await daemon()
     expect(d.daemon.features.all.map((f) => [f.id, f.enabled()])).toEqual([
       ['voice', false],
       ['brain', false],
       ['jobs', false],
+      ['money', false],
     ])
     const snap = d.daemon.ctx.snapshots.build()
     expect(snap.mockSections).toEqual(['briefing', 'brain', 'life', 'money', 'world'])

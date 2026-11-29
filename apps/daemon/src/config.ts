@@ -6,11 +6,12 @@ import { DEFAULT_DAEMON_PORT } from '@ai-assistant/shared'
 import { ConfigError } from './configError'
 import { parseBrainConfig, type BrainConfig } from './brain/config'
 import { parseJobsConfig, type JobsConfig } from './jobs/config'
+import { parseMoneyConfig, type MoneyConfig } from './money/config'
 import { parseVoiceConfig, type VoiceConfig } from './voice/config'
 
 /** Raised for an invalid environment. The message never contains secret values. (Defined in configError.ts.) */
 export { ConfigError }
-export type { BrainConfig, JobsConfig, VoiceConfig }
+export type { BrainConfig, JobsConfig, MoneyConfig, VoiceConfig }
 
 export interface BudgetConfig {
   secretaryDailyUsd: number
@@ -140,6 +141,8 @@ export interface DaemonConfig {
   brain: BrainConfig
   /** Background jobs (src/jobs/config.ts). */
   jobs: JobsConfig
+  /** Money from Atlas (src/money/config.ts, plan phase 3). */
+  money: MoneyConfig
 }
 
 export interface ConfigContext {
@@ -332,6 +335,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
     voice: parseVoiceConfig(env, c.platform),
     brain: parseBrainConfig(env, c.platform),
     jobs: parseJobsConfig(env, c.platform),
+    money: parseMoneyConfig(env, c.platform),
   }
   if (apiKey) Object.defineProperty(config, 'apiKey', { value: apiKey, enumerable: false, writable: true, configurable: true })
   return config

@@ -3,11 +3,12 @@ import { createServer, type IncomingMessage } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { Approval, BudgetGuard, ChatMessage, JobClock, LaneId, LaneState, LaneStatus, SecretaryLane, ServerEvent, UserTurn } from '@ai-assistant/shared'
+import type { AgentBackend, Approval, BudgetGuard, ChatMessage, JobClock, LaneId, LaneState, LaneStatus, SecretaryLane, ServerEvent, UserTurn } from '@ai-assistant/shared'
 import { createDaemon, type CreateDaemonOptions, type Daemon, type FeatureFactories, type LaneContext, type LaneExtras } from '../src/app'
 import type { Logger } from '../src/log'
 import type { BrainPort, JobRegistry } from '../src/ports/brain'
 import type { SttProvider } from '../src/voice/stt'
+import type { MoneySpawner } from '../src/money/feature'
 import { loadConfig, type DaemonConfig } from '../src/config'
 import type { FsLike } from '../src/hooks/projects'
 import { createProjectResolver } from '../src/hooks/projects'
@@ -202,6 +203,13 @@ export interface TestDaemonOptions {
   brain?: { enabled?: boolean; vault?: boolean | Record<string, string>; port?: BrainPort }
   /** Background jobs: a fake job clock (driven by the test clock, timers run on advance()), the registry. */
   jobs?: { enabled?: boolean; fakeClock?: boolean; registry?: JobRegistry }
+  /**
+   * Money from Atlas (plan phase 3): a fake process starter, and a fake Atlas on 127.0.0.1 (port 0; true for a default
+   * answer, or a handler). Nothing is spawned and nothing is started unless asked; Money stays off unless `enabled`.
+   */
+  money?: { enabled?: boolean; spawner?: MoneySpawner; fakeAtlas?: boolean | FakeServerHandler }
+  /** The ONE Claude backend handed to the lane factory and the features (CreateDaemonOptions.backend). Default: none. */
+  backend?: AgentBackend
   /** Replace a feature's factory (tests of the feature seams). */
   featureFactories?: FeatureFactories
   /** The daemon's logger (default: its own, silent in tests). */
@@ -345,6 +353,7 @@ export interface TestDaemon {
   fakeStt?: FakeServer
   vaultDir?: string
   jobClock?: FakeJobClock
+  fakeAtlas?: FakeServer
   cleanup(): Promise<void>
 }
 
@@ -364,6 +373,9 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
   const vault = opts.brain?.vault ? makeVault(opts.brain.vault === true ? {} : opts.brain.vault) : undefined
   if (vault) toCleanUp.push(() => vault.cleanup())
   const jobClock = opts.jobs?.fakeClock ? makeFakeJobClock(clock) : undefined
+  const atlasHandler = handlerOf(opts.money?.fakeAtlas)
+  const fakeAtlas = atlasHandler ? await startFakeServer(atlasHandler) : undefined
+  if (fakeAtlas) toCleanUp.push(() => fakeAtlas.close())
   const voiceOpts: CreateDaemonOptions['voice'] = opts.voice
     ? { ...(opts.voice.enabled !== undefined ? { enabled: opts.voice.enabled } : {}), ...(fakeTts ? { ttsUrl: fakeTts.url } : {}), ...(fakeStt ? { sttUrl: fakeStt.url } : {}), ...(opts.voice.stt ? { stt: opts.voice.stt } : {}) }
     : undefined
@@ -372,6 +384,9 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     : undefined
   const jobsOpts: CreateDaemonOptions['jobs'] = opts.jobs
     ? { ...(opts.jobs.enabled !== undefined ? { enabled: opts.jobs.enabled } : {}), ...(jobClock ? { clock: jobClock } : {}), ...(opts.jobs.registry ? { registry: opts.jobs.registry } : {}) }
+    : undefined
+  const moneyOpts: CreateDaemonOptions['money'] = opts.money
+    ? { ...(opts.money.enabled !== undefined ? { enabled: opts.money.enabled } : {}), ...(opts.money.spawner ? { spawner: opts.money.spawner } : {}), ...(fakeAtlas ? { atlasBaseUrl: fakeAtlas.url } : {}) }
     : undefined
   let lane!: FakeLane
   let laneExtras!: LaneExtras
@@ -394,6 +409,8 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     ...(voiceOpts ? { voice: voiceOpts } : {}),
     ...(brainOpts ? { brain: brainOpts } : {}),
     ...(jobsOpts ? { jobs: jobsOpts } : {}),
+    ...(moneyOpts ? { money: moneyOpts } : {}),
+    ...(opts.backend ? { backend: opts.backend } : {}),
     ...(opts.featureFactories ? { featureFactories: opts.featureFactories } : {}),
   })
   const events: ServerEvent[] = []
@@ -414,6 +431,7 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     ...(fakeStt ? { fakeStt } : {}),
     ...(vault ? { vaultDir: vault.dir } : {}),
     ...(jobClock ? { jobClock } : {}),
+    ...(fakeAtlas ? { fakeAtlas } : {}),
 
     async call(path, init = {}) {
       const method = (init.method ?? (init.json !== undefined || init.body !== undefined ? 'POST' : 'GET')).toUpperCase()

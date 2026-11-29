@@ -1,0 +1,27 @@
+{
+  "month": "2026-11",
+  "months": 1,
+  "rows": [
+    {
+      "category_id": 10,
+      "category_name": "Rent & housing fees",
+      "amount": 13900.0
+    },
+    {
+      "category_id": 11,
+      "category_name": "Mortgage & loans",
+      "amount": 9200.0
+    },
+    {
+      "category_id": 16,
+      "category_name": "Groceries",
+      "amount": 2554.86
+    },
+    {
+      "category_id": 40,
+      "category_name": "Gym & fitness",
+      "amount": 499.0
+    }
+  ],
+  "total": 26153.86
+}

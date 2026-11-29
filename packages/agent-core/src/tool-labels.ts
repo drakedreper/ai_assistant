@@ -51,6 +51,9 @@ function labels(tool: string, input: unknown): Labels {
       return ['checking your finances', 'checked your finances']
     case 'finance_transactions':
       return ['looking at recent transactions', 'looked at recent transactions']
+    // --- finance (P3) ---
+    case 'finance_holdings':
+      return ['checking your positions', 'checked your positions']
     case 'finance_move_money':
       return ['trying to move money', 'tried to move money']
     case 'worklog_status':
@@ -80,6 +83,8 @@ const CLOUD: Record<string, string> = {
   contacts_find: 'Names and roles of the people asked about',
   finance_summary: 'Aggregates only: balances by kind, budget totals, upcoming bills',
   finance_transactions: 'A redacted sample of raw transactions (merchant, category, amount, date)',
+  // --- finance (P3) ---
+  finance_holdings: 'Investment positions: symbol, name, quantity, value and gain against cost (no account numbers)',
   worklog_status: 'Session titles and statuses',
   news_briefing: 'Headlines and short summaries',
 }

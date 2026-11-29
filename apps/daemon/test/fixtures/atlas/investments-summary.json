@@ -1,0 +1,56 @@
+[
+  {
+    "symbol": "BTC",
+    "name": "Bitcoin",
+    "quantity": 0.12,
+    "cost_basis": 74400.0,
+    "market_value": 118200.0,
+    "price": 985000.0,
+    "currency": "NOK",
+    "positions": 1,
+    "account_ids": [
+      4
+    ],
+    "asset_class": null,
+    "avg_cost": 620000.0,
+    "gain": 43800.0,
+    "gain_pct": 58.87096774193549,
+    "base_currency": "NOK"
+  },
+  {
+    "symbol": "AAPL",
+    "name": "Apple Inc.",
+    "quantity": 20.0,
+    "cost_basis": 37060.0,
+    "market_value": 50467.0,
+    "price": 231.5,
+    "currency": "USD",
+    "positions": 1,
+    "account_ids": [
+      3
+    ],
+    "asset_class": null,
+    "avg_cost": 1853.0,
+    "gain": 13407.0,
+    "gain_pct": 36.17647058823529,
+    "base_currency": "NOK"
+  },
+  {
+    "symbol": "GEQX",
+    "name": "Global Equity Index ETF",
+    "quantity": 150.0,
+    "cost_basis": 31500.0,
+    "market_value": 37260.0,
+    "price": 248.4,
+    "currency": "NOK",
+    "positions": 1,
+    "account_ids": [
+      3
+    ],
+    "asset_class": null,
+    "avg_cost": 210.0,
+    "gain": 5760.0,
+    "gain_pct": 18.285714285714285,
+    "base_currency": "NOK"
+  }
+]

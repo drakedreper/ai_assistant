@@ -1,0 +1,41 @@
+[
+  {
+    "account_id": 3,
+    "quantity": 20.0,
+    "symbol": "AAPL",
+    "price": 231.5,
+    "security_id": null,
+    "as_of": "2026-11-27",
+    "id": 1,
+    "name": "Apple Inc.",
+    "cost_basis": 170.0,
+    "currency": "USD",
+    "source": "manual"
+  },
+  {
+    "account_id": 3,
+    "quantity": 150.0,
+    "symbol": "GEQX",
+    "price": 248.4,
+    "security_id": null,
+    "as_of": "2026-11-27",
+    "id": 2,
+    "name": "Global Equity Index ETF",
+    "cost_basis": 210.0,
+    "currency": "NOK",
+    "source": "manual"
+  },
+  {
+    "account_id": 4,
+    "quantity": 0.12,
+    "symbol": "BTC",
+    "price": 985000.0,
+    "security_id": null,
+    "as_of": "2026-11-27",
+    "id": 3,
+    "name": "Bitcoin",
+    "cost_basis": 620000.0,
+    "currency": "NOK",
+    "source": "manual"
+  }
+]

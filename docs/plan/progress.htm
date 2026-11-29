@@ -95,57 +95,42 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-29T23:53:31+01:00",
+  "updated": "2026-11-30T00:37:26+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 4,
-    "title": "Wave 0 running: shared contracts, store safety, secret isolation, daemon and web seams (5 builders + a spike + a review)",
+    "title": "Wave 0 committed (4177802). Wave 0b (Phase 3 contracts) building now; then Wave 1 builders start",
     "steps": [
       {
-        "t": "Go given, ultracode on; Atlas repo made private and its 6 commits pushed",
+        "t": "Wave 0: contracts, feature slots, store safety, secret isolation (4177802); verify matches baseline, about 95 mutation checks caught",
         "s": "done"
       },
       {
-        "t": "Dependencies pinned in the catalog, one install, typecheck green (c88f125)",
+        "t": "Speech-to-text verified on your GPU; Reader structured output works under your login",
         "s": "done"
       },
       {
-        "t": "A: shared contracts (routes, schemas, tools, Reader and job interfaces, stubs)",
+        "t": "Atlas: one-time sign-in links and headless lock, pushed (036c49e); synthetic test data recorded",
         "s": "done"
       },
       {
-        "t": "C: migrations one file each, backups without her memory or the mail cache, job_runs table",
-        "s": "done"
-      },
-      {
-        "t": "D: test daemons never touch your Credential Manager tokens",
-        "s": "done"
-      },
-      {
-        "t": "Reader structured-output test under your subscription login",
-        "s": "done"
-      },
-      {
-        "t": "B: daemon feature slots and config; E: web slots and store slices",
-        "s": "done"
-      },
-      {
-        "t": "Setup review done (2 medium, 4 small): fixes, docs and a recheck running; then verify and commit Wave 0",
+        "t": "Wave 0b built (44/44 mutations, daemon 1,253 tests green); small review fixes by a Sonnet builder, recheck by the strong model",
         "s": "active",
-        "min": 45
+        "min": 25
       },
       {
-        "t": "Speech-to-text works on your GPU: speaches (pinned), about 0.5 s per short clip, +0.74 GB",
+        "t": "Verify and commit Wave 0b; create worktrees and install",
+        "s": "todo",
+        "min": 30
+      },
+      {
+        "t": "Wave 1: builders for voice, room export, avatar, vault core, Reader and live tools, jobs, new screens, Money sidecar and screens, platform",
+        "s": "todo",
+        "min": 240
+      },
+      {
+        "t": "Atlas.exe rebuilt with the patch and running again (no action needed from you)",
         "s": "done"
-      },
-      {
-        "t": "Wave 1: up to 7 builders in worktrees",
-        "s": "todo"
-      },
-      {
-        "t": "Atlas patch done (79 tests, 18/18 mutations); 4 small review fixes running; synthetic test data recorded (16 files)",
-        "s": "active",
-        "min": 40
       }
     ]
   },
@@ -189,7 +174,7 @@
       "name": "Money: Atlas sidecar and IBKR",
       "c": "--money",
       "status": "active",
-      "pct": 5,
+      "pct": 10,
       "est": [
         4,
         6.5
@@ -202,7 +187,8 @@
       "you": [
         "Before Wave 3: IBKR Flex query includes Open Positions, auto sync on",
         "Close Atlas.exe when asked (rebuild after the patch; the app runs Atlas)"
-      ]
+      ],
+      "spent": 0.4
     },
     {
       "n": "A",
@@ -226,7 +212,7 @@
       "name": "Athena in the living room, voice",
       "c": "--mira",
       "status": "active",
-      "pct": 0,
+      "pct": 12,
       "est": [
         4,
         6
@@ -242,14 +228,15 @@
         "Keep Docker Desktop running (voice and speech-to-text)",
         "Unity installed for the room export",
         "Try the voice and the frame rate at the PC"
-      ]
+      ],
+      "spent": 0.5
     },
     {
       "n": 5,
       "name": "Independent second brain",
       "c": "--brain",
       "status": "active",
-      "pct": 0,
+      "pct": 12,
       "est": [
         2.5,
         3.5
@@ -262,14 +249,15 @@
       ],
       "you": [
         "Pick the vault folder (default D:\\Mira\\brain)"
-      ]
+      ],
+      "spent": 0.5
     },
     {
       "n": 6,
       "name": "One brain, continuous assistant",
       "c": "--world",
       "status": "active",
-      "pct": 0,
+      "pct": 12,
       "est": [
         2.5,
         3.5
@@ -283,7 +271,8 @@
       ],
       "you": [
         "Decide on background jobs under the subscription login (off by default)"
-      ]
+      ],
+      "spent": 0.5
     },
     {
       "n": 7,
@@ -304,6 +293,18 @@
   ],
   "log": [
     {
+      "at": "2026-11-30T00:37:26+01:00",
+      "text": "Wave 0b (Phase 3 contracts) built and reviewed; small fixes running on a cheaper model (Sonnet)."
+    },
+    {
+      "at": "2026-11-30T00:23:34+01:00",
+      "text": "Atlas.exe rebuilt with the one-time-link patch and restarted for you."
+    },
+    {
+      "at": "2026-11-30T00:08:16+01:00",
+      "text": "Wave 0 committed and pushed (4177802): 3,179 unit tests, C# 165, e2e baseline unchanged. Atlas patch pushed (036c49e). Wave 0b started."
+    },
+    {
       "at": "2026-11-29T23:48:57+01:00",
       "text": "Wave 0 builds done (all mutation checks caught); review fixes running. Atlas one-time-token patch built; test data recorded."
     },
@@ -322,18 +323,6 @@
     {
       "at": "2026-11-29T23:23:49+01:00",
       "text": "Wave 0: shared contracts, store safety, secret isolation and the Reader test finished; daemon and web seams building now."
-    },
-    {
-      "at": "2026-11-29T23:23:21+01:00",
-      "text": "Phase 3 (Money: Atlas sidecar and IBKR) back in the plan as its own track; total now about 11.5 to 16 h in parallel."
-    },
-    {
-      "at": "2026-11-29T22:56:52+01:00",
-      "text": "Go: Wave 0 started (contracts, store safety, secret isolation, seams). Atlas repo private, 6 commits pushed."
-    },
-    {
-      "at": "2026-11-29T22:45:31+01:00",
-      "text": "Parallel plan for phases 4 to 6 ready (plan page updated): about 10 to 14 h in 5 waves instead of 14 to 22 h one after another. Waiting for your go."
     }
   ]
 }

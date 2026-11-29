@@ -1,4 +1,4 @@
-import { Brain, Cpu, Drama, Mic, Network, Plug, ScrollText, ShieldCheck, Sparkles, UserRound, Lock, type LucideIcon } from 'lucide-react'
+import { Brain, Cpu, Drama, Mic, Network, Plug, ScrollText, ShieldCheck, Sparkles, UserRound, Lock, Wallet, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { StatusDot } from '../../components/ui'
 import { cn } from '../../lib/cn'
@@ -8,6 +8,7 @@ import { BrainSection } from './components/BrainSection'
 import { ClaudeSection } from './components/ClaudeSection'
 import { IntegrationsSection } from './components/IntegrationsSection'
 import { MemorySection } from './components/MemorySection'
+import { MoneySection } from './components/MoneySection'
 import { PersonaSection } from './components/PersonaSection'
 import { PrivacySection } from './components/PrivacySection'
 import { ProactiveSection } from './components/ProactiveSection'
@@ -20,6 +21,7 @@ const NAV: Record<SettingsSection, { label: string; icon: LucideIcon }> = {
   persona: { label: 'Persona', icon: UserRound },
   claude: { label: 'Claude connection', icon: Cpu },
   integrations: { label: 'Integrations', icon: Plug },
+  money: { label: 'Money', icon: Wallet },
   trust: { label: 'Trust ladder', icon: Lock },
   privacy: { label: 'Privacy', icon: ShieldCheck },
   stage: { label: 'Stage', icon: Drama },
@@ -56,10 +58,11 @@ function NavBadge({ id }: { id: SettingsSection }): ReactNode {
       ) : null
     case 'stage':
       return <StageNavBadge />
+    case 'money':
     case 'voice':
     case 'brain':
     case 'proactive':
-      // Not built yet (plan phases 4 to 6): say so in the navigation too.
+      // Not built yet (plan phases 3 to 6): say so in the navigation too.
       return <span className="text-[11px] text-faint">off</span>
     case 'audit':
       return <span className="text-[11px] text-faint tabular-nums">{audit}</span>
@@ -75,6 +78,7 @@ function Body({ section }: { section: SettingsSection }) {
     case 'persona': return <PersonaSection />
     case 'claude': return <ClaudeSection />
     case 'integrations': return <IntegrationsSection />
+    case 'money': return <MoneySection />
     case 'trust': return <TrustSection />
     case 'privacy': return <PrivacySection />
     case 'stage': return <StageSection />

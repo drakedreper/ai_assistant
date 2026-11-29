@@ -1,7 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import type { Context, Hono } from 'hono'
 import type { WebSocket } from 'ws'
-import type { BudgetGuard, IntegrationStatus, SettingsSnapshot, Snapshot, ToolBinding, ToolResult } from '@ai-assistant/shared'
+import type { AgentBackend, BudgetGuard, IntegrationStatus, SettingsSnapshot, Snapshot, ToolBinding, ToolResult } from '@ai-assistant/shared'
 import { guardSampleAccountTools } from './accounts/toolGuard'
 import type { EventBus } from './bus'
 import type { DaemonConfig } from './config'
@@ -38,12 +38,12 @@ export const MOCK_SECTIONS: readonly MockSection[] = ['briefing', 'brain', 'life
  * The Snapshot fields a feature may supply (it replaces the sample value). Everything else (chat, tasks, approvals, the
  * sessions, the stage, the settings object itself) stays owned by the core: a fragment key outside this list is ignored.
  */
-export const FEATURE_SNAPSHOT_KEYS = ['briefing', 'learned', 'notes', 'proposals', 'memory', 'contacts', 'brain', 'notifications', 'voice'] as const
+export const FEATURE_SNAPSHOT_KEYS = ['briefing', 'learned', 'notes', 'proposals', 'memory', 'contacts', 'brain', 'notifications', 'voice', 'finance'] as const
 export type FeatureSnapshotKey = (typeof FEATURE_SNAPSHOT_KEYS)[number]
 export type SnapshotFragment = Partial<Pick<Snapshot, FeatureSnapshotKey>>
 
 /** The SettingsSnapshot fields a feature may supply. */
-export const FEATURE_SETTINGS_KEYS = ['voice', 'brain', 'jobs', 'notifications', 'vault'] as const
+export const FEATURE_SETTINGS_KEYS = ['voice', 'brain', 'jobs', 'notifications', 'vault', 'money'] as const
 export type FeatureSettingsKey = (typeof FEATURE_SETTINGS_KEYS)[number]
 export type SettingsFragment = Partial<Pick<SettingsSnapshot, FeatureSettingsKey>>
 
@@ -66,6 +66,13 @@ export interface FeatureDeps {
   publishSettings: () => void
   /** The Claude auth mode now (Settings first, then the environment). */
   claudeMode: () => 'api-key' | 'local-login'
+  /**
+   * The ONE Claude backend main.ts built (the same object the Secretary lane opens its sessions on: the stand-in or real
+   * Claude, chosen per session by Settings). A feature that needs its own tool-less session (the phase 6 Reader) opens it
+   * here, with tools: [] and no external servers, after checking `budget`. Undefined when the daemon was built without one
+   * (most tests): such a feature must then refuse its Claude work, never build a backend of its own.
+   */
+  backend?: AgentBackend
 }
 
 /** A route handler: what Hono hands a feature route. */

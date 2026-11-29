@@ -322,6 +322,16 @@
           </table>
         </div>
       </div>
+      <h4 style="margin:12px 0 6px">Wave 0b reservations and ownership (added to the Wave 0 table)</h4>
+      <table>
+        <tbody>
+          <tr><td><b>ADR 0013</b></td><td>Atlas sidecar, reserved (<code>docs/adr/0013-atlas-sidecar.md</code>). It amends ADR 0007 decisions 5 and 6: the adapter is internal to <code>apps/daemon/src/money</code>, and its contract tests are the mapper tests on recorded fixtures.</td></tr>
+          <tr><td><b>P3 owns</b></td><td><code>apps/daemon/src/money/**</code>, <code>apps/daemon/test/money.*.test.ts</code>, <code>apps/daemon/test/fixtures/atlas/**</code>, <code>scripts/money/**</code>, <code>apps/web/src/views/money/**</code>, <code>views/world/components/MarketsCard.tsx</code>, <code>views/settings/components/MoneySection.tsx</code>, <code>api/moneyClient.ts</code> and the <code>fmtMoney</code> body in <code>apps/web/src/lib/format.ts</code> (the <code>minorDigits</code> division stays).</td></tr>
+          <tr><td><b>Pre-wired in 0b</b> (integrator only)</td><td>The money feature in the feature list (<code>app.ts</code>, with the process-exit hook), Snapshot <code>finance</code> and Settings <code>money</code> through the generic feature fragments (<code>features.ts</code>), the World <code>marketsSource</code> block (<code>world/service.ts</code>), the finance (P3) blocks in <code>tools-mock.ts</code> and <code>tool-labels.ts</code>, <code>finance_holdings</code> in <code>tools.ts</code>, the Settings NAV entry, <code>MIRA_ATLAS=off</code> in the e2e scripts and the <code>atlas_sidecar.py</code> orphan check in <code>verify.sh</code>. After 0b, P3 changes files only inside its folders above.</td></tr>
+          <tr><td><b>Shared Claude backend</b></td><td><code>main.ts</code> builds the switchable backend once and passes it to <code>createDaemon</code> (<code>backend</code>); features get it as <code>FeatureDeps.backend</code> (the phase 6 Reader opens its tool-less sessions there).</td></tr>
+          <tr><td><b>P3 worktrees</b></td><td>Two builders: <code>D:\mwt\p3d</code> (daemon) and <code>D:\mwt\p3w</code> (web). Ports 7501/5181/4181 and 7511/5182/4182 with matching <code>DEV_ORIGINS</code>; <code>MIRA_SECRET_SERVICE</code> mira-p3d and mira-p3w; <code>MIRA_ATLAS=off</code> in every worktree. No migration (kv only).</td></tr>
+        </tbody>
+      </table>
       <h4 style="margin:12px 0 6px">What the critic changed</h4>
       <table>
         <tbody>

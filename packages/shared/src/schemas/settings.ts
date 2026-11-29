@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { BrainSettings } from './brain'
 import { Id, IsoDateTime, Sensitivity } from './common'
+import { MoneyState } from './money'
 import { JobsSettings, NotificationsSettings } from './proactive'
 import { VoiceSettings } from './voice'
 import { NewsTopic } from './world'
@@ -190,6 +191,20 @@ export const PrivacyFlow = z.object({
 })
 export type PrivacyFlow = z.infer<typeof PrivacyFlow>
 
+/**
+ * Settings, Money (phase 3). The Settings, Integrations row int-atlas keeps the existing states: 'connected' while the
+ * numbers are live, 'mock' while they are samples, 'off' while Money is off; errors go in its `detail` text (the state enum
+ * is not widened). The richer state is here.
+ */
+export const MoneySettings = z.object({
+  enabled: z.boolean(),
+  state: MoneyState,
+  /** ATLAS_HOME is set and looks like an Atlas install. It can only be set in the environment, never over HTTP. */
+  atlasHomeOk: z.boolean(),
+  lastError: z.string().max(300).optional(),
+})
+export type MoneySettings = z.infer<typeof MoneySettings>
+
 export const SettingsSnapshot = z.object({
   persona: Persona,
   claude: ClaudeConnection,
@@ -226,5 +241,7 @@ export const SettingsSnapshot = z.object({
   jobs: JobsSettings.optional(),
   /** Notifications (phase 6). */
   notifications: NotificationsSettings.optional(),
+  /** Money from Atlas (phase 3): the switch and the sidecar state. Never a path, a port or a token. */
+  money: MoneySettings.optional(),
 })
 export type SettingsSnapshot = z.infer<typeof SettingsSnapshot>

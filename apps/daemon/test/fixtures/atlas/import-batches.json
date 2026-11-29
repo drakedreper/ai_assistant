@@ -1,0 +1,22 @@
+[
+  {
+    "origin": "upload",
+    "id": 1,
+    "kind": "bank",
+    "account_id": 6,
+    "rows_total": 4,
+    "duplicates": 0,
+    "message": "4 new; 0 already present",
+    "date_from": "2026-10-08",
+    "created_at": "2026-11-29T22:33:20.389923",
+    "filename": "eur-statement.csv",
+    "sha256": "ffaccdd3e9835baa3f1b18be74e880628d2cae03d36bd0ddd2ec5e8ae451752a",
+    "profile": "generic",
+    "status": "imported",
+    "inserted": 4,
+    "skipped": 0,
+    "document_id": 1,
+    "date_to": "2026-11-20",
+    "account_name": "Travel Euro Account"
+  }
+]

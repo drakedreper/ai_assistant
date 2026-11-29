@@ -9,6 +9,7 @@ export type SettingsSection =
   | 'persona'
   | 'claude'
   | 'integrations'
+  | 'money'
   | 'trust'
   | 'privacy'
   | 'stage'
@@ -18,8 +19,11 @@ export type SettingsSection =
   | 'audit'
   | 'memory'
 
-/** The order of the sub-navigation. voice, brain and proactive are placeholders until plan phases 4 to 6 build them. */
-export const SECTIONS: SettingsSection[] = ['persona', 'claude', 'integrations', 'trust', 'privacy', 'stage', 'voice', 'brain', 'proactive', 'audit', 'memory']
+/**
+ * The order of the sub-navigation. money, voice, brain and proactive are placeholders until plan phases 3 to 6 build them
+ * (money sits next to Integrations: it is the Atlas integration's own page).
+ */
+export const SECTIONS: SettingsSection[] = ['persona', 'claude', 'integrations', 'money', 'trust', 'privacy', 'stage', 'voice', 'brain', 'proactive', 'audit', 'memory']
 
 /** Deep links from other screens may use friendlier names. */
 const ALIASES: Record<string, SettingsSection> = {
@@ -29,6 +33,9 @@ const ALIASES: Record<string, SettingsSection> = {
   connection: 'claude',
   lanes: 'claude',
   integrations: 'integrations',
+  money: 'money',
+  atlas: 'money',
+  finance: 'money',
   trust: 'trust',
   'trust-ladder': 'trust',
   approvals: 'trust',

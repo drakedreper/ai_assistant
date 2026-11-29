@@ -5,7 +5,7 @@ import type { Logger } from '../log'
 import { parseBody } from '../routes'
 import type { Store } from '../store'
 import { FetchError, type FetchLike } from './fetch'
-import { WorldInputError, WorldService } from './service'
+import { WorldInputError, WorldService, type WorldMarketsSource } from './service'
 
 export interface WorldFeatureDeps {
   store: Store
@@ -17,6 +17,8 @@ export interface WorldFeatureDeps {
   /** Outbound fetch. Defaults to the global fetch; tests inject a fake so no test touches the network. */
   fetch?: FetchLike
   intervalMs?: number
+  /** Phase 3 seam: World markets from the money feature (its Atlas holdings). Absent or undefined: the sample quotes. */
+  marketsSource?: WorldMarketsSource
 }
 
 export interface WorldFeature {
@@ -38,6 +40,7 @@ export function createWorldFeature(deps: WorldFeatureDeps): WorldFeature {
     now: deps.now,
     fetch: fetchFn,
     onChange: deps.announceReset,
+    ...(deps.marketsSource ? { marketsSource: deps.marketsSource } : {}),
     ...(deps.intervalMs !== undefined ? { intervalMs: deps.intervalMs } : {}),
   })
 

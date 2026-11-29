@@ -8,8 +8,8 @@
  *   - finance_move_money is locked and always errors;
  *   - text from mail and news is labelled untrusted data.
  */
-import { TOOL_SURFACE } from '@ai-assistant/shared'
-import type { Money, Snapshot, ToolBinding, ToolResult, ToolSpec } from '@ai-assistant/shared'
+import { TOOL_SURFACE, minorDigits } from '@ai-assistant/shared'
+import type { FinanceSnapshot, Money, Snapshot, ToolBinding, ToolResult, ToolSpec } from '@ai-assistant/shared'
 import { buildSnapshot, journalPath } from '@ai-assistant/shared/fixtures'
 import { stripEmotionTags } from './emotion'
 import { isRecord, truncate } from './util'
@@ -19,11 +19,17 @@ export interface MockToolOptions {
   now?: () => Date
   /** Use a prebuilt snapshot instead of buildSnapshot(now()). */
   snapshot?: Snapshot
+  /**
+   * Phase 3: the live finance (the money feature's Atlas snapshot), read on every finance call. Undefined, or a source that
+   * throws: the snapshot's own finance (the samples). The finance tools keep ONE binding each; only their data changes.
+   */
+  finance?: () => FinanceSnapshot | undefined
 }
 
 interface Env {
   snap: Snapshot
   now: () => Date
+  finance?: () => FinanceSnapshot | undefined
 }
 
 const ok = (text: string): ToolResult => ({ text })
@@ -60,7 +66,39 @@ const minorOf = (m: Money): bigint => {
     return 0n
   }
 }
-const usdFromMinor = (minor: bigint): string => usd({ amountMinor: minor.toString(), currency: 'USD' })
+
+// --- finance (P3) ---
+// Currency-aware money text for the finance tools. Each Money carries its own currency; sums use the snapshot's base
+// currency (FinanceSnapshot.baseCurrency, 'USD' when absent). USD keeps the old "$1,234.56" form byte for byte; any other
+// currency is "NOK 1,234.56" (ASCII only), with as many decimals as the currency has (minorDigits: JPY 0, KWD 3).
+function money(m: Money): string {
+  let minor: bigint
+  try {
+    minor = BigInt(m.amountMinor)
+  } catch {
+    return '?'
+  }
+  const code = typeof m.currency === 'string' && /^[A-Za-z]{3}$/.test(m.currency) ? m.currency.toUpperCase() : 'USD'
+  if (code === 'USD') return usd({ amountMinor: minor.toString(), currency: 'USD' })
+  const digits = minorDigits(code)
+  const neg = minor < 0n
+  const abs = neg ? -minor : minor
+  const unit = 10n ** BigInt(digits)
+  const whole = (abs / unit).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const frac = digits > 0 ? `.${(abs % unit).toString().padStart(digits, '0')}` : ''
+  return `${neg ? '-' : ''}${code} ${whole}${frac}`
+}
+const baseCurrency = (f: Snapshot['finance']): string => (typeof f.baseCurrency === 'string' && /^[A-Za-z]{3}$/.test(f.baseCurrency) ? f.baseCurrency.toUpperCase() : 'USD')
+const moneyFromMinor = (minor: bigint, currency: string): string => money({ amountMinor: minor.toString(), currency })
+/** The finance the tools read: the live source when it has data, else the snapshot's (samples). */
+function financeOf(env: Env): FinanceSnapshot {
+  try {
+    return env.finance?.() ?? env.snap.finance
+  } catch {
+    return env.snap.finance
+  }
+}
+// --- end finance (P3) ---
 
 const STOPWORDS = new Set(['the', 'an', 'and', 'or', 'of', 'to', 'in', 'on', 'for', 'is', 'are', 'was', 'what', 'do', 'does', 'my', 'me', 'you', 'about', 'with', 'how', 'why', 'when', 'where', 'it', 'this', 'that', 'any', 'have', 'has', 'can', 'tell'])
 
@@ -303,8 +341,12 @@ const HANDLERS: Record<string, Handler> = {
   },
 
   // ---------------------------------------------------------------- finance (read-only)
-  finance_summary({ period }: { period?: string }, { snap }) {
-    const f = snap.finance
+  // --- finance (P3) --- Live data reaches these handlers through MockToolOptions.finance (main.ts passes the money feature's
+  // finance while it is on), else the fixture snapshot's samples. ONE binding per finance tool (no second set in
+  // apps/daemon/src/money). Amounts are currency-aware.
+  finance_summary({ period }: { period?: string }, env) {
+    const f = financeOf(env)
+    const base = baseCurrency(f)
     const kindLabel: Record<string, string> = { checking: 'Checking', savings: 'Savings', credit: 'Credit cards', loan: 'Loans', investment: 'Investments', cash: 'Cash', other: 'Other' }
     const byKind = new Map<string, { total: bigint; count: number }>()
     const accountKind = new Map(f.accounts.map((a) => [a.id, a.kind]))
@@ -314,32 +356,35 @@ const HANDLERS: Record<string, Handler> = {
       byKind.set(kind, { total: cur.total + minorOf(b.current), count: cur.count + 1 })
     }
     const lines: string[] = [f.connected ? 'Finance summary (aggregates only):' : 'Finance summary (aggregates only). Mock data: Atlas is not connected.']
+    if (f.source?.state === 'stale') lines.push(`These are the last numbers read from Atlas${f.source.updatedAt ? ` (${f.source.updatedAt.slice(0, 16).replace('T', ' ')})` : ''}; the latest refresh failed.`)
     lines.push('Balances by kind:')
-    for (const [kind, v] of byKind) lines.push(`- ${kindLabel[kind] ?? kind}: ${usdFromMinor(v.total)} (${v.count} account${v.count === 1 ? '' : 's'})`)
+    for (const [kind, v] of byKind) lines.push(`- ${kindLabel[kind] ?? kind}: ${moneyFromMinor(v.total, base)} (${v.count} account${v.count === 1 ? '' : 's'})`)
     const nw = f.netWorth[f.netWorth.length - 1]
-    if (nw) lines.push(`Net worth: ${usd(nw.net)} (assets ${usd(nw.assets)}, liabilities ${usd(nw.liabilities)})`)
+    if (nw) lines.push(nw.netOnly ? `Net worth: ${money(nw.net)}` : `Net worth: ${money(nw.net)} (assets ${money(nw.assets)}, liabilities ${money(nw.liabilities)})`)
 
     const catName = new Map(f.categories.map((c) => [c.id, c.name]))
     const wanted = period && /^\d{4}-\d{2}$/.test(period) ? period : f.budget[0]?.period
     const budget = f.budget.filter((b) => b.period === wanted)
     if (budget.length > 0) {
       const sum = (pick: (b: (typeof budget)[number]) => Money) => budget.reduce((acc, b) => acc + minorOf(pick(b)), 0n)
-      lines.push(`Budget ${wanted}: planned ${usdFromMinor(sum((b) => b.planned))}, spent ${usdFromMinor(sum((b) => b.actual))}, remaining ${usdFromMinor(sum((b) => b.remaining))}`)
-      for (const b of budget) lines.push(`- ${catName.get(b.categoryId) ?? b.categoryId}: ${usd(b.actual)} of ${usd(b.planned)}${minorOf(b.remaining) < 0n ? ' (over)' : ''}`)
+      lines.push(`Budget ${wanted}: planned ${moneyFromMinor(sum((b) => b.planned), base)}, spent ${moneyFromMinor(sum((b) => b.actual), base)}, remaining ${moneyFromMinor(sum((b) => b.remaining), base)}`)
+      for (const b of budget) lines.push(`- ${catName.get(b.categoryId) ?? b.categoryId}: ${money(b.actual)} of ${money(b.planned)}${minorOf(b.remaining) < 0n ? ' (over)' : ''}`)
     } else if (period) {
       lines.push(`No budget data for ${truncate(period, 20)}.`)
     }
     const bills = [...f.upcomingBills].filter((b) => !b.isPaid).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 6)
     if (bills.length) {
       lines.push('Upcoming bills:')
-      for (const b of bills) lines.push(`- ${b.dueDate} ${b.payee}: ${usd(b.expected)}${b.autopay ? ' (autopay)' : ''}`)
+      for (const b of bills) lines.push(`- ${b.dueDate} ${b.payee}: ${money(b.expected)}${b.autopay ? ' (autopay)' : ''}`)
+    } else if (f.capabilities?.bills === false) {
+      lines.push('Upcoming bills: not available from this source.')
     }
-    if (f.independence) lines.push(`Runway: ${f.independence.runwayMonths} months against a target of ${f.independence.targetRunwayMonths}; monthly burn ${usd(f.independence.monthlyBurn)}.`)
+    if (f.independence) lines.push(`Runway: ${f.independence.runwayMonths} months against a target of ${f.independence.targetRunwayMonths}; monthly burn ${money(f.independence.monthlyBurn)}.`)
     return ok(lines.join('\n'))
   },
 
-  finance_transactions({ since, accountId, limit }: { since?: string; accountId?: string; limit: number }, { snap }) {
-    const f = snap.finance
+  finance_transactions({ since, accountId, limit }: { since?: string; accountId?: string; limit: number }, env) {
+    const f = financeOf(env)
     const cutoff = since ? parseWhen(since, false) : undefined
     if (since && !cutoff) return fail('"since" must be a date like 2026-10-01.')
     const kindOf = new Map(f.accounts.map((a) => [a.id, a.kind]))
@@ -349,7 +394,7 @@ const HANDLERS: Record<string, Handler> = {
       .sort((a, b) => b.postedAt.localeCompare(a.postedAt))
     const sample = rows.slice(0, Math.min(limit, 10))
     if (sample.length === 0) return ok('No transactions matched. This read was logged to the audit trail.')
-    const lines = sample.map((t) => `- ${dateOnly(new Date(t.postedAt))} | ${t.merchant ?? 'unknown merchant'} | ${t.categoryId ? (catName.get(t.categoryId) ?? 'uncategorised') : 'uncategorised'} | ${usd(t.amount)} | ${kindOf.get(t.accountId) ?? 'account'}${t.status === 'pending' ? ' | pending' : ''}`)
+    const lines = sample.map((t) => `- ${dateOnly(new Date(t.postedAt))} | ${t.merchant ?? 'unknown merchant'} | ${t.categoryId ? (catName.get(t.categoryId) ?? 'uncategorised') : 'uncategorised'} | ${money(t.amount)} | ${kindOf.get(t.accountId) ?? 'account'}${t.status === 'pending' ? ' | pending' : ''}`)
     return ok(
       [
         'AUDITED READ: raw transactions were requested and this access is logged. Redacted sample (merchant, category, amount, date, account kind only; descriptions and tags are withheld).',
@@ -359,9 +404,29 @@ const HANDLERS: Record<string, Handler> = {
     )
   },
 
+  finance_holdings({ symbol, limit }: { symbol?: string; limit: number }, env) {
+    const f = financeOf(env)
+    const all = f.holdings
+    if (!all) return ok(`No investment positions in this data${f.connected ? '' : ' (mock data: Atlas is not connected)'}. This read was logged to the audit trail.`)
+    const want = symbol?.trim().toUpperCase()
+    const rows = all.filter((h) => (want ? h.symbol.toUpperCase() === want : true)).sort((a, b) => (minorOf(b.marketValue) > minorOf(a.marketValue) ? 1 : minorOf(b.marketValue) < minorOf(a.marketValue) ? -1 : a.symbol.localeCompare(b.symbol)))
+    if (rows.length === 0) return ok(`${want ? `No position in ${truncate(want, 40)}` : 'No positions'}. This read was logged to the audit trail.`)
+    const shown = rows.slice(0, limit)
+    const pct = (n: number): string => (Number.isFinite(n) ? `${n >= 0 ? '+' : ''}${n.toFixed(1)}%` : '?')
+    const lines = shown.map((h) => `- ${truncate(h.symbol, 40)} | ${truncate(h.name, 60)} | ${Number.isFinite(h.quantity) ? h.quantity : '?'} | value ${money(h.marketValue)} | gain ${money(h.gain)} (${pct(h.gainPct)}) | as of ${h.asOf}`)
+    return ok(
+      [
+        'AUDITED READ: investment positions were requested and this access is logged. End of day, read-only; orders are locked.',
+        `Showing ${shown.length} of ${rows.length} position${rows.length === 1 ? '' : 's'} (symbol, name, quantity, value, gain against cost):`,
+        ...lines,
+      ].join('\n'),
+    )
+  },
+
   finance_move_money() {
     return fail('Locked: money movement does not exist in this app and no approval can enable it. Nothing was done.')
   },
+  // --- end finance (P3) ---
 
   // ---------------------------------------------------------------- worklog
   worklog_status({ projectId }: { projectId?: string }, { snap }) {
@@ -435,7 +500,7 @@ function bind(spec: ToolSpec, run: Handler, env: Env): ToolBinding {
 /** One binding per TOOL_SURFACE entry. Throws at construction if the surface and the handlers drift apart. */
 export function createMockToolBindings(opts: MockToolOptions = {}): ToolBinding[] {
   const now = opts.now ?? (() => new Date())
-  const env: Env = { snap: opts.snapshot ?? buildSnapshot(now()), now }
+  const env: Env = { snap: opts.snapshot ?? buildSnapshot(now()), now, ...(opts.finance ? { finance: opts.finance } : {}) }
   return TOOL_SURFACE.map((spec) => {
     const run = HANDLERS[spec.name]
     if (!run) throw new Error(`tools-mock: no mock handler for tool "${spec.name}"`)

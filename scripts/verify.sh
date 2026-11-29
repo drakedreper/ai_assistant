@@ -85,6 +85,19 @@ if [ "$MODE" != "quick" ]; then
     N=$(ps -eo pid,args | grep -c '[p]tyHost')
     if [ "$N" -eq 0 ]; then row "orphan hosts" "PASS (none left behind)"; else row "orphan hosts" "FAIL ($N PTY host processes still running)"; FAIL=1; fi
   fi
+
+  # Plan phase 3: no Atlas sidecar (a python process running atlas_sidecar.py) may outlive the runs above. It would hold
+  # Atlas's single-instance lock and its database, so Atlas.exe would refuse to open. Python processes only: never this shell.
+  case "$(uname -s)" in
+    Linux|Darwin) A=$(ps -eo args | grep -i 'python' | grep -c '[a]tlas_sidecar\.py') ;;
+    MINGW*|MSYS*|CYGWIN*)
+      A=$(powershell.exe -NoProfile -NonInteractive -Command "@(Get-CimInstance Win32_Process -Filter \"Name LIKE 'python%'\" | Where-Object { \$_.CommandLine -like '*atlas_sidecar.py*' }).Count" 2>/dev/null | tr -d '\r[:space:]')
+      ;;
+    *) A="" ;;
+  esac
+  if [ -z "$A" ]; then row "orphan atlas" "SKIP (cannot list processes here)"
+  elif [ "$A" -eq 0 ]; then row "orphan atlas" "PASS (no Atlas sidecar left behind)"
+  else row "orphan atlas" "FAIL ($A atlas_sidecar.py python processes still running)"; FAIL=1; fi
 fi
 
 echo

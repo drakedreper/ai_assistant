@@ -1,0 +1,12 @@
+{
+  "connections": [],
+  "enablebanking": {
+    "app_id": null,
+    "redirect_url": "http://localhost:47815/callback",
+    "key_set": false
+  },
+  "ibkr_set": false,
+  "coinbase_set": false,
+  "default_redirect": "http://localhost:47815/callback",
+  "desktop": true
+}

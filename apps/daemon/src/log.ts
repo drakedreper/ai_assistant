@@ -20,10 +20,16 @@ export interface LoggerOptions {
 /**
  * Credentials that have a recognisable SHAPE are masked on top of the exact literals, so one from an earlier run (a session
  * cookie in a pasted header) or from another source never reaches a line: the session cookie `aia_sid_<port>=<token>` and the
- * one-time sign-in code in a URL (`?code=...`).
+ * one-time sign-in code in a URL (`?code=...`). Phase 3 (Atlas): the Atlas session cookie `atlas_session=<value>` (a browser
+ * that used "Open Atlas" sends it to every 127.0.0.1 port, the daemon's too, and its value differs from the daemon's own
+ * copy, so the literals cannot catch it) and any `?token=` / `&token=` in a URL (the Atlas `/__desktop_auth?token=` address).
  */
-function maskCredentialShapes(line: string): string {
-  return line.replace(/(aia_sid_\d+=)[^\s;,"']+/gi, '$1***').replace(/([?&]code=)[A-Za-z0-9_-]{16,}/g, '$1***')
+export function maskCredentialShapes(line: string): string {
+  return line
+    .replace(/(aia_sid_\d+=)[^\s;,"']+/gi, '$1***')
+    .replace(/([?&]code=)[A-Za-z0-9_-]{16,}/g, '$1***')
+    .replace(/(atlas_session=)[^\s;,"']+/gi, '$1***')
+    .replace(/([?&]token=)[^\s&#;,"']+/gi, '$1***')
 }
 
 function metaToString(meta: Record<string, unknown> | undefined): string {

@@ -1,0 +1,19 @@
+{
+  "base_currency": "NOK",
+  "net_worth": -1421594.66,
+  "assets": 428405.34,
+  "liabilities": -1850000.0,
+  "by_type": {
+    "checking": 152065.99,
+    "savings": 70412.35,
+    "brokerage": 87727.0,
+    "crypto": 118200.0,
+    "loan": -1850000.0
+  },
+  "month": "2026-11",
+  "month_spent": 26153.86,
+  "month_income": 48500.0,
+  "uncategorized_count": 0,
+  "fx_estimates": [],
+  "last_transaction_date": "2026-11-26"
+}

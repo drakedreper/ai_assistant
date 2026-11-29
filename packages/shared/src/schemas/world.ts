@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Id, IsoDateTime } from './common'
+import { Id, IsoDate, IsoDateTime } from './common'
 
 export const NewsTopic = z.enum(['world', 'tech', 'ai', 'business', 'science', 'local'])
 export type NewsTopic = z.infer<typeof NewsTopic>
@@ -59,6 +59,13 @@ export const MarketQuote = z.object({
   changePct: z.number(),
   /** Tiny sparkline series. */
   series: z.array(z.number()),
+  // --- phase 3, optional. An Atlas quote carries only symbol, price and change: never a quantity or a value. ---
+  /** The day the price is from (Atlas IBKR Flex is end of day). */
+  asOf: IsoDate.optional(),
+  /** What changePct is measured against: the previous day, or the cost basis (Atlas holdings without history). */
+  changeBasis: z.enum(['day', 'cost']).optional(),
+  /** Where the quote came from. 'atlas' tiles are the user's own positions (marked data-sensitive on screen). */
+  source: z.enum(['atlas', 'sample']).optional(),
 })
 export type MarketQuote = z.infer<typeof MarketQuote>
 

@@ -1,24 +1,32 @@
+import type { FinanceSnapshot } from '@ai-assistant/shared'
 import { ArrowUpRight, Brain, Globe, Sparkles, TrendingDown, TrendingUp, Wallet } from 'lucide-react'
 import { useMemo } from 'react'
 import { NoteChip } from '../../components/NoteChip'
 import { Badge, Button, Gauge, Panel, Sparkline } from '../../components/ui'
 import { api } from '../../api'
-import { fmtMoney, moneyToNumber, timeAgo } from '../../lib/format'
+import { fmtMoney, moneyToNumber, numberToMoney, timeAgo } from '../../lib/format'
 import { useSnap, useStore } from '../../state/store'
+
+/** The numbers the Money pulse shows. The change is in the net worth's own currency (Atlas: NOK), never a hard-coded USD. */
+export function moneyPulseStats(finance: FinanceSnapshot) {
+  const nw = finance.netWorth
+  const last = nw[nw.length - 1]
+  const prev = nw[Math.max(0, nw.length - 2)]
+  const planned = finance.budget.reduce((a, b) => a + moneyToNumber(b.planned), 0)
+  const actual = finance.budget.reduce((a, b) => a + moneyToNumber(b.actual), 0)
+  const delta = last && prev ? moneyToNumber(last.net) - moneyToNumber(prev.net) : 0
+  const currency = last?.net.currency ?? finance.baseCurrency ?? 'USD'
+  return { last, delta, currency, series: nw.map((p) => moneyToNumber(p.net)), pct: planned ? (actual / planned) * 100 : 0, under: planned - actual }
+}
+
+/** "NOK 1,234.56 vs last month": the change line under the net worth. */
+export const moneyPulseDelta = (stats: ReturnType<typeof moneyPulseStats>): string => `${fmtMoney(numberToMoney(Math.abs(stats.delta), stats.currency), { sign: false })} vs last month`
 
 /** Net worth + budget at a glance. Aggregates only; amounts are blurred in guest mode. */
 export function MoneyPulse() {
   const finance = useSnap((d) => d.finance)
   const navigate = useStore((s) => s.navigate)
-  const stats = useMemo(() => {
-    const nw = finance.netWorth
-    const last = nw[nw.length - 1]
-    const prev = nw[Math.max(0, nw.length - 2)]
-    const planned = finance.budget.reduce((a, b) => a + moneyToNumber(b.planned), 0)
-    const actual = finance.budget.reduce((a, b) => a + moneyToNumber(b.actual), 0)
-    const delta = last && prev ? moneyToNumber(last.net) - moneyToNumber(prev.net) : 0
-    return { last, delta, series: nw.map((p) => moneyToNumber(p.net)), pct: planned ? (actual / planned) * 100 : 0, under: planned - actual }
-  }, [finance])
+  const stats = useMemo(() => moneyPulseStats(finance), [finance])
   return (
     <Panel
       title="Money (Atlas)"
@@ -33,7 +41,7 @@ export function MoneyPulse() {
           <div className="text-xl font-semibold text-fg tabular-nums">{stats.last ? fmtMoney(stats.last.net) : '-'}</div>
           <div className={stats.delta >= 0 ? 'flex items-center gap-1 text-[11px] text-ok' : 'flex items-center gap-1 text-[11px] text-bad'}>
             {stats.delta >= 0 ? <TrendingUp className="size-3" /> : <TrendingDown className="size-3" />}
-            {fmtMoney({ amountMinor: String(Math.round(Math.abs(stats.delta) * 100)), currency: 'USD' }, { sign: false })} vs last month
+            {moneyPulseDelta(stats)}
           </div>
         </div>
         <Sparkline values={stats.series} width={110} height={36} color="var(--color-money)" />

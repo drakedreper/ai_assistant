@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { createAdaptorServer } from '@hono/node-server'
 import { Hono } from 'hono'
-import type { BudgetGuard, ChatMessage, LaneDeps, LaneId, SecretaryLane, ToolBinding } from '@ai-assistant/shared'
+import type { AgentBackend, BudgetGuard, ChatMessage, LaneDeps, LaneId, SecretaryLane, ToolBinding } from '@ai-assistant/shared'
 import { EventBus } from './bus'
 import { Commands } from './commands'
 import type { DaemonConfig } from './config'
@@ -38,6 +38,7 @@ import { createFeatureUpgrades, type FeatureUpgrades } from './featureSockets'
 import { createVoiceFeature, type VoiceFeature, type VoiceFeatureOptions } from './voice/feature'
 import { createBrainFeature, type BrainFeature, type BrainFeatureOptions } from './brain/feature'
 import { createJobsFeature, type JobsFeature, type JobsFeatureOptions } from './jobs/feature'
+import { createMoneyFeature, type MoneyFeature, type MoneyFeatureOptions } from './money/feature'
 
 /** What a lane needs from the daemon: LaneDeps minus the parts the composition root chooses (backend, tools). */
 export type LaneContext = Omit<LaneDeps, 'backend' | 'tools'>
@@ -60,6 +61,11 @@ export interface LaneExtras {
   featureTools: FeatureToolBinding[]
   /** What the features that are on are doing right now, for her prompt (one line each), or undefined. */
   situation?: () => string | undefined
+  /**
+   * The Claude backend main.ts built ONCE (CreateDaemonOptions.backend), when it passed one: the lane opens its sessions on
+   * it, and the features get the same object through FeatureDeps.backend (the phase 6 Reader's own tool-less session).
+   */
+  backend?: AgentBackend
 }
 
 /** The features (src/features.ts), each OFF by default. Replace a factory in tests to exercise the seams. */
@@ -67,12 +73,15 @@ export interface FeatureFactories {
   voice?: (deps: FeatureDeps, opts: VoiceFeatureOptions) => VoiceFeature
   brain?: (deps: FeatureDeps, opts: BrainFeatureOptions) => BrainFeature
   jobs?: (deps: FeatureDeps, opts: JobsFeatureOptions) => JobsFeature
+  money?: (deps: FeatureDeps, opts: MoneyFeatureOptions) => MoneyFeature
 }
 
 export interface DaemonFeatures {
   readonly voice: VoiceFeature
   readonly brain: BrainFeature
   readonly jobs: JobsFeature
+  /** Money from Atlas (plan phase 3, off by default; a Wave 0b no-op). */
+  readonly money: MoneyFeature
   /** Every feature, in lifecycle order. */
   readonly all: readonly DaemonFeature[]
   /** The feature WebSocket doors (claimed only while their feature is on). */
@@ -114,8 +123,16 @@ export interface CreateDaemonOptions {
   brain?: BrainFeatureOptions
   /** Background jobs (plan phase 6, off by default): a fake clock, the registry (tests). */
   jobs?: JobsFeatureOptions
+  /** Money from Atlas (plan phase 3, off by default): a fake spawner, a fake Atlas address (tests). */
+  money?: MoneyFeatureOptions
   /** Replace a feature's factory (tests of the seams). */
   featureFactories?: FeatureFactories
+  /**
+   * The ONE Claude backend (main.ts: createSwitchableBackend over the stand-in and the SDK, built once). Handed to the lane
+   * factory (LaneExtras.backend) and to every feature (FeatureDeps.backend). Absent (tests): the lane brings its own and
+   * features get none.
+   */
+  backend?: AgentBackend
 }
 
 export interface StartInfo {
@@ -227,6 +244,9 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   let world: WorldFeature | undefined
   let connectors: ConnectorsFeature | undefined
   let unsubscribeRevoked: (() => void) | undefined
+  // The money feature is built with the other features further down; World asks it for markets lazily (phase 3 seam).
+  let money: MoneyFeature | undefined
+  let exitHook: (() => void) | undefined
   // ---------------------------------------------------------------- features: the list (filled in below, before the lane)
   let featureList: readonly DaemonFeature[] = []
   const featureError = (featureId: string, where: string, err: unknown): void =>
@@ -246,6 +266,17 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     announceReset,
     ...(opts.world?.fetch ? { fetch: opts.world.fetch } : {}),
     ...(opts.world?.intervalMs !== undefined ? { intervalMs: opts.world.intervalMs } : {}),
+    // Phase 3 seam: the user's Atlas holdings as World markets while Money is on (symbol, price, change only).
+    marketsSource: () => {
+      const m = money
+      if (!m) return undefined
+      try {
+        return m.enabled() ? m.marketsFeed() : undefined
+      } catch (err) {
+        featureError(m.id, 'marketsFeed', err)
+        return undefined
+      }
+    },
   })
 
   const projection = new HookProjection({
@@ -326,14 +357,17 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     announceReset,
     publishSettings: () => commands?.publishSettings(),
     claudeMode: () => snapshots.claudeMode(),
+    ...(opts.backend ? { backend: opts.backend } : {}),
   }
   const factories = opts.featureFactories ?? {}
   const features: Omit<DaemonFeatures, 'upgrades' | 'all'> = {
     voice: (factories.voice ?? createVoiceFeature)(featureDeps, opts.voice ?? {}),
     brain: (factories.brain ?? createBrainFeature)(featureDeps, opts.brain ?? {}),
     jobs: (factories.jobs ?? createJobsFeature)(featureDeps, opts.jobs ?? {}),
+    money: (factories.money ?? createMoneyFeature)(featureDeps, opts.money ?? {}),
   }
-  featureList = [features.voice, features.brain, features.jobs]
+  money = features.money
+  featureList = [features.voice, features.brain, features.jobs, features.money]
   // Their WebSocket doors: validated now, attached when the server listens, claimed only while their feature is on.
   const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode })
 
@@ -386,6 +420,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
           // ------------------------------------------------ features: tools and situation
           featureTools: collectFeatureTools(featureList),
           situation: () => featureSituation(featureList, (id, err) => featureError(id, 'situation', err)),
+          ...(opts.backend ? { backend: opts.backend } : {}),
         }) : opts.lane
   lane = theLane
 
@@ -538,6 +573,17 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
       stage?.start()
       world?.start()
       accounts?.start()
+      // A daemon process that exits without a clean stop (a crash after this point, process.exit) must still not leave the
+      // Atlas sidecar running: it holds Atlas's single-instance lock and its database. 'exit' handlers run synchronously.
+      const theMoney = features.money
+      exitHook = () => {
+        try {
+          theMoney.onProcessExit()
+        } catch {
+          /* exiting anyway */
+        }
+      }
+      process.on('exit', exitHook)
       // ------------------------------------------------ features: start (an error is logged; the daemon stays up)
       for (const f of featureList) {
         try {
@@ -577,6 +623,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
           featureError(f.id, 'stop', err)
         }
       }
+      if (exitHook) process.off('exit', exitHook)
+      exitHook = undefined
       // Terminals first: every PTY and its whole process tree is killed before the sockets and the database go away.
       await terminals?.shutdown().catch((err: unknown) => log.warn('terminal shutdown failed', { error: err instanceof Error ? err.message : 'unknown' }))
       // The stage next: its socket is closed (going away) and the mood is saved before the database goes.

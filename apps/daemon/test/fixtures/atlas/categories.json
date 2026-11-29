@@ -1,0 +1,612 @@
+[
+  {
+    "id": 9,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 8,
+    "color": null,
+    "name": "Housing",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 10,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 9,
+    "color": null,
+    "name": "Rent & housing fees",
+    "parent_id": 9,
+    "archived": false
+  },
+  {
+    "id": 11,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 10,
+    "color": null,
+    "name": "Mortgage & loans",
+    "parent_id": 9,
+    "archived": false
+  },
+  {
+    "id": 12,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 11,
+    "color": null,
+    "name": "Loan interest",
+    "parent_id": 9,
+    "archived": false
+  },
+  {
+    "id": 13,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 12,
+    "color": null,
+    "name": "Electricity",
+    "parent_id": 9,
+    "archived": false
+  },
+  {
+    "id": 14,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 13,
+    "color": null,
+    "name": "Home & furnishing",
+    "parent_id": 9,
+    "archived": false
+  },
+  {
+    "id": 15,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 14,
+    "color": null,
+    "name": "Food",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 16,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 15,
+    "color": null,
+    "name": "Groceries",
+    "parent_id": 15,
+    "archived": false
+  },
+  {
+    "id": 17,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 16,
+    "color": null,
+    "name": "Restaurants & caf\u00e9s",
+    "parent_id": 15,
+    "archived": false
+  },
+  {
+    "id": 18,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 17,
+    "color": null,
+    "name": "Takeaway & delivery",
+    "parent_id": 15,
+    "archived": false
+  },
+  {
+    "id": 19,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 18,
+    "color": null,
+    "name": "Convenience & kiosks",
+    "parent_id": 15,
+    "archived": false
+  },
+  {
+    "id": 20,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 19,
+    "color": null,
+    "name": "Alcohol",
+    "parent_id": 15,
+    "archived": false
+  },
+  {
+    "id": 21,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 20,
+    "color": null,
+    "name": "Transport",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 22,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 21,
+    "color": null,
+    "name": "Public transit",
+    "parent_id": 21,
+    "archived": false
+  },
+  {
+    "id": 23,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 22,
+    "color": null,
+    "name": "Fuel & charging",
+    "parent_id": 21,
+    "archived": false
+  },
+  {
+    "id": 24,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 23,
+    "color": null,
+    "name": "Parking & tolls",
+    "parent_id": 21,
+    "archived": false
+  },
+  {
+    "id": 25,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 24,
+    "color": null,
+    "name": "Taxi & scooters",
+    "parent_id": 21,
+    "archived": false
+  },
+  {
+    "id": 26,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 25,
+    "color": null,
+    "name": "Car costs",
+    "parent_id": 21,
+    "archived": false
+  },
+  {
+    "id": 27,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 26,
+    "color": null,
+    "name": "Bills & subscriptions",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 28,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 27,
+    "color": null,
+    "name": "Phone & internet",
+    "parent_id": 27,
+    "archived": false
+  },
+  {
+    "id": 29,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 28,
+    "color": null,
+    "name": "Streaming & subscriptions",
+    "parent_id": 27,
+    "archived": false
+  },
+  {
+    "id": 30,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 29,
+    "color": null,
+    "name": "Software & apps",
+    "parent_id": 27,
+    "archived": false
+  },
+  {
+    "id": 31,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 30,
+    "color": null,
+    "name": "Insurance",
+    "parent_id": 27,
+    "archived": false
+  },
+  {
+    "id": 32,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 31,
+    "color": null,
+    "name": "Shopping",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 33,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 32,
+    "color": null,
+    "name": "Clothing & shoes",
+    "parent_id": 32,
+    "archived": false
+  },
+  {
+    "id": 34,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 33,
+    "color": null,
+    "name": "Electronics",
+    "parent_id": 32,
+    "archived": false
+  },
+  {
+    "id": 35,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 34,
+    "color": null,
+    "name": "General & online shopping",
+    "parent_id": 32,
+    "archived": false
+  },
+  {
+    "id": 36,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 35,
+    "color": null,
+    "name": "Sports & hobbies",
+    "parent_id": 32,
+    "archived": false
+  },
+  {
+    "id": 37,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 36,
+    "color": null,
+    "name": "Health & fitness",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 38,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 37,
+    "color": null,
+    "name": "Pharmacy",
+    "parent_id": 37,
+    "archived": false
+  },
+  {
+    "id": 39,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 38,
+    "color": null,
+    "name": "Health care",
+    "parent_id": 37,
+    "archived": false
+  },
+  {
+    "id": 40,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 39,
+    "color": null,
+    "name": "Gym & fitness",
+    "parent_id": 37,
+    "archived": false
+  },
+  {
+    "id": 41,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 40,
+    "color": null,
+    "name": "Personal",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 42,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 41,
+    "color": null,
+    "name": "Personal care",
+    "parent_id": 41,
+    "archived": false
+  },
+  {
+    "id": 43,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 42,
+    "color": null,
+    "name": "Sent to people",
+    "parent_id": 41,
+    "archived": false
+  },
+  {
+    "id": 44,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 43,
+    "color": null,
+    "name": "Gifts & donations",
+    "parent_id": 41,
+    "archived": false
+  },
+  {
+    "id": 45,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 44,
+    "color": null,
+    "name": "Tobacco & snus",
+    "parent_id": 41,
+    "archived": false
+  },
+  {
+    "id": 46,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 45,
+    "color": null,
+    "name": "Gaming & betting",
+    "parent_id": 41,
+    "archived": false
+  },
+  {
+    "id": 47,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 46,
+    "color": null,
+    "name": "Travel",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 48,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 47,
+    "color": null,
+    "name": "Flights",
+    "parent_id": 47,
+    "archived": false
+  },
+  {
+    "id": 49,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 48,
+    "color": null,
+    "name": "Hotels & lodging",
+    "parent_id": 47,
+    "archived": false
+  },
+  {
+    "id": 50,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 49,
+    "color": null,
+    "name": "Travel other",
+    "parent_id": 47,
+    "archived": false
+  },
+  {
+    "id": 51,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 50,
+    "color": null,
+    "name": "Financial",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 52,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 51,
+    "color": null,
+    "name": "Bank fees & interest",
+    "parent_id": 51,
+    "archived": false
+  },
+  {
+    "id": 53,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 52,
+    "color": null,
+    "name": "Credit & loan payments",
+    "parent_id": 51,
+    "archived": false
+  },
+  {
+    "id": 54,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 53,
+    "color": null,
+    "name": "Taxes",
+    "parent_id": 51,
+    "archived": false
+  },
+  {
+    "id": 55,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 54,
+    "color": null,
+    "name": "Cash withdrawal",
+    "parent_id": 51,
+    "archived": false
+  },
+  {
+    "id": 61,
+    "kind": "expense",
+    "icon": null,
+    "sort_order": 60,
+    "color": null,
+    "name": "Uncategorized",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 1,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 0,
+    "color": null,
+    "name": "Income",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 2,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 1,
+    "color": null,
+    "name": "Salary",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 3,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 2,
+    "color": null,
+    "name": "Interest income",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 4,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 3,
+    "color": null,
+    "name": "Rental income",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 5,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 4,
+    "color": null,
+    "name": "Refunds",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 6,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 5,
+    "color": null,
+    "name": "Received from people",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 7,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 6,
+    "color": null,
+    "name": "Investment income",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 8,
+    "kind": "income",
+    "icon": null,
+    "sort_order": 7,
+    "color": null,
+    "name": "Other income",
+    "parent_id": 1,
+    "archived": false
+  },
+  {
+    "id": 56,
+    "kind": "savings",
+    "icon": null,
+    "sort_order": 55,
+    "color": null,
+    "name": "Savings & investments",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 57,
+    "kind": "savings",
+    "icon": null,
+    "sort_order": 56,
+    "color": null,
+    "name": "Investments & crypto",
+    "parent_id": 56,
+    "archived": false
+  },
+  {
+    "id": 58,
+    "kind": "savings",
+    "icon": null,
+    "sort_order": 57,
+    "color": null,
+    "name": "Savings",
+    "parent_id": 56,
+    "archived": false
+  },
+  {
+    "id": 59,
+    "kind": "transfer",
+    "icon": null,
+    "sort_order": 58,
+    "color": null,
+    "name": "Transfers",
+    "parent_id": null,
+    "archived": false
+  },
+  {
+    "id": 60,
+    "kind": "transfer",
+    "icon": null,
+    "sort_order": 59,
+    "color": null,
+    "name": "Internal transfer",
+    "parent_id": 59,
+    "archived": false
+  }
+]

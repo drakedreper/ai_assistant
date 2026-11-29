@@ -1,6 +1,6 @@
 # ADR 0007: Finance contract and the Atlas adapter
 
-Status: Accepted (contract v0.1, read-only). The Atlas adapter itself is deferred to Phase 4 and its surface is unknown. Date: 2026-10-31.
+Status: Accepted (contract v0.1, read-only). The Atlas adapter itself is deferred to Phase 4 and its surface is unknown. Date: 2026-10-31. Decisions 5 and 6 are amended by [ADR 0013](0013-atlas-sidecar.md) (reserved 2026-11-30): the Atlas adapter is internal to `apps/daemon/src/money` and its contract tests are the mapper tests on recorded fixtures.
 
 ## Context
 
