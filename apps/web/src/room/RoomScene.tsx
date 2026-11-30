@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import * as THREE from 'three'
 import type { RoomMode } from '../state/store'
 import { isNightNow, useStore } from '../state/store'
-import { Character } from './Character'
+import { AvatarCharacter } from './vrm/LazyCharacter'
 import { DT_MAX, IS_STATIC, PAL, ROOM, prefersReducedMotion } from './constants'
 import { Bed, Bookshelf, Cushion, Desk, FairyLights, FloorLamp, Pinboard, Plant, Rug, SideTable, WallCalendar } from './Furniture'
 import { AtmoContext, Box, type Atmosphere } from './primitives'
@@ -205,7 +205,8 @@ export function RoomScene({ mode }: { mode: RoomMode }) {
       <FloorLamp />
       <Cushion />
       <FairyLights />
-      <Character state={state} emotion={emotion} intensity={intensity} speaking={speaking} lookAt={lookAt} />
+      {/* The VRM avatar while voice is on and the content folder has a .vrm; the diorama figure otherwise (LazyCharacter). */}
+      <AvatarCharacter state={state} emotion={emotion} intensity={intensity} speaking={speaking} lookAt={lookAt} />
     </AtmoContext.Provider>
   )
 }

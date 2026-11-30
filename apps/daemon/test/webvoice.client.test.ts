@@ -227,7 +227,16 @@ describe('voice client: the browser stage over the fake socket', () => {
       clock: { now: () => Date.now() },
       sink: { begin: (b) => core.begin(b), push: (id, p, t) => core.push(id, p, t), cancel: (id, f) => core.cancel(id, f) },
     })
-    const timer = setInterval(() => core.render(new Float32Array(480), Date.now()), 10)
+    // Integrator (Wave 1): render the samples for the time that really passed, like an audio clock. A fixed 480 samples
+    // (10 ms) per setInterval(10) tick assumed 10 ms timers; Windows fires them about every 15.6 ms, so playback ran at
+    // about 0.64x and a 400 ms utterance "lasted" 650 ms. A real AudioWorklet is driven by the audio device, not timers.
+    let last = Date.now()
+    const timer = setInterval(() => {
+      const now = Date.now()
+      const frames = Math.min(48 * 100, Math.max(0, Math.round((now - last) * 48)))
+      last = now
+      if (frames > 0) core.render(new Float32Array(frames), now)
+    }, 10)
     return { stage, core, stop: () => clearInterval(timer) }
   }
 

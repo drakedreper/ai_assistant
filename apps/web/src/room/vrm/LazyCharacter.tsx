@@ -28,7 +28,8 @@ class Boundary extends Component<{ children: ReactNode; onError: () => void }, {
 }
 
 /** True when the avatar machinery may run at all (voice is switched on). Kept in one place so the integrator can change the switch. */
-export const useAvatarEnabled = (): boolean => useStore((s) => s.data?.voice?.enabled === true)
+export const avatarEnabled = (s: { data: { voice?: { enabled?: boolean } } | null }): boolean => s.data?.voice?.enabled === true
+export const useAvatarEnabled = (): boolean => useStore(avatarEnabled)
 
 export function AvatarCharacter(props: CharacterProps) {
   const enabled = useAvatarEnabled()
