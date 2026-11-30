@@ -44,7 +44,7 @@ export type FeatureSnapshotKey = (typeof FEATURE_SNAPSHOT_KEYS)[number]
 export type SnapshotFragment = Partial<Pick<Snapshot, FeatureSnapshotKey>>
 
 /** The SettingsSnapshot fields a feature may supply. */
-export const FEATURE_SETTINGS_KEYS = ['voice', 'brain', 'jobs', 'notifications', 'vault', 'money'] as const
+export const FEATURE_SETTINGS_KEYS = ['voice', 'brain', 'jobs', 'notifications', 'vault', 'money', 'avatar'] as const
 export type FeatureSettingsKey = (typeof FEATURE_SETTINGS_KEYS)[number]
 export type SettingsFragment = Partial<Pick<SettingsSnapshot, FeatureSettingsKey>>
 

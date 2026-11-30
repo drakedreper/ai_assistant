@@ -7,7 +7,7 @@ import { useVrmModelUrl } from './modelSource'
 
 /**
  * The avatar the Room draws: the VRM when there is one, the procedural diorama figure (the existing Character) otherwise.
- * Drop-in for <Character> (same props). Everything is off by default: until voice is switched on in Settings no request is
+ * Drop-in for <Character> (same props). Everything is off by default: until the avatar is switched on in Settings no request is
  * made, no chunk is fetched, and the diorama figure is drawn exactly as before. The VRM chunk (three-vrm) is loaded only
  * when the daemon's content folder actually lists a .vrm, and the diorama figure stays on screen until the model is loaded;
  * if loading or drawing fails it simply stays.
@@ -27,8 +27,8 @@ class Boundary extends Component<{ children: ReactNode; onError: () => void }, {
   }
 }
 
-/** True when the avatar machinery may run at all (voice is switched on). Kept in one place so the integrator can change the switch. */
-export const avatarEnabled = (s: { data: { voice?: { enabled?: boolean } } | null }): boolean => s.data?.voice?.enabled === true
+/** True when the avatar machinery may run at all: the Settings switch "Show Athena in her room" (settings.avatar), independent of voice. */
+export const avatarEnabled = (s: { data: { settings: { avatar?: { enabled?: boolean } } } | null }): boolean => s.data?.settings.avatar?.enabled === true
 export const useAvatarEnabled = (): boolean => useStore(avatarEnabled)
 
 export function AvatarCharacter(props: CharacterProps) {

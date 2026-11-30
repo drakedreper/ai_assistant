@@ -8,6 +8,7 @@ import { parseLogFormat, type LogFormat } from './log'
 import { parseBrainConfig, type BrainConfig } from './brain/config'
 import { parseJobsConfig, type JobsConfig } from './jobs/config'
 import { parseMoneyConfig, type MoneyConfig } from './money/config'
+import { parseAvatarConfig, type AvatarConfig } from './avatar/config'
 import { parseVoiceConfig, type VoiceConfig } from './voice/config'
 
 /** Raised for an invalid environment. The message never contains secret values. (Defined in configError.ts.) */
@@ -150,8 +151,10 @@ export interface DaemonConfig {
   // --- features of plans phases 4 to 6, each parsed in its own folder and OFF by default ---
   /** Voice (src/voice/config.ts). */
   voice: VoiceConfig
+  /** The room and Athena's 3D body (src/avatar/config.ts). */
+  avatar: AvatarConfig
   /**
-   * The content folder the voice feature serves rooms and outfits from (src/content): MIRA_CONTENT_DIR, else
+   * The content folder the avatar feature serves rooms and outfits from (src/content): MIRA_CONTENT_DIR, else
    * <home>/Mira/content (the same rule as StageContent.cs). Only the scan lists are ever served; Athena.base.vrm never is.
    */
   contentDir: string
@@ -364,6 +367,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
       moodPersistEveryMs: 30_000,
     },
     voice: parseVoiceConfig(env, c.platform),
+    avatar: parseAvatarConfig(env),
     contentDir: env.MIRA_CONTENT_DIR?.trim() ? p.resolve(env.MIRA_CONTENT_DIR.trim()) : p.join(c.homedir, 'Mira', 'content'),
     brain: parseBrainConfig(env, c.platform),
     jobs: parseJobsConfig(env, c.platform),

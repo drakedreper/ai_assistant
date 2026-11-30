@@ -36,6 +36,7 @@ import { createAccountsFeature, type AccountsFeature } from './accounts/feature'
 import type { HttpFetch } from './accounts/http'
 import { collectFeatureTools, featureSituation, mountFeatureRoutes, type DaemonFeature, type FeatureDeps, type FeatureToolBinding } from './features'
 import { createFeatureUpgrades, type FeatureUpgrades } from './featureSockets'
+import { createAvatarFeature, type AvatarFeature, type AvatarFeatureOptions } from './avatar/feature'
 import { createVoiceFeature, type VoiceFeature, type VoiceFeatureOptions } from './voice/feature'
 import { createBrainFeature, type BrainFeature, type BrainFeatureOptions } from './brain/feature'
 import { createJobsFeature, type JobsFeature, type JobsFeatureOptions } from './jobs/feature'
@@ -75,6 +76,7 @@ export interface LaneExtras {
 /** The features (src/features.ts), each OFF by default. Replace a factory in tests to exercise the seams. */
 export interface FeatureFactories {
   voice?: (deps: FeatureDeps, opts: VoiceFeatureOptions) => VoiceFeature
+  avatar?: (deps: FeatureDeps, opts: AvatarFeatureOptions) => AvatarFeature
   brain?: (deps: FeatureDeps, opts: BrainFeatureOptions) => BrainFeature
   jobs?: (deps: FeatureDeps, opts: JobsFeatureOptions) => JobsFeature
   money?: (deps: FeatureDeps, opts: MoneyFeatureOptions) => MoneyFeature
@@ -82,6 +84,8 @@ export interface FeatureFactories {
 
 export interface DaemonFeatures {
   readonly voice: VoiceFeature
+  /** The room and Athena's 3D body in the web app, and the content routes (Wave 4, off by default, independent of voice). */
+  readonly avatar: AvatarFeature
   readonly brain: BrainFeature
   readonly jobs: JobsFeature
   /** Money from Atlas (plan phase 3, off by default; a Wave 0b no-op). */
@@ -133,6 +137,8 @@ export interface CreateDaemonOptions {
   connectorsProbe?: () => Promise<DiscoveredConnector[]>
   /** Voice (plan phase 4, off by default): fake model servers' addresses, the STT provider (tests). */
   voice?: VoiceFeatureOptions
+  /** The room and Athena's 3D body (Wave 4, off by default): the content folder (tests). */
+  avatar?: AvatarFeatureOptions
   /** The live vault (plan phase 5, off by default): a temporary vault folder, the brain port (tests). */
   brain?: BrainFeatureOptions
   /** Background jobs (plan phase 6, off by default): a fake clock, the registry (tests). */
@@ -405,6 +411,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   })
   const features: Omit<DaemonFeatures, 'upgrades' | 'all'> = {
     voice: (factories.voice ?? createVoiceFeature)(featureDeps, opts.voice ?? {}),
+    avatar: (factories.avatar ?? createAvatarFeature)(featureDeps, opts.avatar ?? {}),
     brain: (factories.brain ?? createBrainFeature)(featureDeps, opts.brain ?? {}),
     jobs: (factories.jobs ?? createJobsFeature)(featureDeps, opts.jobs ?? {}),
     money: (factories.money ?? createMoneyFeature)(featureDeps, opts.money ?? {}),
@@ -421,7 +428,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   }
   money = features.money
   registerJobCatalog(features.jobs.registry, { briefing: { feature: features.briefing, notifications: () => features.jobs.notifications } })
-  featureList = [features.voice, features.brain, features.jobs, features.briefing, features.money, features.liveTools]
+  featureList = [features.voice, features.avatar, features.brain, features.jobs, features.briefing, features.money, features.liveTools]
   // Their WebSocket doors: validated now, attached when the server listens, claimed only while their feature is on.
   const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode, heartbeatMs: config.wsHeartbeatMs })
 

@@ -11,6 +11,7 @@ import type { StageCapabilities, StageSnapshot } from '@ai-assistant/shared'
 import { Callout, SectionHeader, SettingRow } from './Atoms'
 import { RangeStyles } from './Range'
 import { Switch } from './Switch'
+import { AvatarSwitch } from './AvatarSwitch'
 import { AppearancePanel } from './StageAppearance'
 import { MemoryPanel } from './StageMemory'
 import { MoodPanel, PresencePanel } from './StagePresence'
@@ -210,6 +211,7 @@ export function StageSection() {
             </SettingRow>
             <StageNotice error={switchError} />
           </Panel>
+          <AvatarSwitch />
           <MemoryPanel />
           {snap.enabled ? (
             <Loaded snap={snap} />

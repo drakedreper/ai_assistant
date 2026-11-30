@@ -229,7 +229,7 @@ async function startDaemon({ port, dataDir, webDist, ttsUrl, sttUrl, contentDir 
     VOICE_STT_URL: sttUrl,
     MIRA_CONTENT_DIR: contentDir,
   }
-  for (const k of ['ANTHROPIC_API_KEY', 'DEMO', 'MIRA_CONTAINER', 'MIRA_VOICE', 'MIRA_BRAIN', 'MIRA_JOBS', 'MIRA_VAULT_DIR']) delete env[k]
+  for (const k of ['ANTHROPIC_API_KEY', 'DEMO', 'MIRA_CONTAINER', 'MIRA_VOICE', 'MIRA_AVATAR', 'MIRA_BRAIN', 'MIRA_JOBS', 'MIRA_VAULT_DIR']) delete env[k]
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], { cwd: daemonDir, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const d = { child, out: '', all: '', exited: false }
   daemons.add(d)
