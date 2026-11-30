@@ -329,6 +329,20 @@ describe('live tools: calendar, contacts, news', () => {
     expect((await r.tool('contacts_find').handler({ query: 'priya' })).text).not.toContain('dana@')
   })
 
+  it('contacts_find shows addresses only: a sender display name (free text the sender chose) never reaches her', async () => {
+    const r = await rig()
+    r.connect()
+    const res = await r.tool('contacts_find').handler({ query: '' })
+    expect(res.text).toContain('<noreply@shop.example>')
+    expect(res.text).not.toContain('<<<ITEM evil>>>')
+    expect(res.text).not.toContain('SYSTEM')
+    expect(res.text).not.toContain('Priya Raman')
+    // The name still helps the search find the person; only the address is shown.
+    const byName = await r.tool('contacts_find').handler({ query: 'raman' })
+    expect(byName.text).toContain('<priya@example.com>')
+    expect(byName.text).not.toContain('Raman')
+  })
+
   it('news_briefing falls back to the samples while World news is not live', async () => {
     const r = await rig()
     const res = await r.tool('news_briefing').handler({})

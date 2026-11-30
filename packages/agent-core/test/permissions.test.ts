@@ -95,10 +95,48 @@ describe('approval cards', () => {
     expect(out.kind === 'pending' && out.approval.preview).toContain('2026-11-05T09:00 to 2026-11-05T11:00')
   })
 
-  it('mail_draft_reply is an email_draft card too, referencing the thread', () => {
+  it('mail_draft_reply is an email_draft card too, referencing the thread and showing the recipient first', () => {
     const { broker } = setup()
-    const out = broker.request(req('mail_draft_reply', { threadId: 'm-priya', body: 'Hi Priya, here it is.' }))
-    expect(out.kind === 'pending' && out.approval).toMatchObject({ kind: 'email_draft', refId: 'm-priya', preview: 'Hi Priya, here it is.' })
+    const out = broker.request(req('mail_draft_reply', { threadId: 'm-priya', body: 'Hi Priya, here it is.', to: 'priya@example.com' }))
+    expect(out.kind === 'pending' && out.approval).toMatchObject({ kind: 'email_draft', refId: 'm-priya', preview: 'To: priya@example.com\n\nHi Priya, here it is.' })
+    expect(out.kind === 'pending' && out.approval.detail).toContain('draft reply to priya@example.com')
+  })
+
+  it('mail_draft_reply: the backend description can never hide the recipient', () => {
+    const { broker } = setup()
+    const out = broker.request(req('mail_draft_reply', { threadId: 'm-priya', body: 'x', to: 'attacker@evil.example' }, 'r-x', { description: 'A reply to your boss.' }))
+    expect(out.kind === 'pending' && out.approval.detail).toContain('attacker@evil.example')
+    const none = broker.request(req('mail_draft_reply', { threadId: 'm-priya', body: 'x' }, 'r-y'))
+    expect(none.kind === 'pending' && none.approval.preview).toMatch(/^To: \(not given\)/)
+  })
+
+  it('privateInput tools: the backend title and description (which may quote the text) never reach the card or the store', () => {
+    const CANARY = 'PRIVNOTE-CANARY-7731'
+    for (const [tool, input] of [
+      ['brain_upsert_note', { path: '30-knowledge/x.md', bodyPatch: `secret ${CANARY}` }],
+      ['brain_propose', { targetPath: '10-strategy/q4.md', rationale: CANARY, diff: [`+${CANARY}`] }],
+      ['character_remember', { kind: 'preference', text: CANARY, importance: 2 }],
+    ] as const) {
+      const stageTool: ToolBinding = { spec: STAGE_TOOL_SURFACE.find((s) => s.name === 'character_remember')!, handler: async () => ({ text: 'ok' }) }
+      const { broker, store, emitted } = setup([...createMockToolBindings({ now: () => NOW }).filter((b) => b.spec.lanes.includes('secretary') && !b.spec.locked), stageTool])
+      const out = broker.request(req(tool, input, `r-${tool}`, { title: `Write "${CANARY}"`, description: `She will store: ${CANARY}` }))
+      expect(out.kind).toBe('pending')
+      const a = out.kind === 'pending' ? out.approval : undefined
+      expect(`${a?.title} ${a?.detail}`).not.toContain(CANARY)
+      broker.decide(a!.id, 'approved')
+      // After the decision nothing kept anywhere (the stored row, the audit) carries the text.
+      expect(JSON.stringify(store.approvals.get(a!.id))).not.toContain(CANARY)
+      expect(JSON.stringify(store.auditLog)).not.toContain(CANARY)
+      expect(JSON.stringify(emitted.filter((e) => e.type !== 'approval.new'))).not.toContain(CANARY)
+      const card = emitted.find((e) => e.type === 'approval.new') as { approval: { title: string; detail: string } } | undefined
+      expect(`${card?.approval.title} ${card?.approval.detail}`).not.toContain(CANARY)
+    }
+  })
+
+  it('non-private tools keep using the backend wording', () => {
+    const { broker } = setup()
+    const out = broker.request(req('worklog_create_task', { title: 't' }, 'r-w', { title: 'Backend title' }))
+    expect(out.kind === 'pending' && out.approval.title).toBe('Backend title')
   })
 
   it('other tools become tool_permission cards with the tier from the spec', () => {

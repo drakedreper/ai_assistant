@@ -405,6 +405,105 @@ describe('Reader lane: it fails closed on any attempt to use a tool', () => {
   })
 })
 
+describe('Reader lane: what a session may have spent always reaches the budget (wave 3)', () => {
+  it('a timed-out session is charged its whole per-session cap, not 0', async () => {
+    const s = scripted(() => 'hang')
+    const r = rig(s.backend)
+    const out = await r.lane.read(task({ timeoutMs: 30, maxBudgetUsd: 0.04 }))
+    expect(out.ok).toBe(false)
+    if (!out.ok) {
+      expect(out.error).toBe('timeout')
+      expect(out.costUsd).toBeCloseTo(0.04, 6)
+    }
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.04 }])
+  })
+
+  it('a session whose stream ends without an answer (or its cost) is charged its cap too', async () => {
+    // A session whose event stream simply ends (the process died) with no turn_end and so no cost.
+    const backend: AgentBackend = {
+      kind: 'fake',
+      async open() {
+        return {
+          id: 's-dead',
+          send() {},
+          async interrupt() {},
+          resolvePermission() {},
+          events: { async *[Symbol.asyncIterator]() {} },
+          async close() {},
+        }
+      },
+    }
+    const r = rig(backend)
+    const out = await r.lane.read(task({ maxBudgetUsd: 0.03 }))
+    expect(out.ok).toBe(false)
+    if (!out.ok) expect(out.costUsd).toBeCloseTo(0.03, 6)
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.03 }])
+  })
+
+  it('a session stopped on a tool attempt (tool_start or permission_request) is charged its cap, not its running 0', async () => {
+    for (const ev of [{ type: 'tool_start', toolUseId: 't1', tool: 'mail_send', input: {} }, { type: 'permission_request', requestId: 'p1', tool: 'Bash', input: {} }] as BackendEvent[]) {
+      const s = scripted(() => [ev, ...answer(GOOD)])
+      const r = rig(s.backend)
+      const out = await r.lane.read(task({ maxBudgetUsd: 0.05 }))
+      expect(out.ok).toBe(false)
+      if (!out.ok) {
+        expect(out.error).toBe('tool_attempt')
+        expect(out.costUsd).toBeCloseTo(0.05, 6)
+      }
+      expect(r.records).toEqual([{ lane: 'reader', cost: 0.05 }])
+    }
+  })
+
+  it('a session whose event stream throws is charged its cap; a session that never opened costs nothing', async () => {
+    const throwing: AgentBackend = {
+      kind: 'fake',
+      async open() {
+        return {
+          id: 's-throw',
+          send() {},
+          async interrupt() {},
+          resolvePermission() {},
+          events: {
+            // eslint-disable-next-line require-yield
+            async *[Symbol.asyncIterator]() {
+              throw new Error('process died')
+            },
+          },
+          async close() {},
+        }
+      },
+    }
+    const r = rig(throwing)
+    const out = await r.lane.read(task({ maxBudgetUsd: 0.02 }))
+    expect(out.ok).toBe(false)
+    if (!out.ok) expect(out.costUsd).toBeCloseTo(0.02, 6)
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.02 }])
+
+    const noOpen: AgentBackend = { kind: 'fake', open: async () => { throw new Error('cannot start') } }
+    const r2 = rig(noOpen)
+    const out2 = await r2.lane.read(task({ maxBudgetUsd: 0.02 }))
+    expect(out2.ok).toBe(false)
+    if (!out2.ok) expect(out2.costUsd).toBe(0)
+    expect(r2.records).toEqual([])
+  })
+
+  it('the retry asks the budget again: a budget spent by the first session opens no second one', async () => {
+    const s = scripted(() => answer({ nope: 1 }, 0.02))
+    const r = rig(s.backend)
+    let checks = 0
+    r.budget.check = () => (++checks === 1 ? { ok: true } : { ok: false, reason: 'daily budget for reader used up' })
+    const out = await r.lane.read(task())
+    expect(out.ok).toBe(false)
+    if (!out.ok) {
+      expect(out.error).toBe('budget')
+      expect(out.costUsd).toBeCloseTo(0.02, 6)
+    }
+    expect(s.calls.length).toBe(1)
+    expect(checks).toBe(2)
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.02 }])
+  })
+})
+
 describe('Reader lane: budget and switches come before any backend call', () => {
   it('checks the reader budget before opening, and a refusal makes NO backend call', async () => {
     const s = scripted(() => answer(GOOD))

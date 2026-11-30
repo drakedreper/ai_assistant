@@ -19,6 +19,12 @@ export interface AccountsFeatureDeps {
   secrets: SecretStore
   announceReset: () => void
   publishSettings: () => void
+  /**
+   * End the Secretary's Claude conversation WITHOUT the recent-chat seed (app.ts: lane.startFresh(), as Forget does; her
+   * recent replies may quote gists), called when mail text Claude may have read must leave it
+   * (CommsService.onReadsRevoked). Undefined: nothing to end.
+   */
+  renewConversation?: () => void
   /** Outbound requests (Google, Microsoft). Defaults to the global fetch; tests inject a fake (never the network). */
   fetch?: HttpFetch
   mailIntervalMs?: number
@@ -66,6 +72,7 @@ export function createAccountsFeature(d: AccountsFeatureDeps): AccountsFeature {
     ...(d.mailIntervalMs !== undefined ? { mailIntervalMs: d.mailIntervalMs } : {}),
     ...(d.calendarIntervalMs !== undefined ? { calendarIntervalMs: d.calendarIntervalMs } : {}),
   })
+  if (d.renewConversation) service.onReadsRevoked(d.renewConversation)
 
   const audit = (action: string, target: string, detail?: string, outcome: AuditEntry['outcome'] = 'auto'): void => {
     const entry: AuditEntry = { id: d.newId('au'), at: d.now().toISOString(), actor: 'you', action: action.slice(0, 160), target, outcome, ...(detail ? { detail: detail.slice(0, 200) } : {}) }

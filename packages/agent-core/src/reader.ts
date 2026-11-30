@@ -159,6 +159,8 @@ export function createReaderLane(deps: ReaderDeps, options: ReaderLaneOptions = 
     let session: AgentSession | undefined
     let timer: ReturnType<typeof setTimeout> | undefined
     let costUsd = 0
+    // A session closed before its turn_end never reports what it spent: charge its cap (what it may have spent), never 0.
+    const charged = (): number => Math.max(costUsd, open.maxBudgetUsd ?? 0)
     try {
       session = await deps.backend.open(open)
       const s = session
@@ -176,10 +178,10 @@ export function createReaderLane(deps: ReaderDeps, options: ReaderLaneOptions = 
               if (text.length < READER_LIMITS.maxReplyChars) text += ev.text
               break
             case 'tool_start':
-              return { kind: 'fail', error: 'tool_attempt', message: 'The Reader tried to use a tool; the task was stopped.', costUsd }
+              return { kind: 'fail', error: 'tool_attempt', message: 'The Reader tried to use a tool; the task was stopped.', costUsd: charged() }
             case 'permission_request':
               s.resolvePermission(ev.requestId, { behavior: 'deny', message: 'The Reader has no tools.' })
-              return { kind: 'fail', error: 'tool_attempt', message: 'The Reader asked to use a tool; the task was stopped.', costUsd }
+              return { kind: 'fail', error: 'tool_attempt', message: 'The Reader asked to use a tool; the task was stopped.', costUsd: charged() }
             case 'error':
               costUsd += ev.costUsd ?? 0
               return { kind: 'fail', error: 'backend', message: `The Reader could not run (${ev.kind ?? 'error'}).`, costUsd }
@@ -195,17 +197,20 @@ export function createReaderLane(deps: ReaderDeps, options: ReaderLaneOptions = 
               break
           }
         }
-        return { kind: 'fail', error: 'backend', message: 'The Reader session ended without an answer.', costUsd }
+        // The stream ended without its cost: charge the session's cap (what it may have spent), never nothing.
+        return { kind: 'fail', error: 'backend', message: 'The Reader session ended without an answer.', costUsd: charged() }
       })()
       const out = await Promise.race([run, timeout])
       if (out === 'timeout') {
         void run.catch(() => undefined)
-        return { kind: 'fail', error: 'timeout', message: 'The Reader took too long.', costUsd }
+        // The session is closed before it reports its cost: charge its cap, so slow reads still reach the budget.
+        return { kind: 'fail', error: 'timeout', message: 'The Reader took too long.', costUsd: charged() }
       }
       return out
     } catch (err) {
       // Never the item text: backend errors are about the process, and are cut short anyway.
-      return { kind: 'fail', error: 'backend', message: `The Reader could not start (${truncate(errorText(err).replace(/\s+/g, ' '), 80)}).`, costUsd }
+      // Once a session was open (its stream threw), it may have spent: charge its cap. A failed open spent nothing.
+      return { kind: 'fail', error: 'backend', message: `The Reader could not start (${truncate(errorText(err).replace(/\s+/g, ' '), 80)}).`, costUsd: session ? charged() : costUsd }
     } finally {
       if (timer) clearTimeout(timer)
       await session?.close().catch(() => undefined)
@@ -252,6 +257,15 @@ export function createReaderLane(deps: ReaderDeps, options: ReaderLaneOptions = 
       let usage: TokenUsage | undefined
       try {
         for (let n = 0; n < 2; n++) {
+          if (n > 0) {
+            // The first session spent: the retry asks the budget again.
+            const again = deps.budget.check('reader')
+            if (!again.ok) {
+              lastError = truncate(again.reason, 160)
+              audit(anyTask, 'blocked', 'reader budget used up before the retry', spent)
+              return { ok: false, error: 'budget', message: lastError, costUsd: spent }
+            }
+          }
           // A second session gets the same tool-less options; only the turn says "try again".
           const a = await attempt(bounded, { ...open }, n > 0, timeoutMs)
           spent += a.costUsd

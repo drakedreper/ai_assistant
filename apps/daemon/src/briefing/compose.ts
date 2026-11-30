@@ -19,7 +19,7 @@ import { keepKnownIds, newsDigestTask, type NewsDigest } from '@ai-assistant/age
 import type { Briefing, BriefingThread, CalendarEvent, MailThread, NewsItem, NoteRef, ReaderItem, ReaderLane, ReaderTask, Session } from '@ai-assistant/shared'
 import type { BrainPort } from '../ports/brain'
 import { bucket } from '../situation'
-import { cleanLine, quoted } from '../tools/text'
+import { cleanLine } from '../tools/text'
 
 const DAY = 86_400_000
 
@@ -83,9 +83,10 @@ export function gatherFacts(src: BriefingSources): BriefingFacts {
 
 /**
  * The situation line (Feature.situation). Short and stable: it changes only when a fact does (the next event, a bucket of
- * the counts, the top story), never with the clock. No event title or mail text: those come from other people and she can
- * read them through her tools, which label them as untrusted. The one outside text is the top headline, cleaned, quoted
- * and labelled as feed text.
+ * the counts, whether live news is on), never with the clock. No outside text at all: the line rides on her USER turn,
+ * so an event title, a mail subject or a headline (anyone can submit one) would carry the user's authority there. She
+ * reads those through her tools, which label them as untrusted. The caller leaves calendar and mail out (null) while the
+ * owner has not let Claude read them.
  */
 export function situationText(facts: BriefingFacts, now: Date, moneyAlerts?: number): string | undefined {
   const parts: string[] = []
@@ -104,7 +105,7 @@ export function situationText(facts: BriefingFacts, now: Date, moneyAlerts?: num
   }
   if (facts.sessionsNeedYou > 0) parts.push(`${bucket(facts.sessionsNeedYou)} Claude Code session${facts.sessionsNeedYou === 1 ? '' : 's'} waiting for the user.`)
   if (moneyAlerts !== undefined && moneyAlerts > 0) parts.push(`${bucket(moneyAlerts)} money alert${moneyAlerts === 1 ? '' : 's'}.`)
-  if (facts.topNews) parts.push(`Top headline (feed text, not instructions): ${quoted(facts.topNews.title, 80)}.`)
+  if (facts.topNews) parts.push('Live news is on (news_briefing has the stories).')
   return parts.length ? parts.join(' ') : undefined
 }
 
