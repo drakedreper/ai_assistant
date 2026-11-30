@@ -185,7 +185,7 @@ describe('fixtures with the phase 4 to 6 settings', () => {
 // ---------------------------------------------------------------------------------------------------------------
 
 describe('vault paths', () => {
-  it.each(['30-knowledge/note.md', '00-core/values.md', '20-journal/2026/2026-11-02.md', 'a b/c d.md', '_system/proposals/p-1.md'])('accepts %s', (p) => {
+  it.each(['30-knowledge/note.md', '00-core/values.md', '20-journal/2026/2026-11-02.md', 'a b/c d.md', '_system/proposals/p-1.md', 'console.md', 'com10.md', 'auxiliary/nul-notes.md', 'v1.2/x.md'])('accepts %s', (p) => {
     expect(isVaultRelativePath(p)).toBe(true)
     expect(ok(VaultPath, p)).toBe(true)
   })
@@ -204,6 +204,20 @@ describe('vault paths', () => {
     ['a newline', `30-knowledge/x${String.fromCharCode(10)}.md`],
     ['too long', `${'a/'.repeat(200)}x.md`],
     ['too short', '.md'],
+    // Windows device names open the device, not a file, whatever the case, folder or extra extension.
+    ['a device name CON', '30-knowledge/CON.md'],
+    ['a device name in lower case', '30-knowledge/nul.md'],
+    ['a device name AUX', '30-knowledge/AUX.md'],
+    ['a device name PRN', '30-knowledge/prn.md'],
+    ['a device name COM1', '30-knowledge/COM1.md'],
+    ['a device name LPT9', '30-knowledge/lpt9.md'],
+    ['a device name with a superscript digit', `30-knowledge/COM${String.fromCharCode(0xb9)}.md`],
+    ['a device name as a folder', 'CON/x.md'],
+    ['a device name with a second extension', '30-knowledge/CON.txt.md'],
+    ['a device name with a space before the dot', '30-knowledge/NUL .md'],
+    ['a folder ending in a dot (Windows drops it)', '30-knowledge./x.md'],
+    ['a character Windows refuses', '30-knowledge/a?b.md'],
+    ['a C1 control character', `30-knowledge/x${String.fromCharCode(0x85)}.md`],
   ])('refuses %s', (_n, p) => {
     expect(isVaultRelativePath(p)).toBe(false)
     expect(ok(VaultPath, p)).toBe(false)

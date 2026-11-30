@@ -129,12 +129,21 @@ export type MemoryEntry = z.infer<typeof MemoryEntry>
  */
 export function isVaultRelativePath(p: string): boolean {
   if (p.length < 4 || p.length > 400 || !p.endsWith('.md')) return false
-  if (p.startsWith('/') || p.includes('\\') || p.includes(':')) return false
+  if (p.startsWith('/') || p.includes('\\') || p.includes(':') || WINDOWS_FORBIDDEN.test(p)) return false
   for (let i = 0; i < p.length; i++) {
     const c = p.charCodeAt(i)
-    if (c < 0x20 || c === 0x7f) return false
+    if (c < 0x20 || (c >= 0x7f && c <= 0x9f)) return false
   }
-  return p.split('/').every((s) => s.length > 0 && s !== '.' && s !== '..' && s.trim() === s)
+  return p.split('/').every((s) => s.length > 0 && s !== '.' && s !== '..' && s.trim() === s && !s.endsWith('.') && !isWindowsDeviceName(s))
+}
+
+/** Characters Windows refuses in a file name (the colon and the backslash are refused above). */
+const WINDOWS_FORBIDDEN = /[<>"|?*]/
+/** Windows reserved device names, matched on the part before the first dot, case-insensitive (digits include superscript 1, 2, 3). */
+const WINDOWS_DEVICE = new RegExp('^(con|prn|aux|nul|conin[$]|conout[$]|clock[$]|(com|lpt)[0-9' + String.fromCharCode(0xb9, 0xb2, 0xb3) + '])$', 'i')
+/** True when a path segment names a Windows device (CON, nul, COM1, LPT1.txt.md, ...): Windows opens the device, not a file. */
+function isWindowsDeviceName(segment: string): boolean {
+  return WINDOWS_DEVICE.test((segment.split('.')[0] ?? segment).trimEnd())
 }
 
 /** A vault-relative note path (see isVaultRelativePath). Paths travel in the query or the body, never as a path segment. */
