@@ -4,7 +4,7 @@ import type { Context } from 'hono'
 import { classify } from './http/guards'
 import type { Security } from './security'
 
-const MIME: Record<string, string> = {
+export const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
