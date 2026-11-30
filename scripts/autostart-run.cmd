@@ -4,12 +4,16 @@ rem The same steps as start.cmd without the install, the build and the browser. 
 rem the daemon writes its own redacted log (LOG_FILE=1: DATA_DIR\logs\mira.log) and the one-time sign-in link, which only
 rem goes to the console, is thrown away. You sign in with the app password.
 setlocal
+rem Never run a program from the current folder (the repo): no pnpm.cmd, node.exe or ping.exe dropped there.
+rem cmd.exe and the shells pnpm starts honour this; pnpm itself comes as argument 1, a full path outside the repo.
+set NoDefaultCurrentDirectoryInExePath=1
+if "%~1"=="" exit /b 2
 cd /d "%~dp0.."
 set OPEN_BROWSER=0
 set LOG_FILE=1
 set tries=0
 :run
-call pnpm --filter @ai-assistant/daemon start >nul 2>&1
+call "%~1" --filter @ai-assistant/daemon start >nul 2>&1
 set code=%errorlevel%
 rem A clean exit (0) ends it. Any other exit (a crash, a busy port) is retried: 3 more tries, 60 seconds apart, then it gives up.
 rem (The Task Scheduler's restart-on-failure only covers a task that fails to launch, so the retry lives here.)
