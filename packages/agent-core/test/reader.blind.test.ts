@@ -440,6 +440,53 @@ describe('Reader lane: what a session may have spent always reaches the budget (
     expect(r.records).toEqual([{ lane: 'reader', cost: 0.03 }])
   })
 
+  it('a session stopped on a tool attempt (tool_start or permission_request) is charged its cap, not its running 0', async () => {
+    for (const ev of [{ type: 'tool_start', toolUseId: 't1', tool: 'mail_send', input: {} }, { type: 'permission_request', requestId: 'p1', tool: 'Bash', input: {} }] as BackendEvent[]) {
+      const s = scripted(() => [ev, ...answer(GOOD)])
+      const r = rig(s.backend)
+      const out = await r.lane.read(task({ maxBudgetUsd: 0.05 }))
+      expect(out.ok).toBe(false)
+      if (!out.ok) {
+        expect(out.error).toBe('tool_attempt')
+        expect(out.costUsd).toBeCloseTo(0.05, 6)
+      }
+      expect(r.records).toEqual([{ lane: 'reader', cost: 0.05 }])
+    }
+  })
+
+  it('a session whose event stream throws is charged its cap; a session that never opened costs nothing', async () => {
+    const throwing: AgentBackend = {
+      kind: 'fake',
+      async open() {
+        return {
+          id: 's-throw',
+          send() {},
+          async interrupt() {},
+          resolvePermission() {},
+          events: {
+            // eslint-disable-next-line require-yield
+            async *[Symbol.asyncIterator]() {
+              throw new Error('process died')
+            },
+          },
+          async close() {},
+        }
+      },
+    }
+    const r = rig(throwing)
+    const out = await r.lane.read(task({ maxBudgetUsd: 0.02 }))
+    expect(out.ok).toBe(false)
+    if (!out.ok) expect(out.costUsd).toBeCloseTo(0.02, 6)
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.02 }])
+
+    const noOpen: AgentBackend = { kind: 'fake', open: async () => { throw new Error('cannot start') } }
+    const r2 = rig(noOpen)
+    const out2 = await r2.lane.read(task({ maxBudgetUsd: 0.02 }))
+    expect(out2.ok).toBe(false)
+    if (!out2.ok) expect(out2.costUsd).toBe(0)
+    expect(r2.records).toEqual([])
+  })
+
   it('the retry asks the budget again: a budget spent by the first session opens no second one', async () => {
     const s = scripted(() => answer({ nope: 1 }, 0.02))
     const r = rig(s.backend)

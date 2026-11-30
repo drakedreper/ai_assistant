@@ -9,7 +9,8 @@
  *     Reply-To other than the sender, and refuses private threads.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentBackend, AgentSession, BackendEvent, ClaudeConnection, MailThread } from '@ai-assistant/shared'
+import { createBudgetGuard } from '@ai-assistant/agent-core'
+import type { AgentBackend, AgentSession, BackendEvent, BudgetGuard, ClaudeConnection, MailThread } from '@ai-assistant/shared'
 import { buildSnapshot } from '@ai-assistant/shared/fixtures'
 import type { HttpFetch } from '../src/accounts/http'
 import { groupGraphMessages } from '../src/accounts/microsoft'
@@ -115,9 +116,9 @@ function readerClaude(): ClaudeConnection {
   return c
 }
 
-async function synced(readerBackend?: AgentBackend) {
+async function synced(readerBackend?: AgentBackend, budgetGuard?: BudgetGuard) {
   const net = scriptedGmail()
-  const budget = createTestBudget()
+  const budget = budgetGuard ?? createTestBudget()
   const t = await makeDaemon({ accountsFetch: net.fn, budget })
   cleanups.push(() => t.cleanup())
   await t.call('/api/accounts/google/client', { method: 'PUT', json: { clientId: '1234567890-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-test-secret' } })
@@ -169,6 +170,16 @@ describe('mail_search: senders and Reader batches', () => {
     expect(s.feature.gistCache.get('g:tA', v('g:tA'))).toBeDefined()
     expect(s.feature.gistCache.get('g:tB', v('g:tB'))).toBeDefined()
     expect(s.feature.gistCache.get('g:tC', v('g:tC'))).toBeUndefined()
+  })
+
+  it('the per-sender Reader sessions run one after another, so each budget check sees what the earlier ones spent', async () => {
+    // Each session costs 0.001; the Reader may spend 0.0015 today. In order: the first passes, spends; the second passes
+    // (0.001 < 0.0015), spends; the third is refused. In parallel all three passed the check before any had spent.
+    const budget = createBudgetGuard({ lanes: [{ lane: 'secretary', dailyBudgetUsd: 4 }, { lane: 'reader', dailyBudgetUsd: 0.0015 }], globalDailyCapUsd: 10 })
+    const s = await synced(undefined, budget)
+    const res = await s.tool('mail_search').handler({ query: 'anything new', limit: 10 })
+    expect(s.turns).toHaveLength(2)
+    expect(res.text).toContain('the Reader could not run: budget')
   })
 })
 

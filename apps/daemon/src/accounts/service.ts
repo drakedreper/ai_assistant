@@ -430,8 +430,8 @@ export class CommsService {
       // The draft goes to the sender's Reply-To when there is one (reply.toEmail): say so.
       return { provider: p, webLink: r.webLink, to: reply.toEmail }
     }
-    const r = await this.withToken(p, (t) => outlookCreateDraft(this.d.fetch, t, reply.messageId, body))
-    return { provider: p, ...(r.webLink ? { webLink: r.webLink } : {}), ...(r.to ? { to: r.to } : {}) }
+    const r = await this.withToken(p, (t) => outlookCreateDraft(this.d.fetch, t, reply.messageId, body, reply.toEmail))
+    return { provider: p, ...(r.webLink ? { webLink: r.webLink } : {}), to: r.to }
   }
 
   providerLabel(p: Provider): string {

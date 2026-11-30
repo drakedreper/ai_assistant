@@ -1,6 +1,6 @@
 import type { CalendarEvent, MailMessage } from '@ai-assistant/shared'
 import { safeHttpUrl } from '../world/fetch'
-import { requestJson, type HttpFetch } from './http'
+import { ProviderError, requestJson, type HttpFetch } from './http'
 import { bodyText, oneLineText } from './text'
 import type { RawThread } from './types'
 
@@ -65,7 +65,8 @@ export function groupGraphMessages(inbox: GMsg[], sent: GMsg[], me: string): Raw
       if (e && e !== me) participants.add(e)
     }
     const link = safeHttpUrl(lastIn.m.webLink)
-    // Outlook's createReply addresses the draft to the message's Reply-To when it has one: so does the app (shown first).
+    // The reply address is the message's first Reply-To when it has one, else its sender. outlookCreateDraft addresses the
+    // draft to this one address explicitly (createReply alone would address every Reply-To address).
     const replyTo = addr(lastIn.m.replyTo?.find((a) => a.emailAddress?.address) ?? lastIn.m.from).email
     out.push({
       id: `m:${conv}`,
@@ -113,13 +114,23 @@ export async function outlookThreadMessages(f: HttpFetch, token: string, me: str
     })
 }
 
-/** A reply draft in Outlook (createReply puts the text above the quoted message). Never sent. */
-export async function outlookCreateDraft(f: HttpFetch, token: string, messageId: string, text: string): Promise<{ webLink?: string; to?: string }> {
-  const d = await requestJson<{ webLink?: string; toRecipients?: Array<{ emailAddress?: { address?: string } }> }>(f, `${GRAPH}/me/messages/${encodeURIComponent(messageId)}/createReply`, { bearer: token, json: { comment: text } })
+/**
+ * A reply draft in Outlook (createReply puts the text above the quoted message). Never sent. The draft is addressed to
+ * `to` alone (the address the owner saw and approved), never to whatever Reply-To list the sender chose: createReply
+ * would address every Reply-To address. If Outlook answers with any other recipients, the draft is deleted and this fails.
+ */
+export async function outlookCreateDraft(f: HttpFetch, token: string, messageId: string, text: string, to: string): Promise<{ webLink?: string; to: string }> {
+  const d = await requestJson<{ id?: string; webLink?: string; toRecipients?: Array<{ emailAddress?: { address?: string } }> }>(f, `${GRAPH}/me/messages/${encodeURIComponent(messageId)}/createReply`, {
+    bearer: token,
+    json: { comment: text, message: { toRecipients: [{ emailAddress: { address: to } }] } },
+  })
+  const got = (d.toRecipients ?? []).map((r) => (r.emailAddress?.address ?? '').trim().toLowerCase())
+  if (got.length !== 1 || got[0] !== to.trim().toLowerCase()) {
+    if (d.id) await requestJson(f, `${GRAPH}/me/messages/${encodeURIComponent(d.id)}`, { bearer: token, method: 'DELETE' }).catch(() => undefined)
+    throw new ProviderError('Outlook addressed the draft to someone other than the approved recipient; it was deleted and nothing was saved.', 409, 'recipient_changed')
+  }
   const link = safeHttpUrl(d.webLink)
-  // Who Outlook addressed the draft to (it follows the sender's Reply-To), shown to the owner.
-  const to = (d.toRecipients ?? []).map((r) => oneLineText(r.emailAddress?.address, 320)).filter(Boolean).join(', ').slice(0, 320)
-  return { ...(link && /^https:\/\/(outlook\.live\.com|outlook\.office\.com|outlook\.office365\.com)\//.test(link) ? { webLink: link } : {}), ...(to ? { to } : {}) }
+  return { ...(link && /^https:\/\/(outlook\.live\.com|outlook\.office\.com|outlook\.office365\.com)\//.test(link) ? { webLink: link } : {}), to }
 }
 
 type MEvent = { id?: string; subject?: string; isAllDay?: boolean; isCancelled?: boolean; webLink?: string; location?: { displayName?: string }; start?: { dateTime?: string }; end?: { dateTime?: string }; attendees?: Array<{ emailAddress?: { name?: string; address?: string } }> }

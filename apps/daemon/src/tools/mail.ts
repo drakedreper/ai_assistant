@@ -95,14 +95,12 @@ async function gistsFor(deps: MailToolDeps, src: LiveMailSource, threads: MailTh
   }
   const batches = [...bySender.values()]
   const skipped = batches.slice(MAX_GIST_BATCHES).reduce((n, b) => n + b.length, 0)
-  const results = await Promise.all(
-    batches.slice(0, MAX_GIST_BATCHES).map(async (batch) => {
-      const items = batch.map(gistItem)
-      return { items, res: await reader.read(mailGistTask(items)) }
-    }),
-  )
+  // One after another, never in parallel: each read asks the Reader budget first, and must see what the earlier ones spent
+  // (in parallel all of them passed the check before any recorded, overshooting the budget up to MAX_GIST_BATCHES times).
   const notes: string[] = []
-  for (const { items, res } of results) {
+  for (const batch of batches.slice(0, MAX_GIST_BATCHES)) {
+    const items = batch.map(gistItem)
+    const res = await reader.read(mailGistTask(items))
     if (!res.ok) {
       const note = `No summaries for some threads (the Reader could not run: ${res.error}).`
       if (!notes.includes(note)) notes.push(note)

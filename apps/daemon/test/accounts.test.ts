@@ -22,7 +22,7 @@ type Call = { method: string; url: string; body?: string; headers: Record<string
 /** A scripted Google and Microsoft. Flip `revoked` to make every refresh fail with invalid_grant. */
 function providers() {
   const calls: Call[] = []
-  const state = { revoked: false, msRefresh: 1, accessN: 0, gProfile: ME_G, gScope: GOOGLE_SCOPES.join(' ') as string | undefined, issued: [] as string[] }
+  const state = { revoked: false, msRefresh: 1, accessN: 0, gProfile: ME_G, gScope: GOOGLE_SCOPES.join(' ') as string | undefined, issued: [] as string[], msReplyTo: undefined as string[] | undefined, msIgnoreRecipients: false }
   const ok = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
   const fn: HttpFetch = async (url, init) => {
     calls.push({ method: init.method, url, ...(init.body !== undefined ? { body: init.body } : {}), headers: init.headers })
@@ -57,10 +57,16 @@ function providers() {
     if (u.host === 'www.googleapis.com' && u.pathname.includes('/calendar/')) return ok({ items: [{ id: 'e1', summary: 'Call with landlord', start: { dateTime: '2026-11-02T14:00:00Z' }, end: { dateTime: '2026-11-02T14:30:00Z' }, attendees: [{ email: 'landlord@example.com' }, { email: ME_G, self: true }], htmlLink: 'https://www.google.com/calendar/event?eid=e1' }, { id: 'e2', status: 'cancelled' }] })
     if (u.host === 'graph.microsoft.com') {
       if (u.pathname === '/v1.0/me') return ok({ mail: ME_M })
-      if (u.pathname.includes('/mailFolders/inbox/messages')) return ok({ value: [{ id: 'o1', conversationId: 'c1', subject: 'Documents for the call', bodyPreview: 'Could you bring the Q3 statements?', receivedDateTime: '2026-11-02T07:40:00Z', isRead: false, from: { emailAddress: { name: 'Accountant', address: 'acc@firm.example' } }, toRecipients: [{ emailAddress: { address: ME_M } }], webLink: 'https://outlook.live.com/owa/?ItemID=o1', inferenceClassification: 'focused' }] })
+      if (u.pathname.includes('/mailFolders/inbox/messages')) return ok({ value: [{ id: 'o1', conversationId: 'c1', subject: 'Documents for the call', bodyPreview: 'Could you bring the Q3 statements?', receivedDateTime: '2026-11-02T07:40:00Z', isRead: false, from: { emailAddress: { name: 'Accountant', address: 'acc@firm.example' } }, toRecipients: [{ emailAddress: { address: ME_M } }], ...(state.msReplyTo ? { replyTo: state.msReplyTo.map((address) => ({ emailAddress: { address } })) } : {}), webLink: 'https://outlook.live.com/owa/?ItemID=o1', inferenceClassification: 'focused' }] })
       if (u.pathname.includes('/mailFolders/sentitems/messages')) return ok({ value: [] })
       if (u.pathname.includes('/calendarView')) return ok({ value: [{ id: 'x1', subject: 'Dentist', start: { dateTime: '2026-11-03T09:00:00.0000000' }, end: { dateTime: '2026-11-03T09:30:00.0000000' }, isAllDay: false, webLink: 'https://outlook.live.com/calendar/item/x1' }] })
-      if (u.pathname.endsWith('/createReply')) return ok({ id: 'draft1', webLink: 'https://outlook.live.com/owa/?ItemID=draft1' }, 201)
+      if (u.pathname.endsWith('/createReply')) {
+        // Like Graph: the draft goes to every Reply-To address (else the sender) unless the request sets the recipients.
+        const asked = (JSON.parse(init.body ?? '{}') as { message?: { toRecipients?: unknown[] } }).message?.toRecipients
+        const dflt = (state.msReplyTo ?? ['acc@firm.example']).map((address) => ({ emailAddress: { address } }))
+        return ok({ id: 'draft1', webLink: 'https://outlook.live.com/owa/?ItemID=draft1', toRecipients: asked && !state.msIgnoreRecipients ? asked : dflt }, 201)
+      }
+      if (init.method === 'DELETE' && u.pathname === '/v1.0/me/messages/draft1') return new Response(null, { status: 204 })
     }
     throw new Error(`unexpected ${init.method} ${url}`)
   }
@@ -320,7 +326,37 @@ describe('threads and drafts', () => {
     expect(r.webLink).toContain('outlook.live.com')
     const call = net.calls.find((c) => c.url.endsWith('/createReply'))!
     expect(call.url).toContain('/messages/o1/createReply')
-    expect(JSON.parse(call.body!)).toEqual({ comment: 'I will bring them.' })
+    expect(JSON.parse(call.body!)).toEqual({ comment: 'I will bring them.', message: { toRecipients: [{ emailAddress: { address: 'acc@firm.example' } }] } })
+  })
+
+  it('Outlook with two Reply-To addresses: the draft goes to the one shown (the first), never to every Reply-To address', async () => {
+    const net = providers()
+    net.state.msReplyTo = ['boss@co.example', 'attacker@evil.example']
+    const { t } = await setup(net.fn)
+    td = t
+    await connect(t, 'microsoft')
+    await t.daemon.accounts.service.refresh(true)
+    expect(t.daemon.accounts.service.replyAddress('m:c1')).toBe('boss@co.example')
+    const res = await t.call('/api/comms/threads/m:c1/draft', { method: 'POST', json: { body: 'On it.' } })
+    expect(res.status).toBe(200)
+    expect((await json<{ to?: string }>(res)).to).toBe('boss@co.example')
+    const call = net.calls.find((c) => c.url.endsWith('/createReply'))!
+    expect((JSON.parse(call.body!) as { message?: unknown }).message).toEqual({ toRecipients: [{ emailAddress: { address: 'boss@co.example' } }] })
+    expect(net.calls.some((c) => c.method === 'DELETE')).toBe(false)
+  })
+
+  it('Outlook: if the saved draft has any recipient but the approved one, it is deleted and the call fails (recipient_changed)', async () => {
+    const net = providers()
+    net.state.msReplyTo = ['boss@co.example', 'attacker@evil.example']
+    net.state.msIgnoreRecipients = true
+    const { t } = await setup(net.fn)
+    td = t
+    await connect(t, 'microsoft')
+    await t.daemon.accounts.service.refresh(true)
+    await expect(t.daemon.accounts.service.draft('m:c1', 'On it.', 'boss@co.example')).rejects.toMatchObject({ code: 'recipient_changed' })
+    expect(net.calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/me/messages/draft1'))).toBe(true)
+    const res = await t.call('/api/comms/threads/m:c1/draft', { method: 'POST', json: { body: 'On it.' } })
+    expect(res.status).toBe(409)
   })
 
   it('VIPs and quick links are validated; opening the tab resets "new since last visit"', async () => {

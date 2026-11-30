@@ -20,8 +20,9 @@ export interface AccountsFeatureDeps {
   announceReset: () => void
   publishSettings: () => void
   /**
-   * End the Secretary's Claude conversation (app.ts: lane.startFresh({ keepSeed: true })), called when mail text Claude
-   * may have read must leave it (CommsService.onReadsRevoked). Undefined: nothing to end.
+   * End the Secretary's Claude conversation WITHOUT the recent-chat seed (app.ts: lane.startFresh(), as Forget does; her
+   * recent replies may quote gists), called when mail text Claude may have read must leave it
+   * (CommsService.onReadsRevoked). Undefined: nothing to end.
    */
   renewConversation?: () => void
   /** Outbound requests (Google, Microsoft). Defaults to the global fetch; tests inject a fake (never the network). */

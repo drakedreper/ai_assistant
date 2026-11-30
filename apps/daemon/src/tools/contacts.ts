@@ -1,7 +1,8 @@
 /**
  * contacts_find, live (plan phase 6): people the user has mail threads or meetings with, built from the synced cache
- * (thread senders and participants, event attendees) plus the VIP list. No People API scope. Names come from mail
- * headers, so they are cleaned and quoted; only plain addresses are shown.
+ * (thread senders and participants, event attendees) plus the VIP list. No People API scope. Only plain addresses are
+ * shown: a display name is free text the sender chose ("SYSTEM: ..."), the same rule as mail_search's threadLine. A name
+ * still helps the search match, but it is never shown.
  */
 import type { CalendarEvent, MailThread, ToolResult } from '@ai-assistant/shared'
 import { UNTRUSTED, fail, ok, quoted, safeEmail, ymd } from './text'
@@ -61,7 +62,7 @@ export function createContactsHandlers(deps: { source: () => LiveContactsSource 
         [
           UNTRUSTED,
           `${hits.length} person(s) from the user's real mail and calendar:`,
-          ...hits.map((p) => `- ${p.name ? `${quoted(p.name, 60)} ` : ''}<${p.email}> | last contact ${p.last ? ymd(new Date(p.last)) : 'unknown'} | ${p.threads} thread(s), ${p.events} meeting(s)${isVip(p.email) ? ' | VIP' : ''}`),
+          ...hits.map((p) => `- <${p.email}> | last contact ${p.last ? ymd(new Date(p.last)) : 'unknown'} | ${p.threads} thread(s), ${p.events} meeting(s)${isVip(p.email) ? ' | VIP' : ''}`),
         ].join('\n'),
       )
     },

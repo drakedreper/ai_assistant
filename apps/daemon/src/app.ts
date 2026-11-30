@@ -351,7 +351,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     secrets,
     announceReset,
     publishSettings: () => commands?.publishSettings(),
-    renewConversation: () => void lane?.startFresh({ keepSeed: true }).catch(() => undefined),
+    // No seed: her recent replies may quote mail gists, which must not reach the next conversation (like Forget).
+    renewConversation: () => void lane?.startFresh().catch(() => undefined),
     ...(opts.accounts?.fetch ? { fetch: opts.accounts.fetch } : {}),
     ...(opts.accounts?.mailIntervalMs !== undefined ? { mailIntervalMs: opts.accounts.mailIntervalMs } : {}),
     ...(opts.accounts?.calendarIntervalMs !== undefined ? { calendarIntervalMs: opts.accounts.calendarIntervalMs } : {}),
