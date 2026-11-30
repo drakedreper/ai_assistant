@@ -2,7 +2,7 @@ import { BedDouble, Brain, Briefcase, Camera, CameraOff, CalendarDays, Eye, Maxi
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { api } from '../api'
 import { LevelBars } from '../chat/LevelBars'
-import { toggleVoice } from '../chat/voice'
+import { liveVoiceOn, pushToTalkHandlers, talkPhase, usePushToTalkKey } from '../chat/voice'
 import { cn } from '../lib/cn'
 import { useStore, type DayOverride, type RoomMode } from '../state/store'
 import { PROPS, type PropId } from './constants'
@@ -165,6 +165,7 @@ function PresenceBtn({
   label,
   text,
   onClick,
+  handlers,
   pressed,
   disabled,
   danger,
@@ -174,7 +175,9 @@ function PresenceBtn({
   icon: LucideIcon
   label: string
   text: string
-  onClick: () => void
+  onClick?: () => void
+  /** Pointer handlers instead of onClick (push-to-talk while voice is on). */
+  handlers?: Record<string, (e: never) => void>
   pressed?: boolean
   disabled?: boolean
   danger?: boolean
@@ -184,7 +187,7 @@ function PresenceBtn({
   return (
     <button
       type="button"
-      onClick={onClick}
+      {...(handlers ?? { onClick })}
       disabled={disabled}
       aria-label={label}
       aria-pressed={pressed}
@@ -202,6 +205,8 @@ function PresenceBtn({
 
 function PresenceBar({ compact }: { compact: boolean }) {
   const micOn = useStore((s) => s.micOn)
+  const live = useStore(liveVoiceOn)
+  usePushToTalkKey()
   const camOn = useStore((s) => s.data?.settings.webcam.enabled ?? false)
   const navigate = useStore((s) => s.navigate)
   const hovered = useRoomUi((s) => s.hovered)
@@ -209,7 +214,15 @@ function PresenceBar({ compact }: { compact: boolean }) {
   const showText = !compact
   return (
     <div className={cn(CHIP, 'flex items-center gap-0.5 p-1')} role="toolbar" aria-label="Presence and room shortcuts">
-      <PresenceBtn icon={Mic} label={micOn ? 'Stop listening' : 'Talk to Mira (push to talk)'} text="Talk" pressed={micOn} onClick={toggleVoice} showText={showText} title="Push to talk (demo)" />
+      <PresenceBtn
+        icon={Mic}
+        label={live ? (micOn ? 'Listening. Release to send.' : 'Hold to talk to Mira') : micOn ? 'Stop listening' : 'Talk to Mira (push to talk)'}
+        text="Talk"
+        pressed={micOn}
+        handlers={pushToTalkHandlers(live)}
+        showText={showText}
+        title={live ? 'Hold to talk (or hold Space while not typing). Let go to send.' : 'Push to talk (demo)'}
+      />
       <PresenceBtn
         icon={camOn ? Camera : CameraOff}
         label={camOn ? 'Turn camera off' : 'Turn camera on'}
@@ -277,6 +290,8 @@ export function RoomHud({ mode, width }: { mode: RoomMode; width: number }) {
   const asleep = useStore((s) => s.asleep)
   const setAsleep = useStore((s) => s.setAsleep)
   const micOn = useStore((s) => s.micOn)
+  const voiceLive = useStore((s) => s.voiceLive)
+  const phase = talkPhase({ micOn, voiceLive })
   const camOn = useStore((s) => s.data?.settings.webcam.enabled ?? false)
   const compact = width < 430
 
@@ -332,7 +347,7 @@ export function RoomHud({ mode, width }: { mode: RoomMode; width: number }) {
       {mode === 'full' ? (
         <div className="absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
           <PresenceBar compact={false} />
-          {micOn && <ListeningChip />}
+          {phase.kind !== 'idle' && <ListeningChip phase={phase} />}
           {camOn && <CameraChip />}
         </div>
       ) : (
@@ -340,7 +355,7 @@ export function RoomHud({ mode, width }: { mode: RoomMode; width: number }) {
           <div className="flex w-full items-end justify-between gap-2">
             <div className="min-w-0 flex-1">{camOn && <CameraChip />}</div>
           </div>
-          {micOn && <ListeningChip />}
+          {phase.kind !== 'idle' && <ListeningChip phase={phase} />}
           <PresenceBar compact={compact} />
         </div>
       )}
@@ -348,11 +363,19 @@ export function RoomHud({ mode, width }: { mode: RoomMode; width: number }) {
   )
 }
 
-function ListeningChip() {
+/** Held: Listening; then Transcribing while the daemon works; or the last voice error for a few seconds. */
+function ListeningChip({ phase }: { phase: ReturnType<typeof talkPhase> }) {
+  if (phase.kind === 'error') {
+    return (
+      <div role="alert" data-voice-phase="error" className="pointer-events-auto max-w-xs rounded-full border border-bad/50 bg-canvas/80 px-3 py-1 text-xs font-medium text-bad backdrop-blur-md">
+        {phase.detail}
+      </div>
+    )
+  }
   return (
-    <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-full border border-mira/40 bg-canvas/75 px-3 py-1 text-xs font-medium text-mira backdrop-blur-md">
-      <LevelBars active bars={7} height={14} />
-      Listening…
+    <div role="status" data-voice-phase={phase.kind} className="pointer-events-auto flex items-center gap-2 rounded-full border border-mira/40 bg-canvas/75 px-3 py-1 text-xs font-medium text-mira backdrop-blur-md">
+      <LevelBars active={phase.kind === 'listening'} bars={7} height={14} />
+      {phase.kind === 'listening' ? 'Listening…' : 'Transcribing…'}
     </div>
   )
 }
