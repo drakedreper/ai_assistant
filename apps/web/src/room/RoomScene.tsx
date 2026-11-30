@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { RoomMode } from '../state/store'
 import { isNightNow, useStore } from '../state/store'
 import { AvatarCharacter, useAvatarEnabled } from './vrm/LazyCharacter'
-import { DIORAMA_VIEW, clampToLimits, dioramaNeeds, frameDistance, frameRate, orbitPosition, roomNeeds, type RoomLayout } from './glb/roomLayout'
+import { DIORAMA_VIEW, clampToLimits, dioramaNeeds, frameDistance, frameRate, orbitPosition, roomFov, roomNeeds, type RoomLayout } from './glb/roomLayout'
 import { useRoomModelUrl } from './glb/roomSource'
 import { DT_MAX, IS_STATIC, PAL, ROOM, prefersReducedMotion } from './constants'
 import { Bed, Bookshelf, Cushion, Desk, FairyLights, FloorLamp, Pinboard, Plant, Rug, SideTable, WallCalendar } from './Furniture'
@@ -52,7 +52,7 @@ function CameraRig({ mode, room }: { mode: RoomMode; room: RoomLayout | undefine
     const aspect = size.width / Math.max(1, size.height)
     // half extents the picture needs (diorama: tuned by eye); narrow panels crop a little instead of shrinking her
     const { needH, needW } = room ? roomNeeds(mode, aspect) : dioramaNeeds(mode, aspect)
-    const fov = room?.fov ?? FOV
+    const fov = room?.fov !== undefined ? roomFov(room.fov, mode, aspect) : FOV
     if (cam.fov !== fov) {
       cam.fov = fov
       cam.updateProjectionMatrix()
