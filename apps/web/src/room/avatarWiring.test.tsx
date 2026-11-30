@@ -24,7 +24,7 @@ afterEach(() => useStore.setState({ data: null }))
 
 describe('the Room draws her through the lazy avatar', () => {
   it('RoomScene renders <AvatarCharacter>, never the bare diorama <Character>', () => {
-    expect(roomScene).toMatch(/import \{ AvatarCharacter \} from '\.\/vrm\/LazyCharacter'/)
+    expect(roomScene).toMatch(/import \{ AvatarCharacter(, useAvatarEnabled)? \} from '\.\/vrm\/LazyCharacter'/)
     expect(roomScene).toMatch(/<AvatarCharacter\s/)
     expect(roomScene).not.toMatch(/<Character\s/)
   })

@@ -1,9 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react'
+import { Component, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import * as THREE from 'three'
 import type { RoomMode } from '../state/store'
 import { isNightNow, useStore } from '../state/store'
-import { AvatarCharacter } from './vrm/LazyCharacter'
+import { AvatarCharacter, useAvatarEnabled } from './vrm/LazyCharacter'
+import { DIORAMA_VIEW, dioramaNeeds, frameDistance, frameRate, orbitPosition, roomNeeds, type RoomLayout } from './glb/roomLayout'
+import { useRoomModelUrl } from './glb/roomSource'
 import { DT_MAX, IS_STATIC, PAL, ROOM, prefersReducedMotion } from './constants'
 import { Bed, Bookshelf, Cushion, Desk, FairyLights, FloorLamp, Pinboard, Plant, Rug, SideTable, WallCalendar } from './Furniture'
 import { AtmoContext, Box, type Atmosphere } from './primitives'
@@ -14,8 +16,24 @@ import { WindowView } from './WindowView'
 const FOV = 30
 const TARGET = new THREE.Vector3(0.0, 0.98, -0.1)
 
+/** The room model (GLB from the content folder) is its own chunk: three's GLTFLoader is fetched only when a room exists. */
+const LivingRoom = lazy(() => import('./glb/LivingRoom'))
+
+class RoomBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+  override componentDidCatch(): void {
+    this.props.onError()
+  }
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
 /** Camera distance so the whole diorama fits whatever shape the panel is, plus gentle pointer parallax. */
-function CameraRig({ mode }: { mode: RoomMode }) {
+function CameraRig({ mode, room }: { mode: RoomMode; room: RoomLayout | undefined }) {
   const camera = useThree((s) => s.camera)
   const size = useThree((s) => s.size)
   const reduced = useMemo(() => prefersReducedMotion(), [])
@@ -32,19 +50,18 @@ function CameraRig({ mode }: { mode: RoomMode }) {
   useFrame((st, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     const aspect = size.width / Math.max(1, size.height)
-    const tanH = Math.tan((FOV * Math.PI) / 360)
-    // half extents the diorama needs on screen (tuned by eye); narrow panels crop a little instead of shrinking her
-    const wide = aspect > 1.45
-    const needH = mode === 'mini' ? 2.2 : mode !== 'full' && wide ? 2.18 : 2.3
-    const needW = mode === 'mini' ? 2.7 : aspect < 1 ? 2.5 : 2.85
-    const d = Math.max(needH / tanH, needW / (aspect * tanH))
+    // half extents the picture needs (diorama: tuned by eye); narrow panels crop a little instead of shrinking her
+    const { needH, needW } = room ? roomNeeds(mode, aspect) : dioramaNeeds(mode, aspect)
+    const d = frameDistance(needH, needW, aspect, FOV)
+    const target = room ? room.target : ([TARGET.x, TARGET.y, TARGET.z] as const)
+    const base = room?.view ?? DIORAMA_VIEW
     par.current.x = THREE.MathUtils.damp(par.current.x, reduced ? 0 : st.pointer.x, 2.5, dt)
     par.current.y = THREE.MathUtils.damp(par.current.y, reduced ? 0 : st.pointer.y, 2.5, dt)
-    const az = 0.56 + par.current.x * 0.07
-    const el = 0.4 + par.current.y * 0.03
-    const ce = Math.cos(el)
-    cam.position.set(TARGET.x + d * Math.sin(az) * ce, TARGET.y + d * Math.sin(el), TARGET.z + d * Math.cos(az) * ce)
-    cam.lookAt(TARGET)
+    const az = base.az + par.current.x * 0.07
+    const el = base.el + par.current.y * 0.03
+    const p = orbitPosition([target[0], target[1], target[2]], d, az, el)
+    cam.position.set(p[0], p[1], p[2])
+    cam.lookAt(target[0], target[1], target[2])
   })
   return null
 }
@@ -57,7 +74,7 @@ const cSun = new THREE.Color('#fff0d6')
 const cMoon = new THREE.Color('#9db4ff')
 
 /** Day/night and sleep dimming, smoothed. Writes the shared Atmosphere other props read. */
-function Lighting({ atmo }: { atmo: MutableRefObject<Atmosphere> }) {
+function Lighting({ atmo, extent = 3.6 }: { atmo: MutableRefObject<Atmosphere>; extent?: number }) {
   const hemi = useRef<THREE.HemisphereLight>(null)
   const sun = useRef<THREE.DirectionalLight>(null)
   const fill = useRef<THREE.DirectionalLight>(null)
@@ -92,10 +109,10 @@ function Lighting({ atmo }: { atmo: MutableRefObject<Atmosphere> }) {
         intensity={2}
         castShadow
         shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-3.6}
-        shadow-camera-right={3.6}
-        shadow-camera-top={3.6}
-        shadow-camera-bottom={-3.6}
+        shadow-camera-left={-extent}
+        shadow-camera-right={extent}
+        shadow-camera-top={extent}
+        shadow-camera-bottom={-extent}
         shadow-camera-near={1}
         shadow-camera-far={14}
         shadow-bias={-0.0006}
@@ -169,6 +186,26 @@ function Shell() {
   )
 }
 
+function Diorama({ night, cond, working }: { night: boolean; cond: ReturnType<typeof useWeather>; working: boolean }) {
+  return (
+    <>
+      <Shell />
+      <WindowView night={night} cond={cond} />
+      <Rug />
+      <Bookshelf />
+      <Desk working={working} />
+      <Bed />
+      <SideTable />
+      <WallCalendar />
+      <Pinboard />
+      <Plant />
+      <FloorLamp />
+      <Cushion />
+      <FairyLights />
+    </>
+  )
+}
+
 export function RoomScene({ mode }: { mode: RoomMode }) {
   const atmoRef = useRef<Atmosphere>({ night: 0, dim: 0, t: 0 })
   const night = useIsNight()
@@ -178,7 +215,17 @@ export function RoomScene({ mode }: { mode: RoomMode }) {
   const intensity = useStore((s) => s.emotionIntensity)
   const lookAt = useStore((s) => s.lookAt)
   const speaking = state === 'speaking'
-  const fps = IS_STATIC ? 20 : mode === 'mini' ? 24 : 30
+  const fps = frameRate(mode, IS_STATIC)
+
+  // The room model: only while voice (the content route) is on and the manifest lists a room that loads and looks like one.
+  const enabled = useAvatarEnabled()
+  const roomUrl = useRoomModelUrl(enabled)
+  const [room, setRoom] = useState<{ url: string; layout: RoomLayout } | undefined>()
+  const [failedUrl, setFailedUrl] = useState<string | undefined>()
+  const usable = roomUrl !== undefined && failedUrl !== roomUrl
+  const layout = usable && room?.url === roomUrl ? room.layout : undefined
+  const onReady = useCallback((l: RoomLayout) => setRoom({ url: roomUrl ?? '', layout: l }), [roomUrl])
+  const onFail = useCallback(() => setFailedUrl(roomUrl), [roomUrl])
 
   // start the atmosphere at the right value so there is no fade on mount
   useMemo(() => {
@@ -190,21 +237,17 @@ export function RoomScene({ mode }: { mode: RoomMode }) {
   return (
     <AtmoContext.Provider value={atmoRef}>
       <Ticker fps={fps} />
-      <CameraRig mode={mode} />
-      <Lighting atmo={atmoRef} />
-      <Shell />
-      <WindowView night={night} cond={cond} />
-      <Rug />
-      <Bookshelf />
-      <Desk working={state === 'working'} />
-      <Bed />
-      <SideTable />
-      <WallCalendar />
-      <Pinboard />
-      <Plant />
-      <FloorLamp />
-      <Cushion />
-      <FairyLights />
+      <CameraRig mode={mode} room={layout} />
+      <Lighting atmo={atmoRef} extent={layout?.shadowExtent} />
+      {/* The room model, once loaded; the procedural diorama until then and whenever there is no room model. */}
+      {usable && (
+        <RoomBoundary key={roomUrl} onError={onFail}>
+          <Suspense fallback={null}>
+            <LivingRoom url={roomUrl} onReady={onReady} onFail={onFail} />
+          </Suspense>
+        </RoomBoundary>
+      )}
+      {!layout && <Diorama night={night} cond={cond} working={state === 'working'} />}
       {/* The VRM avatar while voice is on and the content folder has a .vrm; the diorama figure otherwise (LazyCharacter). */}
       <AvatarCharacter state={state} emotion={emotion} intensity={intensity} speaking={speaking} lookAt={lookAt} />
     </AtmoContext.Provider>
