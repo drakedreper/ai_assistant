@@ -1,15 +1,31 @@
-import type { DaemonFeature, FeatureDeps } from '../features'
+import { VoiceRoutes, VoiceSettingsPatch, type Persona, type VoiceSettings, type VoiceState, type VoiceStatus } from '@ai-assistant/shared'
+import type { DaemonFeature, FeatureDeps, FeatureSocket } from '../features'
 import { loopbackUrl } from '../net/loopback'
+import type { StageHub } from '../stage/hub'
+import { TicketStore } from '../terminal/tickets'
 import type { VoiceConfig } from './config'
+import { startVoiceSession, VOICE_CLOSE, type Utterance, type VoiceSession } from './session'
 import type { SttProvider } from './stt'
+import { ZonosTtsProvider } from './zonos'
 
 /**
- * The voice feature (plan phase 4): WAVE 0 NO-OP. It is wired into every lifecycle point of the daemon (app.ts builds it
- * with the other features and calls everything below), but it does nothing yet and is OFF by default. The phase 4
- * builder fills it in HERE: its routes (VoiceRoutes) through registerRoutes, the /ws/voice door through sockets() (a
- * session socket; the ticket check in the first frame is the feature's own), its Snapshot.voice and Settings.voice
- * fragments, and start/stop of its model-server health checks.
+ * The voice feature (plan phase 4), OFF by default (MIRA_VOICE=1 or the Settings switch turns it on):
+ *
+ *   PUT  /api/settings/voice   (whenOn)   the switch and providers; persisted in kv `settings.voice`
+ *   GET  /api/voice            (whenOn)   VoiceStatus: state and the health of the local servers
+ *   POST /api/voice/ticket     (whenOn)   a single-use ticket (30 s, bound to the asking session) for /ws/voice
+ *   /ws/voice                  (whenOn)   the browser's voice door (session cookie at the upgrade, then the ticket in the
+ *                                         first frame; src/voice/session.ts): mic audio up, and a mira-stage/1 session
+ *                                         with engine 'web' that the stage hub's voice slot speaks through
+ *   speech                                while on, the hub's sentences are spoken by ZONOS3 (VOICE_TTS_URL, loopback only)
+ *                                         instead of the fake voice; off, the hub is exactly as before
+ *
+ * app.ts hands the stage hub over once it exists (attachStage). Without it the mic half still works and the stage half is
+ * dropped (no slot).
+ * Nothing here stores or logs audio, transcripts or spoken text.
  */
+
+export const VOICE_KV = { settings: 'settings.voice' } as const
 
 /** What tests (and later the real engines) may set. Everything is optional; nothing happens unless the feature is on. */
 export interface VoiceFeatureOptions {
@@ -24,12 +40,24 @@ export interface VoiceFeatureOptions {
   sttUrl?: string
   /** Replace the speech-to-text provider. */
   stt?: SttProvider
+  /** A closed listening window with audio (the speech-to-text builder wires this to the provider and the lane). */
+  onUtterance?: (u: Utterance) => Promise<void>
+  /** Socket timing (tests). */
+  socket?: { authTimeoutMs?: number; heartbeatMs?: number; maxBufferedBytes?: number; textPerSec?: number; maxListenMs?: number }
+  /** Ticket lifetime (tests). Default 30 s. */
+  ticketTtlMs?: number
 }
 
 export interface VoiceFeature extends DaemonFeature {
   readonly id: 'voice'
   /** The effective configuration (config.voice with the options applied). */
   readonly config: VoiceConfig
+  /** Hand over the stage hub (app.ts, right after the stage feature is built). Optional so test doubles may omit it. */
+  attachStage?(hub: StageHub): void
+  /** The ZONOS3 provider when a TTS address is configured (tests, health). */
+  readonly tts?: ZonosTtsProvider
+  /** The open browser sessions (tests). */
+  sessions?(): VoiceSession[]
 }
 
 /** An override address must pass the same SSRF boundary as the environment's (the message names the option, never the value). */
@@ -40,6 +68,8 @@ function loopbackOverride(name: 'ttsUrl' | 'sttUrl', raw: string | undefined, co
   return r.url
 }
 
+const SOCKET_MAX_PAYLOAD = 64 * 1024
+
 export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions = {}): VoiceFeature {
   const ttsUrl = loopbackOverride('ttsUrl', opts.ttsUrl, deps.config.containerMode)
   const sttUrl = loopbackOverride('sttUrl', opts.sttUrl, deps.config.containerMode)
@@ -49,11 +79,156 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
     ...(ttsUrl ? { ttsUrl } : {}),
     ...(sttUrl ? { sttUrl } : {}),
   }
+  const { store, log, security } = deps
+  let hub: StageHub | undefined
+  const open = new Set<{ ws: import('ws').WebSocket; session: VoiceSession }>()
+  let voiceState: VoiceState = 'idle'
+  let holder: VoiceSession | undefined
+  let holderEntry: { ws: import('ws').WebSocket; session: VoiceSession } | undefined
+  const tickets = new TicketStore({ ttlMs: opts.ticketTtlMs ?? 30_000, now: deps.clock, maxPending: 16 })
+
+  const zonos = config.ttsUrl
+    ? new ZonosTtsProvider({
+        baseUrl: config.ttsUrl,
+        containerMode: deps.config.containerMode,
+        timeoutMs: config.requestTimeoutMs,
+        now: deps.now,
+        voice: () => store.kvGet<Persona>('settings.persona')?.voice?.zonosVoice,
+      })
+    : undefined
+
+  const stored = (): Partial<VoiceSettings> => {
+    const v = store.kvGet<Partial<VoiceSettings>>(VOICE_KV.settings)
+    return v && typeof v === 'object' ? v : {}
+  }
+  const enabled = (): boolean => {
+    const v = stored().enabled
+    return typeof v === 'boolean' ? v : config.defaultOn
+  }
+  const settings = (): VoiceSettings => {
+    const s = stored()
+    return { enabled: enabled(), tts: s.tts ?? 'zonos', stt: s.stt ?? 'whisper' }
+  }
+  /** ZONOS3 speaks only while voice is on, ZONOS3 is the chosen provider and an address is configured. */
+  const activeTts = (): ZonosTtsProvider | undefined => (zonos && enabled() && settings().tts === 'zonos' ? zonos : undefined)
+
+  const closeAll = (code: number, reason: string): void => {
+    for (const o of [...open]) o.session.close(code, reason)
+  }
+
+  const status = (): VoiceStatus => {
+    const on = enabled()
+    const s = settings()
+    const ttsHealth = !on || s.tts === 'off' ? { state: 'off' as const } : zonos ? zonos.cachedHealth() : { state: 'off' as const, detail: 'No speech server is configured (VOICE_TTS_URL).' }
+    const sttHealth = !on || s.stt === 'off' || (!config.sttUrl && !opts.stt) ? { state: 'off' as const } : { state: 'starting' as const }
+    return { enabled: on, state: on ? voiceState : 'off', tts: { provider: s.tts, ...ttsHealth }, stt: { provider: s.stt, ...sttHealth } }
+  }
+
+  const setState = (s: VoiceState): void => {
+    if (s === voiceState) return
+    voiceState = s
+    deps.bus.publish({ type: 'voice.state', state: s })
+  }
+
+  const socket: FeatureSocket = {
+    path: VoiceRoutes.voiceWs,
+    auth: 'session',
+    maxPayload: SOCKET_MAX_PAYLOAD,
+    maxClients: 2,
+    onConnection(ws, info) {
+      const entry = { ws, session: undefined as unknown as VoiceSession }
+      // the callbacks below run after the ticket, long after this assignment
+      const session: VoiceSession = startVoiceSession(ws, info, {
+        tickets,
+        log,
+        attachStage: (transport) => {
+          // ONE listener: a second window that authenticates while the first holds the voice is refused
+          if (holder && holder !== session && open.has(holderEntry!)) return { ok: false, code: 'voice_busy', message: 'Voice is already open in another window.' }
+          holder = session
+          holderEntry = entry
+          if (!hub) return { ok: true, stage: false }
+          const may = hub.canAcceptWebVoice()
+          if (!may.ok && may.code === 'voice_busy') return may
+          if (!may.ok) return { ok: true, stage: false }
+          hub.acceptWebVoice(transport)
+          return { ok: true, stage: true }
+        },
+        bargeIn: () => void hub?.bargeIn(),
+        ...(opts.onUtterance ? { onUtterance: opts.onUtterance } : {}),
+        onState: setState,
+        ...(opts.socket?.authTimeoutMs !== undefined ? { authTimeoutMs: opts.socket.authTimeoutMs } : {}),
+        ...(opts.socket?.heartbeatMs !== undefined ? { heartbeatMs: opts.socket.heartbeatMs } : {}),
+        ...(opts.socket?.maxBufferedBytes !== undefined ? { maxBufferedBytes: opts.socket.maxBufferedBytes } : {}),
+        ...(opts.socket?.textPerSec !== undefined ? { textPerSec: opts.socket.textPerSec } : {}),
+        ...(opts.socket?.maxListenMs !== undefined ? { maxListenMs: opts.socket.maxListenMs } : {}),
+      })
+      entry.session = session
+      open.add(entry)
+      ws.on('close', () => {
+        open.delete(entry)
+        if (holderEntry === entry) {
+          holder = undefined
+          holderEntry = undefined
+        }
+      })
+    },
+  }
+
   return {
     id: 'voice',
     config,
-    enabled: () => config.defaultOn,
-    start: () => undefined,
-    stop: async () => undefined,
+    ...(zonos ? { tts: zonos } : {}),
+    enabled,
+    sessions: () => [...open].map((o) => o.session),
+    attachStage(h) {
+      hub = h
+      // Asked per sentence: while voice is off (or no server is configured) the hub keeps its own provider.
+      h.setTtsSource(() => activeTts())
+    },
+    registerRoutes({ always, whenOn }) {
+      // whenOn like every voice route: while voice is off nothing of it answers (MIRA_VOICE=1 turns it on; see the README)
+      whenOn.put(VoiceRoutes.voiceSettings, async (c) => {
+        let body: unknown
+        try {
+          body = await c.req.json()
+        } catch {
+          return c.json({ error: 'bad_request', message: 'Send a JSON body' }, 400)
+        }
+        const p = VoiceSettingsPatch.safeParse(body)
+        if (!p.success) return c.json({ error: 'bad_request', message: p.error.issues[0]?.message ?? 'invalid voice settings' }, 400)
+        const was = enabled()
+        const next: VoiceSettings = { ...settings(), ...p.data }
+        store.kvSet(VOICE_KV.settings, next, deps.now().toISOString())
+        if (was && !next.enabled) {
+          closeAll(VOICE_CLOSE.off, 'voice was switched off')
+          setState('idle')
+        }
+        if (!was && next.enabled && zonos) void zonos.health()
+        deps.publishSettings()
+        return c.json(next)
+      })
+      whenOn.get(VoiceRoutes.voice, async (c) => {
+        if (zonos && settings().tts === 'zonos') await zonos.health()
+        return c.json(status())
+      })
+      whenOn.post(VoiceRoutes.voiceTicket, (c) => {
+        const token = security.parseSessionCookie(c.req.header('cookie'))
+        if (!token) return c.json({ error: 'unauthorized', message: 'Sign in required' }, 401)
+        return c.json(tickets.mint({ terminalId: 'voice', sessionKey: security.sessionKey(token) }))
+      })
+    },
+    sockets: () => [socket],
+    situation: () => (open.size > 0 ? 'Voice is on: the user can talk to you, and your replies are spoken aloud. Keep spoken replies short.' : undefined),
+    snapshotFragment: () => ({ voice: status() }),
+    // Present once voice is on or the user has set it: a fresh install's Settings are byte for byte the default ones.
+    settingsFragment: () => (enabled() || store.kvGet(VOICE_KV.settings) !== undefined ? { voice: settings() } : {}),
+    start: async () => {
+      if (enabled() && zonos) await zonos.health()
+    },
+    stop: async () => {
+      closeAll(1001, 'daemon shutting down')
+      tickets.clear()
+      hub?.setTtsSource(undefined)
+    },
   }
 }

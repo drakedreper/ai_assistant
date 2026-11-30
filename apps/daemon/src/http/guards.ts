@@ -17,9 +17,12 @@ export function classify(path: string): RouteClass {
   // route checks the one-time state itself (src/accounts/oauth.ts); only GET is served there.
   if (path === '/oauth/google/callback' || path === '/oauth/microsoft/callback') return 'exchange'
   if (path === '/api' || path.startsWith('/api/') || path === DaemonRoutes.ws) return 'browser'
-  // A plain HTTP request to a terminal socket path needs the cookie like any browser route (the real upgrade is
-  // checked in src/terminal/ws.ts, which never goes through this middleware).
-  if (path.startsWith('/ws/terminal/')) return 'browser'
+  // The engine's door answers a plain HTTP request itself (stage/routes.ts: the stage token, never the cookie).
+  if (path === DaemonRoutes.stageWs || path.startsWith(`${DaemonRoutes.stageWs}/`)) return 'static'
+  // A plain HTTP request to any other socket path (/ws/terminal/..., /ws/voice, a feature door) needs the cookie like any
+  // browser route and is never answered with the web app's files. The real upgrades are checked by their own listeners
+  // (src/terminal/ws.ts, src/featureSockets.ts), which never go through this middleware.
+  if (path.startsWith('/ws/')) return 'browser'
   return 'static'
 }
 

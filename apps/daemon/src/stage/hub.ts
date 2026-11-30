@@ -171,6 +171,14 @@ export class StageHub {
   private readonly face: FaceProvider
 
   private conn: StageConnection | undefined
+  /**
+   * The browser's voice slot (plan phase 4, /ws/voice): a mira-stage/1 session with engine 'web' that only SPEAKS. It is
+   * never sent the look (characters, scene, gaze): the web room draws her from `stage.live`. Speech goes to the engine
+   * stage when one is ready, else here.
+   */
+  private webConn: StageConnection | undefined
+  /** Where real speech comes from right now (the voice feature: ZONOS3 while voice is on), else the hub's own provider. */
+  private ttsSource: (() => TtsProvider | undefined) | undefined
   private connSeq = 0
   private rev = 0
   private readonly obs: Observed = {}
@@ -192,7 +200,7 @@ export class StageHub {
   private anchorsRev = -1
   private assetsCache: Asset[] | undefined
   /** Counters for the README's honesty and the tests: what the hub refused to do. */
-  readonly dropped = { terminalInput: 0, stageBinary: 0, invalidEvents: 0, interact: 0 }
+  readonly dropped = { terminalInput: 0, stageBinary: 0, invalidEvents: 0, interact: 0, webEvents: 0 }
   /** Token bucket for character.interact (see takeInteract). */
   private interactTokens = INTERACT_BURST
   private interactAt = Number.NEGATIVE_INFINITY
@@ -277,7 +285,10 @@ export class StageHub {
     const was = this.enabled()
     this.d.store.kvSet(STAGE_KV.enabled, on, this.d.now().toISOString())
     if (was !== on) this.audit({ action: on ? 'Turned the stage on' : 'Turned the stage off', target: 'Settings', outcome: 'auto' })
-    if (!on) this.closeConnection('disabled', 'the stage was switched off')
+    if (!on) {
+      this.closeConnection('disabled', 'the stage was switched off')
+      this.closeWebVoice('disabled', 'the stage was switched off')
+    }
     this.changed('enabled')
   }
 
@@ -396,7 +407,7 @@ export class StageHub {
       ...(this.obs.idle ? { idle: this.obs.idle } : {}),
       ...(this.obs.posture ? { posture: this.obs.posture } : {}),
       ...(this.obs.gaze ? { gaze: this.obs.gaze } : {}),
-      speaking: this.conn?.pipeline?.isSpeaking() ?? false,
+      speaking: (this.conn?.pipeline?.isSpeaking() ?? false) || (this.webConn?.pipeline?.isSpeaking() ?? false),
       ...(this.scenes.getScene() ? { camera: this.scenes.getScene()!.activeCameraId } : {}),
       ...(this.obs.perf ? { perf: this.obs.perf } : {}),
     }
@@ -672,9 +683,16 @@ export class StageHub {
     // She speaks only once the stage has finished loading her: `perform.speak` is acknowledged in order, so a stage that is
     // still streaming assets would answer late and the lip-sync frames would arrive behind their time. (A sentence that
     // arrives in the first moments after a connect is shown as text only.)
-    conn.pipeline = new SpeechPipeline({
-      sink: conn.session,
-      tts: this.tts,
+    conn.pipeline = this.makePipeline(conn.session)
+    this.publishLive(true)
+  }
+
+  /** The speech pipeline of one connection. Its TTS is looked up per sentence, so switching voice on applies at once. */
+  private makePipeline(session: StageSession): SpeechPipeline {
+    const tts: TtsProvider = { synthesize: (req) => (this.currentTts() ?? this.tts).synthesize(req) }
+    return new SpeechPipeline({
+      sink: session,
+      tts,
       face: this.face,
       voice: () => this.assistant()?.voice ?? { provider: 'kokoro', voiceId: 'default', speed: 1, pitchSemitones: 0 },
       clock: this.clock,
@@ -684,7 +702,135 @@ export class StageHub {
         if (e.type === 'failed') this.d.log.warn('speech failed', { reason: e.reason.slice(0, 120) })
       },
     })
+  }
+
+  private currentTts(): TtsProvider | undefined {
+    try {
+      return this.ttsSource?.()
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Plug in the real text-to-speech (the voice feature: ZONOS3 while voice is on). The function is asked per sentence;
+   * undefined means the hub's own provider (the fake by default). Pass undefined to unplug.
+   */
+  setTtsSource(source: (() => TtsProvider | undefined) | undefined): void {
+    this.ttsSource = source
+  }
+
+  // ------------------------------------------------------------------------------ the browser's voice slot
+
+  /** The browser's voice connection (/ws/voice), if any. */
+  webVoice(): ConnectionInfo | undefined {
+    return this.webConn?.info()
+  }
+
+  /** The pipeline speech goes to now: the ready engine stage first, else the browser's voice slot. */
+  speechPipeline(): SpeechPipeline | undefined {
+    if (this.conn?.ready && this.conn.pipeline) return this.conn.pipeline
+    if (this.webConn?.ready && this.webConn.pipeline) return this.webConn.pipeline
+    return undefined
+  }
+
+  /** May a browser voice connection be accepted now? One at a time, and only while the stage is on. */
+  canAcceptWebVoice(): { ok: true } | { ok: false; code: 'stage_disabled' | 'voice_busy'; message: string } {
+    if (!this.enabled()) return { ok: false, code: 'stage_disabled', message: 'The stage is switched off. Turn it on in Settings, Stage.' }
+    if (this.webConn && this.webConn.session.state !== 'closed') return { ok: false, code: 'voice_busy', message: 'Voice is already open in another window.' }
+    return { ok: true }
+  }
+
+  /**
+   * Wrap the browser's (already authenticated) voice transport in a StageSession. It must say hello as engine 'web'; any
+   * other engine is refused (an engine has its own door, /ws/stage, with its own token). It only speaks: no look is sent.
+   */
+  acceptWebVoice(transport: StageTransport & { terminate?(): void }): StageConnection {
+    if (this.webConn && this.webConn.session.state !== 'closed') this.closeWebVoice('replaced', 'replaced by a newer connection')
+    const session = createStageSession({
+      transport,
+      clock: this.clock,
+      timers: this.timers,
+      newId: this.ids,
+      autoResume: false,
+      helloTimeoutMs: this.d.config.stage.helloTimeoutMs,
+      maxTextBytes: this.d.config.stage.maxMessageBytes,
+    })
+    const conn = new StageConnection(this.d.newId('stv'), session, transport)
+    this.webConn = conn
+    session.onClose(() => this.onWebVoiceClosed(conn))
+    session.onEvent((ev) => this.onWebVoiceEvent(conn, ev))
+    session.onProtocolError(() => void this.dropped.invalidEvents++)
+    session.ready().then(
+      (caps) => {
+        if (this.webConn !== conn || session.state !== 'ready') return
+        if (caps.engine !== 'web') {
+          conn.cause = 'refused'
+          session.close('only the web room may use the voice door')
+          return
+        }
+        conn.capabilities = caps
+        conn.engine = caps.engine
+        conn.since = this.nowIso()
+        void this.readyWebVoice(conn)
+      },
+      () => undefined,
+    )
+    return conn
+  }
+
+  /**
+   * The web room is told which character speaks (her `character.load`, nothing else: no scene, no look) so `perform.speak`
+   * names a character it knows; then she can speak there. A refused load is logged, and she still speaks (the room may
+   * draw her from stage.live alone).
+   */
+  private async readyWebVoice(conn: StageConnection): Promise<void> {
+    const a = this.assistant()
+    const load = a ? this.characters.loadCommand(a.id) : undefined
+    if (load?.ok) {
+      const r = await conn.session.send(load.value, { ack: true }).catch(() => ({ ok: false, reason: 'not sent' }))
+      if (!r.ok) this.d.log.warn('the web room refused the character', { reason: (r.reason ?? 'unknown').slice(0, 120) })
+    }
+    if (this.webConn !== conn || conn.session.state !== 'ready') return
+    conn.pipeline = this.makePipeline(conn.session)
+    conn.ready = true // ready = she can speak here
+    this.d.log.info('web voice connected')
     this.publishLive(true)
+  }
+
+  /** Close the browser's voice connection. */
+  closeWebVoice(cause: DisconnectCause, reason: string): boolean {
+    const c = this.webConn
+    if (!c) return false
+    c.cause = cause
+    c.session.close(reason)
+    return true
+  }
+
+  private onWebVoiceClosed(conn: StageConnection): void {
+    conn.pipeline?.cancel().catch(() => undefined)
+    if (this.webConn === conn) this.webConn = undefined
+    if (conn.ready) this.d.log.info('web voice disconnected', { cause: conn.cause })
+    this.publishLive(true)
+  }
+
+  /** The web room reports only its speech; everything else it might send is counted and ignored. */
+  private onWebVoiceEvent(conn: StageConnection, ev: StageEvent): void {
+    if (this.webConn !== conn) return
+    try {
+      if (ev.type !== 'speak.started' && ev.type !== 'speak.ended') {
+        this.dropped.webEvents++
+        return
+      }
+      conn.pipeline?.handleStageEvent(ev)
+      // Only the slot that speaks right now moves her behaviour (an engine stage may be speaking instead).
+      if (this.speechPipeline() !== conn.pipeline) return
+      if (ev.type === 'speak.started') this.behavior?.onSpeechStarted()
+      else this.behavior?.onSpeechEnded(ev.interrupted)
+      this.publishLive()
+    } catch (err) {
+      this.d.log.warn('web voice event handler failed', { error: err instanceof Error ? err.message : 'unknown' })
+    }
   }
 
   /** Everything a fresh stage needs, from the authoritative services (not from the mirror). */
@@ -907,19 +1053,21 @@ export class StageHub {
     }
   }
 
-  /** Queue a sentence for the stage (TTS, audio frames and face frames). Nothing happens without a ready stage. */
+  /**
+   * Queue a sentence for the stage (TTS, audio frames and face frames): the ready engine stage, else the browser's voice
+   * slot. Nothing happens without either.
+   */
   speak(text: string, emotion: Emotion): boolean {
-    const conn = this.conn
-    if (!this.enabled() || !conn?.ready || !conn.pipeline) return false
+    const pipeline = this.speechPipeline()
+    if (!this.enabled() || !pipeline) return false
     if (this.behavior && !this.behavior.requestUtterance({ kind: 'reply' }, { commit: false }).allowed) return false
-    return conn.pipeline.enqueue({ text, emotion }).ok
+    return pipeline.enqueue({ text, emotion }).ok
   }
 
-  /** Stop talking now (a new message, the interrupt button). */
+  /** Stop talking now (a new message, the interrupt button, the user speaking): on the engine stage and in the browser. */
   async bargeIn(): Promise<void> {
-    const p = this.conn?.pipeline
-    if (!p || p.pendingCount() === 0) return
-    await p.cancel().catch(() => undefined)
+    const all = [this.conn?.pipeline, this.webConn?.pipeline].filter((p): p is SpeechPipeline => !!p && p.pendingCount() > 0)
+    await Promise.all(all.map((p) => p.cancel().catch(() => undefined)))
   }
 
   // ----------------------------------------------------------------------------------------- the loop
@@ -933,7 +1081,7 @@ export class StageHub {
 
   private activity(): 'idle' | 'conversation' | 'reviewing' | 'working' {
     const now = this.d.clock()
-    if (this.chatActive || this.conn?.pipeline?.isSpeaking() || now - this.lastChatAt < CONVERSATION_MS) return 'conversation'
+    if (this.chatActive || this.conn?.pipeline?.isSpeaking() || this.webConn?.pipeline?.isSpeaking() || now - this.lastChatAt < CONVERSATION_MS) return 'conversation'
     if (this.pendingApprovals > 0) return 'reviewing'
     if (this.sessionLoad.running > 0 && this.scenes.getConstruct('construct.sessions')) return 'working'
     return 'idle'
@@ -996,6 +1144,7 @@ export class StageHub {
       /* the database may already be closing */
     }
     this.closeConnection('daemon', 'the daemon is stopping')
+    this.closeWebVoice('daemon', 'the daemon is stopping')
     this.stopped = true
     await Promise.race([this.flush(), new Promise((r) => setTimeout(r, 500).unref?.())])
   }
