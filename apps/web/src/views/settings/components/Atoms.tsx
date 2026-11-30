@@ -77,4 +77,4 @@ export function SettingRow({ label, hint, children, className }: { label: ReactN
 }
 
 export const INPUT_CLS =
-  'h-9 w-full rounded-lg border border-line-strong bg-sink/25 px-3 text-[13px] text-fg placeholder:text-faint transition hover:border-tint/25 focus:border-mira/60 focus:outline-none'
+  'h-9 w-full rounded-lg border border-edge bg-sink/25 px-3 text-[13px] text-fg placeholder:text-faint transition hover:border-tint/25 focus:border-mira/60 focus:outline-none'

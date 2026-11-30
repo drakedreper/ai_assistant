@@ -370,6 +370,19 @@ export function pushToTalkHandlers(live: boolean): Record<string, (e: never) => 
     onPointerUp: release,
     onPointerCancel: release,
     onLostPointerCapture: release,
+    // Keyboard: Space is handled by the window listener (installPushToTalkKey); Enter on the focused button holds too, so
+    // the button works with either key and does nothing silently (WCAG 2.1.1).
+    onKeyDown: ((e: { key: string; repeat?: boolean; preventDefault(): void }) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      if (!e.repeat) void pressTalk()
+    }) as (e: never) => void,
+    onKeyUp: ((e: { key: string; preventDefault(): void }) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      release()
+    }) as (e: never) => void,
+    onBlur: release,
     onContextMenu: ((e: PointerLike) => e.preventDefault()) as (e: never) => void,
   }
 }

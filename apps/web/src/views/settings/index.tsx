@@ -32,6 +32,20 @@ const NAV: Record<SettingsSection, { label: string; icon: LucideIcon }> = {
   memory: { label: 'Memory', icon: Brain },
 }
 
+/** "on" or "off" for the feature sections, from the real switches (this said "off" for ever while they were placeholders). */
+export function featureOnLabel(on: boolean | undefined): 'on' | 'off' {
+  return on === true ? 'on' : 'off'
+}
+
+function FeatureNavBadge({ id }: { id: 'money' | 'voice' | 'brain' | 'proactive' }): ReactNode {
+  const money = useSnap((d) => d.settings.money?.enabled)
+  const voice = useSnap((d) => d.settings.voice?.enabled)
+  const brain = useSnap((d) => d.settings.brain?.enabled)
+  const jobs = useSnap((d) => d.settings.jobs?.enabled)
+  const label = featureOnLabel({ money, voice, brain, proactive: jobs }[id])
+  return <span className={cn('text-[11px]', label === 'on' ? 'font-medium text-ok' : 'text-faint')}>{label}</span>
+}
+
 function NavBadge({ id }: { id: SettingsSection }): ReactNode {
   const claude = useSnap((d) => d.settings.claude)
   const rules = useSnap((d) => d.settings.trustRules)
@@ -62,8 +76,7 @@ function NavBadge({ id }: { id: SettingsSection }): ReactNode {
     case 'voice':
     case 'brain':
     case 'proactive':
-      // Not built yet (plan phases 3 to 6): say so in the navigation too.
-      return <span className="text-[11px] text-faint">off</span>
+      return <FeatureNavBadge id={id} />
     case 'audit':
       return <span className="text-[11px] text-faint tabular-nums">{audit}</span>
     case 'memory':

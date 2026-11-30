@@ -70,12 +70,12 @@ export function MoneyStatusBanner({
             </Button>
           )
         })}
-        <Tip text="The contract Atlas maps onto. It has read methods only, so nothing here can move money." align="end">
+        <Tip focusable text="The contract Atlas maps onto. It has read methods only, so nothing here can move money." align="end">
           <Badge tone="neutral" className="cursor-help">
             <Lock className="size-3" aria-hidden /> v{contractVersion}, read-only
           </Badge>
         </Tip>
-        <Tip text="Mira reads totals and category sums. Raw transactions stay hidden until you reveal them, and every reveal is logged." align="end">
+        <Tip focusable text="Mira reads totals and category sums. Raw transactions stay hidden until you reveal them, and every reveal is logged." align="end">
           <Badge tone="neutral" className="cursor-help">
             <EyeOff className="size-3" aria-hidden /> Mira sees aggregates only
           </Badge>

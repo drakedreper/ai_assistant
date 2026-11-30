@@ -80,7 +80,7 @@ export function MailList({ filter, onFilter, selected, onSelect }: { filter: Mai
                 <AccountMark account={m.account} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    {m.unread && <span className="size-1.5 shrink-0 rounded-full bg-comms" aria-label="Unread" />}
+                    {m.unread && <span className="size-1.5 shrink-0 rounded-full bg-comms" role="img" aria-label="Unread" />}
                     <span className={cn('truncate text-[12.5px] text-fg', m.unread ? 'font-semibold' : 'font-medium')}>{m.from}</span>
                     {m.vip && <Star className="size-3 shrink-0 fill-current text-comms" aria-label="VIP" />}
                     {m.messageCount && m.messageCount > 1 && <span className="text-[11px] text-faint tabular-nums">{m.messageCount}</span>}

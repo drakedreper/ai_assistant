@@ -229,7 +229,28 @@ describe('push-to-talk with voice off (the demo)', () => {
 
   it('the mic button is a click in the demo and a hold while live', () => {
     expect(Object.keys(pushToTalkHandlers(false))).toEqual(['onClick'])
-    expect(Object.keys(pushToTalkHandlers(true)).sort()).toEqual(['onContextMenu', 'onLostPointerCapture', 'onPointerCancel', 'onPointerDown', 'onPointerUp'])
+    expect(Object.keys(pushToTalkHandlers(true)).sort()).toEqual(['onBlur', 'onContextMenu', 'onKeyDown', 'onKeyUp', 'onLostPointerCapture', 'onPointerCancel', 'onPointerDown', 'onPointerUp'])
+  })
+
+  // WCAG 2.1.1: with voice live the focused mic button had no keyboard handler for Enter (Space worked only through the
+  // window listener), so Enter did nothing.
+  it('live: Enter on the focused button holds and releases, other keys do nothing', async () => {
+    voiceOn(true)
+    const r = rig()
+    const h = pushToTalkHandlers(true) as Record<string, (e: unknown) => void>
+    const key = (k: string, repeat = false) => ({ key: k, repeat, preventDefault: () => undefined })
+    h.onKeyDown!(key('a'))
+    await Promise.resolve()
+    expect(useStore.getState().micOn).toBe(false)
+    h.onKeyDown!(key('Enter'))
+    await vi.waitFor(() => expect(useStore.getState().micOn).toBe(true))
+    await flush()
+    expect(r.micOpen()).toBe(true)
+    h.onKeyDown!(key('Enter', true)) // key repeat is not a second press
+    h.onKeyUp!(key('Enter'))
+    await vi.waitFor(() => expect(useStore.getState().micOn).toBe(false))
+    await vi.waitFor(() => expect(r.sent).toContain('listen.stop'))
+    expect(r.sent.filter((x) => x === 'listen.start')).toHaveLength(1)
   })
 
   it('liveVoiceOn follows the Settings switch first, then the snapshot status', () => {

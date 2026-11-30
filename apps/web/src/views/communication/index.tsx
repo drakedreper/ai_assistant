@@ -89,9 +89,12 @@ export function CommunicationView() {
             <RefreshCw className={cn('size-3.5', busy && 'animate-spin')} aria-hidden /> Sync now
           </Button>
         )}
+        <span role="status" className="sr-only">
+          {busy ? 'Syncing your mail' : ''}
+        </span>
       </header>
       {comms?.accounts.some((a) => a.state === 'error') && (
-        <p className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12px] text-warn">
+        <p role="alert" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12px] text-warn">
           {comms.accounts
             .filter((a) => a.state === 'error')
             .map((a) => `${a.provider === 'google' ? 'Gmail' : 'Outlook'}: ${a.error ?? 'the last sync failed'}`)

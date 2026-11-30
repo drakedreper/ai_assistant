@@ -22,17 +22,20 @@
   --color-faint: #636c88;
   --color-tint: rgb(15 23 42 / 0.55);
   --color-sink: rgb(15 23 42 / 0.2);
+  /* The border of a form field: at least 3:1 on every surface (WCAG 1.4.11). line-strong is a divider, not an edge. */
+  --color-edge: rgb(15 23 42 / 0.5);
 
-  --color-mira: #c2255c;
-  --color-work: #0f766e;
+  /* Area and status hues, darkened so the text in them passes 4.5:1 on a 15% wash of itself over every surface. */
+  --color-mira: #b42256;
+  --color-work: #0e6d66;
   --color-brain: #6d28d9;
-  --color-life: #c2410c;
-  --color-money: #a16207;
+  --color-life: #ac3a0b;
+  --color-money: #8c5506;
   --color-world: #1d4ed8;
-  --color-comms: #0e7490;
+  --color-comms: #0d6a84;
 
-  --color-ok: #15803d;
-  --color-warn: #b45309;
+  --color-ok: #127035;
+  --color-warn: #9d4908;
   --color-bad: #b91c1c;
 
   --radius-panel: 16px;
@@ -48,9 +51,10 @@
   --color-line-strong: rgb(255 255 255 / 0.16);
   --color-fg: #e9ebf7;
   --color-muted: #9ca4c9;
-  --color-faint: #6c7499;
+  --color-faint: #7b84ae;
   --color-tint: #ffffff;
   --color-sink: #000000;
+  --color-edge: rgb(255 255 255 / 0.4);
 
   --color-mira: #ff8fb1;
   --color-work: #2dd4bf;
@@ -118,8 +122,10 @@ body {
 @keyframes caret { 0%,100% { opacity: 1 } 50% { opacity: 0 } }
 .caret::after { content: "▍"; margin-left: 1px; color: var(--color-mira); animation: caret 1s steps(1) infinite; }
 
+/* Every looping or entrance animation stops: the new parts (sync spinners, the thinking dots, the live dot) use the Tailwind
+   animate-* utilities as well as the classes above, and the state they show is also said in words. */
 @media (prefers-reduced-motion: reduce) {
-  .pulse-dot, .fade-up, .caret::after { animation: none; }
+  .pulse-dot, .fade-up, .caret::after, .animate-spin, .animate-bounce, .animate-pulse, .animate-ping { animation: none !important; }
 }
 
 /* Guest mode: private content is blurred and cannot be selected until guest mode is turned off. */
