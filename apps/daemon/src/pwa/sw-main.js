@@ -9,7 +9,7 @@ self.addEventListener('install', function (event) {
         return Promise.all(
           SW_PRECACHE.map(function (path) {
             return fetch(path, { cache: 'no-cache', credentials: 'same-origin' }).then(function (res) {
-              var kind = path === '/' ? 'network-first' : 'cache-first'
+              var kind = path === '/' ? 'network-first' : path === '/theme-init.js' ? 'network-first-script' : 'cache-first'
               if (!swMayStore(res, kind)) throw new Error('shell file not storable: ' + path)
               return cache.put(path, res)
             })
@@ -48,7 +48,7 @@ function swNetworkFirst(request) {
   return fetch(request)
     .then(function (res) {
       var key = swShellKey(request.url)
-      if (key !== null && swMayStore(res, 'network-first')) {
+      if (key !== null && swMayStore(res, key === '/' ? 'network-first' : 'network-first-script')) {
         var copy = res.clone()
         caches.open(SW_CACHE).then(function (cache) {
           return cache.put(key, copy)
@@ -58,7 +58,9 @@ function swNetworkFirst(request) {
     })
     .catch(function (err) {
       return caches.open(SW_CACHE).then(function (cache) {
-        return cache.match('/').then(function (hit) {
+        // A page load falls back to the cached "/"; the theme script only ever to its own entry (never to HTML).
+        var fallback = swShellKey(request.url) === '/theme-init.js' ? '/theme-init.js' : '/'
+        return cache.match(fallback).then(function (hit) {
           if (hit) return hit
           throw err
         })

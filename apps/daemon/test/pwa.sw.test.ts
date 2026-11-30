@@ -64,9 +64,15 @@ describe('swDecide: what the worker intercepts', () => {
   it('hashed build assets are cache-first; anything else on the origin is left alone', () => {
     expect(rules.decide(req('/assets/index-B9x_k2Qa.js'), O)).toBe('cache-first')
     expect(rules.decide(req('/assets/index-Dk3l9aZz.css'), O)).toBe('cache-first')
-    for (const path of ['/assets/model.vrm', '/assets/index-B9x_k2Qa.js?v=1', '/theme-init.js', '/icons/icon-192.png', '/', '/assets/']) {
+    for (const path of ['/assets/model.vrm', '/assets/index-B9x_k2Qa.js?v=1', '/theme-init.js?v=1', '/theme-init.json', '/icons/icon-192.png', '/', '/assets/']) {
       expect(rules.decide(req(path), O), path).toBe('bypass')
     }
+  })
+
+  it('/theme-init.js (no query) is the one unhashed shell file: loaded network-first', () => {
+    expect(rules.decide(req('/theme-init.js', { mode: 'no-cors' }), O)).toBe('network-first')
+    expect(rules.decide(req('/theme-init.js', { method: 'POST' }), O)).toBe('bypass')
+    expect(rules.decide(req('/theme-init.js', { url: 'https://evil.example/theme-init.js' }), O)).toBe('bypass')
   })
 
   it('only GET without a Range, only this origin', () => {
@@ -190,9 +196,11 @@ function runWorker(network: (url: string) => FakeRes | Error) {
   return { store, fetched, built, lifecycle, request }
 }
 
+let themeInit = 'theme v1'
 const shellNet = (url: string): FakeRes | Error => {
   const p = new URL(url).pathname
   if (p === '/') return res(INDEX, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' })
+  if (p === '/theme-init.js') return res(themeInit, { 'content-type': 'text/javascript', 'cache-control': 'no-cache' })
   if (p.startsWith('/assets/')) return res(`asset ${p}`, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' })
   if (p.startsWith('/api/')) return res('{"secret":"api"}', { 'content-type': 'application/json', 'cache-control': 'no-store' })
   return res('other', { 'content-type': 'text/plain', 'cache-control': 'no-cache' })
@@ -205,7 +213,7 @@ describe('the generated worker', () => {
     await w.lifecycle('install')
     expect([...w.store.keys()]).toEqual([w.built.cacheName])
     expect(w.built.cacheName).toMatch(/^athena-shell-[0-9a-f]{16}$/)
-    expect([...(w.store.get(w.built.cacheName) as Map<string, FakeRes>).keys()].sort()).toEqual(['/', '/assets/index-B9x_k2Qa.js', '/assets/index-Dk3l9aZz.css'])
+    expect([...(w.store.get(w.built.cacheName) as Map<string, FakeRes>).keys()].sort()).toEqual(['/', '/assets/index-B9x_k2Qa.js', '/assets/index-Dk3l9aZz.css', '/theme-init.js'])
   })
 
   it('a new build gets a new cache name; activate deletes every older cache', async () => {
@@ -226,13 +234,13 @@ describe('the generated worker', () => {
     // Every answer here is a storable-looking plain 200 (no no-store, no private): only the path keeps it out.
     const w = runWorker((url) => {
       const p = new URL(url).pathname
-      if (p === '/' || p.startsWith('/assets/index-')) return shellNet(url)
+      if (p === '/' || p === '/theme-init.js' || p.startsWith('/assets/index-')) return shellNet(url)
       if (p.endsWith('.json')) return res('{"private":"data"}', { 'content-type': 'application/json' })
       return res('<!doctype html><p>other page</p>', { 'content-type': 'text/html; charset=utf-8' })
     })
     await w.lifecycle('install')
-    const shell = ['/', '/assets/index-B9x_k2Qa.js', '/assets/index-Dk3l9aZz.css']
-    for (const path of ['/settings', '/communication', '/data.json', '/theme-init.js', '/icons/icon-192.png', '/assets/model.vrm', '/assets/x.json']) {
+    const shell = ['/', '/assets/index-B9x_k2Qa.js', '/assets/index-Dk3l9aZz.css', '/theme-init.js']
+    for (const path of ['/settings', '/communication', '/data.json', '/theme-init.json', '/theme-init.js?v=1', '/icons/icon-192.png', '/assets/model.vrm', '/assets/x.json']) {
       await w.request(path, 'navigate')
       await w.request(path)
       await w.request(path, 'same-origin')
@@ -240,6 +248,28 @@ describe('the generated worker', () => {
     await new Promise((r) => setTimeout(r, 0))
     expect([...(w.store.get(w.built.cacheName) as Map<string, FakeRes>).keys()].sort()).toEqual(shell)
     for (const v of (w.store.get(w.built.cacheName) as Map<string, FakeRes>).values()) expect(v.body).not.toMatch(/private|other page/)
+  })
+
+  it('/theme-init.js is stored and refreshed network-first, so a changed one reaches the user on the next online load', async () => {
+    themeInit = 'theme v1'
+    const w = runWorker(shellNet)
+    await w.lifecycle('install')
+    const cache = w.store.get(w.built.cacheName) as Map<string, FakeRes>
+    expect(cache.get('/theme-init.js')?.body).toBe('theme v1')
+    themeInit = 'theme v2'
+    const fresh = await w.request('/theme-init.js', 'no-cors')
+    expect((fresh as FakeRes).body).toBe('theme v2')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(cache.get('/theme-init.js')?.body).toBe('theme v2')
+    // Offline: the stored copy answers the script (never the cached HTML page), and a query-string request is not stored.
+    const offline = runWorker((url) => (new URL(url).pathname === '/' ? res(INDEX, { 'content-type': 'text/html' }) : new Error('offline')))
+    offline.store.set(offline.built.cacheName, new Map([['/', res(INDEX, {})], ['/theme-init.js', res('theme cached', {})]]))
+    expect(((await offline.request('/theme-init.js', 'no-cors')) as FakeRes).body).toBe('theme cached')
+    await w.request('/theme-init.js?x=1', 'no-cors')
+    expect([...cache.keys()].filter((k) => k.includes('?'))).toEqual([])
+    // An HTML answer is not kept under the script key.
+    const odd = runWorker((url) => (new URL(url).pathname === '/theme-init.js' ? res('<html>', { 'content-type': 'text/html' }) : shellNet(url)))
+    await expect(odd.lifecycle('install')).rejects.toThrow(/not storable/)
   })
 
   it('a page load with the one-time ?code= leaves no cached response whose URL contains code=', async () => {

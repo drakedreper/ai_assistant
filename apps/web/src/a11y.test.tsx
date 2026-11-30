@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Composer, MicButton } from './chat/Composer'
 import { isActivatable } from './chat/voice'
 import { Segmented, nextTabIndex, tabKeyAction } from './components/ui/Segmented'
+import { VoiceAnnouncer } from './components/VoiceAnnouncer'
 import { Rail } from './layout/Rail'
 import { useStore } from './state/store'
+import { Tip, tipNext, type TipState } from './views/money/components/Tip'
 import { MoneyStatusBanner } from './views/money/components/MockBanner'
 import { bannerModel } from './views/money/lib'
 import { MailList } from './views/communication/MailList'
@@ -262,5 +264,61 @@ describe('the mic button takes the Space shortcut, other controls keep Space', (
   })
   it('the mic button carries the marker', () => {
     expect(renderToStaticMarkup(<MicButton />)).toContain('data-ptt="true"')
+  })
+})
+
+describe('the voice live region', () => {
+  const region = (): string => /<div[^>]*data-testid="voice-announcer"[^>]*>([^<]*)<\/div>/.exec(renderToStaticMarkup(<VoiceAnnouncer />))?.[1] ?? 'MISSING'
+
+  it('is one persistent polite status node whose text follows the voice state', () => {
+    const html = renderToStaticMarkup(<VoiceAnnouncer />)
+    expect(html).toMatch(/role="status"[^>]*aria-live="polite"|aria-live="polite"[^>]*role="status"/)
+    expect(html).toContain('sr-only')
+    expect(region()).toBe('')
+    useStore.setState({ micOn: true })
+    expect(region()).toBe('Listening')
+    useStore.setState({ micOn: false, voiceLive: { state: 'transcribing' } })
+    expect(region()).toBe('Transcribing')
+    useStore.setState({ voiceLive: { state: 'idle' }, assistantState: 'speaking' })
+    expect(region()).toBe('Speaking')
+    useStore.setState({ voiceLive: { state: 'error', detail: 'The microphone is blocked.' }, assistantState: 'idle' })
+    expect(region()).toBe('The microphone is blocked.')
+    useStore.setState({ voiceLive: { state: 'idle' } })
+    expect(region()).toBe('')
+  })
+
+  it('the visible strips are not live regions of their own (no double announcement)', () => {
+    for (const f of ['chat/Composer.tsx', 'room/RoomHud.tsx']) {
+      const src = readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')
+      expect(src, f).not.toMatch(/role="(status|alert)"[^>]*data-voice-phase|data-voice-phase[^>]*role="(status|alert)"/)
+    }
+  })
+})
+
+describe('Tip (WCAG 1.4.13)', () => {
+  it('Escape dismisses it while hovered or focused, and it stays dismissed until pointer and focus have both left', () => {
+    let s: TipState = { hover: false, focus: false, dismissed: false }
+    expect(tipNext(s, 'escape').dismissed).toBe(false) // nothing showing: nothing to dismiss
+    s = tipNext(s, 'enter')
+    expect(s).toEqual({ hover: true, focus: false, dismissed: false }) // stays open while hovered
+    s = tipNext(s, 'escape')
+    expect(s.dismissed).toBe(true)
+    expect(s.hover).toBe(true) // focus is not touched
+    s = tipNext(s, 'focus')
+    s = tipNext(s, 'leave')
+    expect(s.dismissed).toBe(true) // focus is still inside
+    s = tipNext(s, 'blur')
+    expect(s.dismissed).toBe(false)
+    expect(tipNext(s, 'focus')).toEqual({ hover: false, focus: true, dismissed: false })
+  })
+
+  it('markup: shown on hover and focus, the pointer may move onto it, and Escape handling is wired', () => {
+    const html = renderToStaticMarkup(<Tip text="Why">x</Tip>)
+    expect(html).toContain('group-hover/tip:opacity-100')
+    expect(html).toContain('group-hover/tip:pointer-events-auto')
+    expect(html).toContain('role="tooltip"')
+    const src = readFileSync(new URL('./views/money/components/Tip.tsx', import.meta.url), 'utf8')
+    expect(src).toMatch(/e\.key === 'Escape'/)
+    expect(src).toMatch(/!st\.dismissed && TIP_SHOWN/)
   })
 })

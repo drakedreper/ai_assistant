@@ -1,6 +1,7 @@
 import { Info } from 'lucide-react'
 import { Suspense } from 'react'
 import { Notifications } from '../components/Notifications'
+import { VoiceAnnouncer } from '../components/VoiceAnnouncer'
 import { useStore } from '../state/store'
 import { TodayView } from '../views/today'
 import { CommandPalette } from './CommandPalette'
@@ -66,6 +67,7 @@ export function Shell() {
     <div className="flex h-full" data-guest={guest ? 'on' : undefined}>
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
+        <VoiceAnnouncer />
         <ConnectionBanner />
         <TopBar />
         <div
