@@ -5,7 +5,7 @@
 
 .DESCRIPTION
   install     Register the Task Scheduler task "Athena daemon": trigger At logon of THIS user, least privileges (no
-              "highest"), no stored password (interactive token), hidden window, restart on failure (3 times, 1 minute
+              "highest"), no stored password (interactive token), hidden window, restart on failure (backstop; the retry is in the launcher) (3 times, 1 minute
               apart), no time limit. The action is scripts\autostart-hidden.vbs, which runs scripts\autostart-run.cmd.
   uninstall   Remove that one task. Nothing else.
   status      Say whether the task exists and whether the daemon answers on 127.0.0.1 (GET /api/auth/state, a public route).
@@ -108,7 +108,7 @@ switch ($Action) {
     Register-ScheduledTask -TaskName $TaskName -Xml $xml -Force | Out-Null
     Write-Output "Registered the task '$TaskName' for $(Get-CurrentUser): it starts the daemon at your next logon."
     Write-Output 'Start it now with: schtasks /Run /TN "Athena daemon"   Undo with: autostart.cmd uninstall'
-    Write-Output 'If the daemon is already running (start.cmd), the task finds the port busy and gives up after 3 tries.'
+    Write-Output 'If the daemon is already running (start.cmd), the launcher finds the port busy and gives up after 3 retries.'
   }
   'uninstall' {
     if ($DryRun) { Write-Output "Would remove the task '$TaskName' (only that task)."; break }

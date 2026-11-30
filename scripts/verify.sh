@@ -78,7 +78,7 @@ for c in pwsh powershell.exe; do if command -v "$c" > /dev/null 2>&1; then AUTO_
 if [ -n "$AUTO_PS" ]; then
   AUT="$(mktemp)"
   step autostart
-  if POWERSHELL_TELEMETRY_OPTOUT=1 "$AUTO_PS" -NoProfile -ExecutionPolicy Bypass -File scripts/test-autostart.ps1 > "$AUT" 2>&1; then row autostart "PASS ($(grep -c '^PASS' "$AUT") checks)"; else row autostart "FAIL (see .verify.log)"; FAIL=1; fi
+  if POWERSHELL_TELEMETRY_OPTOUT=1 "$AUTO_PS" -NoProfile -ExecutionPolicy Bypass -File scripts/test-autostart.ps1 > "$AUT" 2>&1; then if grep -q '^SKIP' "$AUT"; then row autostart "SKIP (not Windows)"; else row autostart "PASS ($(grep -c '^PASS' "$AUT") checks)"; fi; else row autostart "FAIL (see .verify.log)"; FAIL=1; fi
   cat "$AUT" >> "$LOG"
   rm -f "$AUT"
 else

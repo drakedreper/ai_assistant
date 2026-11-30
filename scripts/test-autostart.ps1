@@ -12,6 +12,8 @@
   powershell -ExecutionPolicy Bypass -File scripts\test-autostart.ps1      (Windows PowerShell 5.1 or pwsh)
 #>
 Set-StrictMode -Version 2.0
+# Windows only (Task Scheduler, WindowsIdentity, backslash paths): elsewhere this is a skip, not a failure.
+if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) { Write-Host 'SKIP  test-autostart.ps1 (not Windows)'; exit 0 }
 $ErrorActionPreference = 'Stop'
 
 $repo = [System.IO.Path]::GetFullPath([System.IO.Path]::Combine($PSScriptRoot, '..'))
@@ -97,7 +99,8 @@ $vbsText = [System.IO.File]::ReadAllText((Join-Path $repo 'scripts\autostart-hid
 Check 'launcher: no browser' ($run -match '(?m)^set OPEN_BROWSER=0\s*$')
 Check 'launcher: own log file on' ($run -match '(?m)^set LOG_FILE=1\s*$')
 Check 'launcher: daemon start line throws the console away' ($run -match '(?m)^call pnpm --filter @ai-assistant/daemon start >nul 2>&1\s*$')
-Check 'launcher: no install, build or other redirect' (-not ($run -match 'pnpm install|web build|check-native') -and -not (($run -replace '>nul 2>&1', '') -match '>'))
+Check 'launcher: no install, build or other redirect' (-not ($run -match 'pnpm install|web build|check-native') -and -not ((($run -replace '>nul 2>&1', '') -replace '>nul', '') -match '>'))
+Check 'launcher: bounded retry loop (4 tries, stops on exit 0, delay between)' ($run -match '(?m)^if "%code%"=="0" exit /b 0\s*$' -and $run -match '(?m)^if %tries% geq 4 exit /b %code%\s*$' -and $run -match '(?m)^ping -n 61 127\.0\.0\.1 >nul\s*$' -and $run -match '(?m)^goto run\s*$')
 Check 'hidden launcher: window style 0, waits for the exit code' ($vbsText -match ', 0, True\)' -and $vbsText -match 'WScript\.Quit')
 
 # --- status reads only (a free port, so it never touches a real daemon)

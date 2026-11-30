@@ -131,13 +131,13 @@ Installing Node, pnpm, Build Tools, CUDA, whisper.cpp or models; installing Play
 
 ## Autostart at logon (opt-in)
 
-`autostart.cmd install` registers the Task Scheduler task "Athena daemon" for your Windows user only: at your logon it starts the daemon with no window, no browser and normal rights (no "highest", no stored password), and restarts it up to 3 times, one minute apart, if it fails. Run `start.cmd` once first (it installs and builds the app). `autostart.cmd status` says whether the task exists and whether the daemon answers on 127.0.0.1 (`/api/auth/state`), and which of `VOICE_TTS_URL`, `VOICE_STT_URL` and `ATLAS_HOME` are set (names only). `autostart.cmd install -DryRun` prints the task definition and registers nothing.
+`autostart.cmd install` registers the Task Scheduler task "Athena daemon" for your Windows user only: at your logon it starts the daemon with no window, no browser and normal rights (no "highest", no stored password), and, if the daemon exits with an error (a crash, a busy port), the launcher starts it again up to 3 more times, 60 seconds apart; a clean exit is not retried. The task's own restart-on-failure setting stays as a backstop for a launch failure only. Run `start.cmd` once first (it installs and builds the app). `autostart.cmd status` says whether the task exists and whether the daemon answers on 127.0.0.1 (`/api/auth/state`), and which of `VOICE_TTS_URL`, `VOICE_STT_URL` and `ATLAS_HOME` are set (names only). `autostart.cmd install -DryRun` prints the task definition and registers nothing.
 
 - Undo: `autostart.cmd uninstall` removes that one task and nothing else. Start it now without logging out: `schtasks /Run /TN "Athena daemon"`.
 - Environment: the task runs in your logon session, so it sees your user environment (the variables set with `setx` or in System Properties). A variable you set after logging in needs one sign-out and sign-in.
 - Logs and the sign-in link: the launcher (`scripts\autostart-run.cmd`) sets `LOG_FILE=1` (the daemon's own redacted log, `DATA_DIR\logs\mira.log`) and throws the console away, so the one-time sign-in link, which is only printed to the console, is never saved. Sign in with the app password. Start `start.cmd` instead and the link is printed as before.
-- If the daemon is already running (from `start.cmd`), the task finds the port busy and gives up after its 3 tries; close that window first.
-- Verified: `scripts/test-autostart.ps1` (38 checks, Windows PowerShell 5.1: the dry-run definition, the launchers, parse and ASCII; it registers nothing; `verify.sh` runs it when PowerShell exists). Not verified: a real registration, a real logon, the hidden window and the restart behaviour.
+- If the daemon is already running (from `start.cmd`), the launcher finds the port busy and gives up after its 3 retries (3 minutes); close that window first.
+- Verified: `scripts/test-autostart.ps1` (38 checks, Windows PowerShell 5.1: the dry-run definition, the launchers, parse and ASCII; it registers nothing; `verify.sh` runs it when PowerShell exists). Not verified: a real registration, a real logon, the hidden window and the retry in a real logon.
 
 ## After the run
 
