@@ -1,10 +1,17 @@
 import type { EventHandlers } from './types'
 
 /**
- * Live events of the brain domain (plan phase 5). Owned by the live-vault work: it fills these in and adds its own event
- * types here, without touching store.ts. The fields they may change live in ../slices/brain.ts.
+ * Live events of the brain domain (plan phase 5). 'brain.update' carries the vault's new status and, when it knows, the
+ * notes that changed. The status replaces `data.brain` (the Brain screen and Settings read it from there), and
+ * `brainRev` counts the updates so an open note refetches when its path is among `brainChangedPaths`.
  */
 export const brainHandlers: EventHandlers<'brain.update'> = {
-  // Not built yet: there is no live vault, so nothing changes. Phase 5 stores the status and bumps `brainRev`.
-  'brain.update': () => undefined,
+  'brain.update': (state, event) => {
+    if (!state.data) return undefined
+    return {
+      data: { ...state.data, brain: event.status },
+      brainRev: state.brainRev + 1,
+      brainChangedPaths: event.paths ?? [],
+    }
+  },
 }

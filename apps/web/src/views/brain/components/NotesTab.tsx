@@ -1,8 +1,10 @@
 import type { MemoryEntry, Proposal } from '@ai-assistant/shared'
 import { useMemo } from 'react'
 import { EmptyState } from '../../../components/ui'
+import { useVaultView } from '../lib/live'
 import { searchNotes, type VaultIndex } from '../lib/vault'
 import { useBrain } from '../ui'
+import { LiveSearchResults } from './LiveParts'
 import { NoteReader } from './NoteReader'
 import { NoteSide } from './NoteSide'
 import { SearchResults } from './SearchResults'
@@ -27,6 +29,7 @@ export function NotesTab({
   const open = useBrain((s) => s.open)
   const note = index.byPath.get(path)
   const searching = query.trim().length > 0
+  const { live } = useVaultView()
 
   const pendingPaths = useMemo(() => new Set(proposals.filter((p) => p.status === 'pending').map((p) => p.targetPath)), [proposals])
   const hits = useMemo(() => (searching ? searchNotes(index, query) : []), [index, query, searching])
@@ -39,7 +42,11 @@ export function NotesTab({
 
       <div className={searching ? 'min-h-[60dvh] min-w-0 @3xl:min-h-0 @5xl:col-span-2' : 'min-h-[60dvh] min-w-0 @3xl:min-h-0'}>
         {searching ? (
-          <SearchResults hits={hits} query={query} onClear={() => setQuery('')} onOpen={(p) => open(p)} />
+          live ? (
+            <LiveSearchResults query={query} onClear={() => setQuery('')} onOpen={(p) => open(p)} />
+          ) : (
+            <SearchResults hits={hits} query={query} onClear={() => setQuery('')} onOpen={(p) => open(p)} />
+          )
         ) : note ? (
           <NoteReader
             note={note}

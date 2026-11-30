@@ -1,6 +1,7 @@
+import type { VaultStatus } from '@ai-assistant/shared'
 import { Brain, Download, FolderOpen, GitBranch, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { api } from '../../../api'
+import { api, useApiMode } from '../../../api'
 import { NoteChip } from '../../../components/NoteChip'
 import { Badge, Button, EmptyState, Panel } from '../../../components/ui'
 import { timeAgo } from '../../../lib/format'
@@ -55,27 +56,52 @@ function LearnedList() {
   )
 }
 
-function VaultCard() {
-  const vault = useSnap((d) => d.settings.vault)
-  const notes = useSnap((d) => d.notes)
-  const now = useStore((s) => s.now)
+/** Where the numbers on the vault card come from: the live vault, or the sample notes of the mockup. */
+export interface VaultCardData {
+  /** Snapshot.brain: the live vault's status, absent when there is none. */
+  status?: VaultStatus | undefined
+  /** SettingsSnapshot.vault: the sample vault card of the mockup. */
+  sample?: { path: string; commits: number; lastCommitAt: string } | undefined
+  /** Notes in the snapshot (samples in the mockup). */
+  sampleNotes: number
+  now: Date
+  daemon: boolean
+}
+
+export function VaultCardView({ status, sample, sampleNotes, now, daemon }: VaultCardData) {
+  const live = status?.enabled === true && status.state !== 'off'
+  const path = live ? status.path : daemon ? null : (sample?.path ?? null)
+  const notes = live ? status.notes : daemon ? null : sampleNotes
+  const commits = live ? status.commits : daemon ? null : (sample?.commits ?? null)
+  const last = live ? status.lastCommitAt : daemon ? null : (sample?.lastCommitAt ?? null)
   return (
-    <Panel title="Your vault" subtitle="A folder of markdown files in a git repository" icon={FolderOpen} area="brain">
+    <Panel
+      title="Your vault"
+      subtitle={live ? 'A folder of markdown files in a git repository' : daemon ? 'No live vault yet' : 'Sample vault (mockup)'}
+      icon={FolderOpen}
+      area="brain"
+    >
       <div className="rounded-lg border border-line bg-sink/25 px-3 py-2 font-mono text-[12.5px] text-fg" data-sensitive>
-        {vault?.path ?? 'C:\\Users\\you\\Vault'}
+        {path ?? 'No folder picked'}
       </div>
+      {live && status.state === 'error' && (
+        <p role="alert" className="mt-2 text-[12px] text-bad">
+          {status.error ?? 'The vault has a problem.'}
+        </p>
+      )}
+      {!live && daemon && <p className="mt-2 text-[12px] text-muted">Her memory is not on disk yet. Pick a folder and switch the vault on in Settings, Second brain.</p>}
       <dl className="mt-3 grid grid-cols-3 gap-3">
         <div>
           <dt className="text-[11px] tracking-wide text-faint uppercase">Notes</dt>
-          <dd className="text-[16px] font-semibold text-fg tabular-nums">{notes.length}</dd>
+          <dd className="text-[16px] font-semibold text-fg tabular-nums">{notes ?? '-'}</dd>
         </div>
         <div>
           <dt className="text-[11px] tracking-wide text-faint uppercase">Commits</dt>
-          <dd className="text-[16px] font-semibold text-fg tabular-nums">{vault?.commits ?? '-'}</dd>
+          <dd className="text-[16px] font-semibold text-fg tabular-nums">{commits ?? '-'}</dd>
         </div>
         <div>
           <dt className="text-[11px] tracking-wide text-faint uppercase">Last change</dt>
-          <dd className="text-[16px] font-semibold text-fg">{vault ? timeAgo(vault.lastCommitAt, now) : '-'}</dd>
+          <dd className="text-[16px] font-semibold text-fg">{last ? timeAgo(last, now) : '-'}</dd>
         </div>
       </dl>
       <p className="mt-3 flex items-start gap-2 text-[12px] leading-snug text-muted">
@@ -85,7 +111,7 @@ function VaultCard() {
         </span>
       </p>
       <div className="mt-3">
-        <Tip focusable side="top" align="start" text="Exports the whole vault as a zip, with history. Not available in the mockup; today you can copy the folder yourself.">
+        <Tip focusable side="top" align="start" text="Exports the whole vault as a zip, with history. Not available yet; you can copy the folder yourself.">
           <Button variant="outline" disabled aria-label="Export vault (not available yet)">
             <Download className="size-3.5" aria-hidden /> Export vault
           </Button>
@@ -93,6 +119,15 @@ function VaultCard() {
       </div>
     </Panel>
   )
+}
+
+function VaultCard() {
+  const sample = useSnap((d) => d.settings.vault)
+  const status = useSnap((d) => d.brain)
+  const notes = useSnap((d) => d.notes.length)
+  const now = useStore((s) => s.now)
+  const mode = useApiMode()
+  return <VaultCardView status={status} sample={sample} sampleNotes={notes} now={now} daemon={mode === 'daemon'} />
 }
 
 function ForgetEverything() {
@@ -126,6 +161,7 @@ function ForgetEverything() {
           <p className="text-[13px] font-medium text-fg tabular-nums" data-sensitive>
             Dry run: {hits.notes.length} note{hits.notes.length === 1 ? '' : 's'} and {hits.facts.length} learned fact{hits.facts.length === 1 ? '' : 's'} mention &quot;{term.trim()}&quot;.
           </p>
+          {notes.some((n) => n.bodyTruncated) && <p className="mt-1 text-[11.5px] text-faint">Only the start of each note is searched here, so a dry run can miss a mention further down.</p>}
           {hits.notes.length > 0 && (
             <ul className="mt-2 flex flex-wrap gap-1.5" data-sensitive>
               {hits.notes.slice(0, 6).map((n) => (
@@ -149,7 +185,7 @@ function ForgetEverything() {
         </ul>
       </Callout>
       <div className="mt-3">
-        <Tip focusable side="top" align="start" text="Needs the vault daemon. Once it exists this arrives as a proposal with the full list, and you confirm it before anything is deleted.">
+        <Tip focusable side="top" align="start" text="Not available yet. When it is, it arrives as a proposal with the full list, and you confirm it before anything is deleted.">
           <Button variant="danger" disabled aria-label="Forget everything (not available yet)">
             <Trash2 className="size-3.5" aria-hidden /> Forget everything
           </Button>

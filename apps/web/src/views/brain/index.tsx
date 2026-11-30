@@ -7,6 +7,8 @@ import { GraphTab } from './components/GraphTab'
 import { MemoryTab } from './components/MemoryTab'
 import { NotesTab } from './components/NotesTab'
 import { ProposalsTab } from './components/ProposalsTab'
+import { CaptureBar, QuarantineList, VaultBannerView } from './components/LiveParts'
+import { useVaultView } from './lib/live'
 import { buildVaultIndex } from './lib/vault'
 import { useBrain, type BrainTab } from './ui'
 
@@ -33,6 +35,9 @@ export function BrainView() {
   const query = useBrain((s) => s.query)
   const setQuery = useBrain((s) => s.setQuery)
   const searchRef = useRef<HTMLInputElement>(null)
+  const { view, live, status } = useVaultView()
+  const navigate = useStore((s) => s.navigate)
+  const quarantined = useMemo(() => (live ? notes.filter((n) => n.quarantined) : []), [live, notes])
 
   const index = useMemo(() => buildVaultIndex(notes), [notes])
   const pending = useMemo(() => proposals.filter((p) => p.status === 'pending').length, [proposals])
@@ -107,6 +112,10 @@ export function BrainView() {
           )}
         </div>
       </header>
+
+      <VaultBannerView view={view} status={status} onSettings={() => navigate('settings', { tab: 'brain' })} />
+      {live && <CaptureBar />}
+      {live && <QuarantineList notes={quarantined} />}
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Segmented

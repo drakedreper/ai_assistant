@@ -74,6 +74,12 @@ function PendingCard({ p, approval, flash, busy, onDecide, now }: { p: Proposal;
             <Link2 className="size-3" aria-hidden /> Also in Needs you
           </Badge>
         )}
+        {p.source && <Badge tone={p.source === 'mail' ? 'warn' : 'neutral'}>{p.source === 'mail' ? 'From mail' : p.source === 'job' ? 'From a background job' : 'From chat'}</Badge>}
+        {p.stale && (
+          <Badge tone="warn" title="The note changed after this was written">
+            Out of date
+          </Badge>
+        )}
         <span className="text-[11px] text-faint">{timeAgo(p.createdAt, now)}</span>
       </div>
       <div>
@@ -96,13 +102,15 @@ function PendingCard({ p, approval, flash, busy, onDecide, now }: { p: Proposal;
       </div>
       <DiffViewer diff={p.diff} path={p.targetPath} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ok" size="md" disabled={busy} onClick={() => onDecide('approved')} aria-label={`Approve: ${p.title}`}>
+        <Button variant="ok" size="md" disabled={busy || p.stale === true} title={p.stale ? 'The note changed after this was written. Reject it and ask Mira to write it again.' : undefined} onClick={() => onDecide('approved')} aria-label={`Approve: ${p.title}`}>
           <Check className="size-4" aria-hidden /> Approve
         </Button>
         <Button variant="danger" size="md" disabled={busy} onClick={() => onDecide('rejected')} aria-label={`Reject: ${p.title}`}>
           <X className="size-4" aria-hidden /> Reject
         </Button>
-        <span className="ml-auto text-[11px] text-faint">Approving creates one git commit you can undo.</span>
+        <span className="ml-auto text-[11px] text-faint">
+          {p.stale ? 'The target changed since this was written, so it cannot be approved. Reject it and ask again.' : 'Approving creates one git commit you can undo.'}
+        </span>
       </div>
     </article>
   )
