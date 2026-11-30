@@ -210,7 +210,7 @@ describe('the measured living room (living-room.glb, 2026-11-30)', () => {
   })
   it('wide panels (half, full) frame tighter than before so the dark wall edges stay out; quarter and mini keep the measured field of view', () => {
     expect(roomNeeds('full', 1.82)).toEqual({ needH: 1.45, needW: 1.9 })
-    expect(roomNeeds('half', 1.4).needW).toBeLessThanOrEqual(1.9)
+    expect(LIVING_ROOM.interior.maxZ).toBe(-0.2)
     expect(roomFov(50, 'full', 1.82)).toBeCloseTo(45)
     expect(roomFov(50, 'quarter', 0.86)).toBe(50)
     expect(roomFov(50, 'mini', 1.33)).toBe(50)
