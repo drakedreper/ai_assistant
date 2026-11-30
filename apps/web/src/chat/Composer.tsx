@@ -4,20 +4,33 @@ import { cn } from '../lib/cn'
 import { useStore } from '../state/store'
 import { LevelBars } from './LevelBars'
 import { sendMessage, stopReply } from './send'
-import { toggleVoice } from './voice'
+import { liveVoiceOn, pushToTalkHandlers, talkPhase, usePushToTalkKey } from './voice'
 
 export const SUGGESTIONS = ['What needs me?', 'What is on today?', 'What do you think of my Q4 plan?']
 
-/** Push-to-talk toggle shared by every chat variant. */
+/**
+ * Push-to-talk shared by every chat variant. Voice on: HOLD it (or hold Space outside a text field) and let go to send.
+ * Voice off: a press toggles the canned-question demo.
+ */
 export function MicButton({ className, size = 'md' }: { className?: string; size?: 'sm' | 'md' }) {
   const micOn = useStore((s) => s.micOn)
+  const live = useStore(liveVoiceOn)
+  usePushToTalkKey()
   return (
     <button
       type="button"
-      onClick={toggleVoice}
+      {...pushToTalkHandlers(live)}
       aria-pressed={micOn}
-      aria-label={micOn ? 'Stop listening' : 'Talk to Mira (voice demo)'}
-      title={micOn ? 'Listening. Press again to cancel.' : 'Push to talk (demo: sends a canned question)'}
+      aria-label={live ? (micOn ? 'Listening. Release to send.' : 'Hold to talk to Mira') : micOn ? 'Stop listening' : 'Talk to Mira (voice demo)'}
+      title={
+        live
+          ? micOn
+            ? 'Listening. Let go to send.'
+            : 'Hold to talk (or hold Space while not typing). Let go to send.'
+          : micOn
+            ? 'Listening. Press again to cancel.'
+            : 'Push to talk (demo: sends a canned question)'
+      }
       className={cn(
         'grid shrink-0 cursor-pointer place-items-center rounded-lg transition',
         size === 'md' ? 'size-8' : 'size-7',
@@ -60,19 +73,36 @@ export function ActionButton({ canSend, onSend, size = 'md' }: { canSend: boolea
   )
 }
 
-/** The listening strip that replaces the text field while the mic demo is on. */
-export function ListeningStrip({ compact }: { compact?: boolean }) {
+/** The strip that replaces the text field while she listens (the key is held) and while the daemon transcribes. */
+export function ListeningStrip({ compact, phase = 'listening' }: { compact?: boolean; phase?: 'listening' | 'transcribing' }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5" role="status" aria-live="polite">
-      <LevelBars active bars={compact ? 14 : 26} height={22} className="min-w-0 flex-1 justify-center gap-[3px]" />
-      <span className="shrink-0 text-xs font-medium text-mira">Listening…</span>
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5" role="status" aria-live="polite" data-voice-phase={phase}>
+      <LevelBars active={phase === 'listening'} bars={compact ? 14 : 26} height={22} className="min-w-0 flex-1 justify-center gap-[3px]" />
+      <span className="shrink-0 text-xs font-medium text-mira">{phase === 'listening' ? 'Listening…' : 'Transcribing…'}</span>
     </div>
+  )
+}
+
+/** The voice state for the composers: held, transcribing, or the last error line. */
+function useTalkPhase() {
+  const micOn = useStore((s) => s.micOn)
+  const voiceLive = useStore((s) => s.voiceLive)
+  return talkPhase({ micOn, voiceLive })
+}
+
+/** One short line when voice failed (mic blocked, speech-to-text off, nothing heard). */
+export function VoiceErrorLine({ detail }: { detail: string }) {
+  return (
+    <p role="alert" className="px-1.5 pt-0.5 text-[11.5px] text-bad" data-voice-phase="error">
+      {detail}
+    </p>
   )
 }
 
 /** Auto-growing text field + mic + send/stop. Enter sends, Shift+Enter inserts a newline. */
 export function Composer({ compact, className }: { compact?: boolean; className?: string }) {
   const micOn = useStore((s) => s.micOn)
+  const phase = useTalkPhase()
   const [text, setText] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -97,10 +127,10 @@ export function Composer({ compact, className }: { compact?: boolean; className?
   }
 
   return (
-    <div className={cn('flex items-end gap-1 rounded-xl border border-line-strong bg-sink/25 p-1 transition focus-within:border-mira/50 focus-within:ring-1 focus-within:ring-mira/30', className)}>
+    <div className={cn('flex flex-wrap items-end gap-1 rounded-xl border border-line-strong bg-sink/25 p-1 transition focus-within:border-mira/50 focus-within:ring-1 focus-within:ring-mira/30', className)}>
       <MicButton />
-      {micOn ? (
-        <ListeningStrip compact={compact} />
+      {phase.kind === 'listening' || phase.kind === 'transcribing' ? (
+        <ListeningStrip compact={compact} phase={phase.kind} />
       ) : (
         <textarea
           ref={ref}
@@ -115,13 +145,18 @@ export function Composer({ compact, className }: { compact?: boolean; className?
         />
       )}
       <ActionButton canSend={text.trim().length > 0} onSend={submit} />
+      {phase.kind === 'error' && (
+        <div className="basis-full">
+          <VoiceErrorLine detail={phase.detail} />
+        </div>
+      )}
     </div>
   )
 }
 
 /** One-line input for the Mini dock. */
 export function MiniInput() {
-  const micOn = useStore((s) => s.micOn)
+  const phase = useTalkPhase()
   const [text, setText] = useState('')
   const submit = () => {
     const t = text.trim()
@@ -138,8 +173,8 @@ export function MiniInput() {
       }}
     >
       <MicButton size="sm" />
-      {micOn ? (
-        <ListeningStrip compact />
+      {phase.kind === 'listening' || phase.kind === 'transcribing' ? (
+        <ListeningStrip compact phase={phase.kind} />
       ) : (
         <input
           value={text}

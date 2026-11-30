@@ -1,4 +1,4 @@
-import { VoiceRoutes, VoiceSettingsPatch, type Persona, type VoiceSettings, type VoiceState, type VoiceStatus } from '@ai-assistant/shared'
+import { VoiceRoutes, VoiceSettingsPatch, type Persona, type VoiceServiceHealth, type VoiceSettings, type VoiceState, type VoiceStatus } from '@ai-assistant/shared'
 import { createContentService, registerContentRoutes } from '../content'
 import type { DaemonFeature, FeatureDeps, FeatureSocket } from '../features'
 import { loopbackUrl } from '../net/loopback'
@@ -6,7 +6,7 @@ import type { StageHub } from '../stage/hub'
 import { TicketStore } from '../terminal/tickets'
 import type { VoiceConfig } from './config'
 import { startVoiceSession, VOICE_CLOSE, type Utterance, type VoiceSession } from './session'
-import type { SttProvider } from './stt'
+import { createUtteranceHandler, SpeachesSttProvider, type SttProvider } from './stt'
 import { ZonosTtsProvider } from './zonos'
 
 /**
@@ -20,6 +20,9 @@ import { ZonosTtsProvider } from './zonos'
  *                                         with engine 'web' that the stage hub's voice slot speaks through
  *   speech                                while on, the hub's sentences are spoken by ZONOS3 (VOICE_TTS_URL, loopback only)
  *                                         instead of the fake voice; off, the hub is exactly as before
+ *   listening                             a closed push-to-talk window goes to the speaches server (VOICE_STT_URL, loopback
+ *                                         only, src/voice/stt.ts) and the transcript to the chat handed over with attachChat,
+ *                                         as a voice message. Never stored or logged here.
  *
  * app.ts hands the stage hub over once it exists (attachStage). Without it the mic half still works and the stage half is
  * dropped (no slot).
@@ -39,9 +42,12 @@ export interface VoiceFeatureOptions {
   ttsUrl?: string
   /** A fake speech-to-text server's address. Overrides config.voice.sttUrl. The same loopback rule as ttsUrl. */
   sttUrl?: string
-  /** Replace the speech-to-text provider. */
+  /** Replace the speech-to-text provider. Default: the speaches server at sttUrl (or VOICE_STT_URL), when one is set. */
   stt?: SttProvider
-  /** A closed listening window with audio (the speech-to-text builder wires this to the provider and the lane). */
+  /**
+   * Replace what happens to a closed listening window with audio. Default: the provider transcribes it and the transcript
+   * goes to the chat handed over with attachChat (src/voice/stt.ts createUtteranceHandler).
+   */
   onUtterance?: (u: Utterance) => Promise<void>
   /** Socket timing (tests). */
   socket?: { authTimeoutMs?: number; heartbeatMs?: number; maxBufferedBytes?: number; textPerSec?: number; maxListenMs?: number }
@@ -57,6 +63,14 @@ export interface VoiceFeature extends DaemonFeature {
   readonly config: VoiceConfig
   /** Hand over the stage hub (app.ts, right after the stage feature is built). Optional so test doubles may omit it. */
   attachStage?(hub: StageHub): void
+  /**
+   * Hand over the chat (app.ts, once Commands exists): `send` posts a transcript to the Secretary lane as a voice message,
+   * i.e. `(text) => commands.sendChat({ text, modality: 'voice' })`. Until then a transcript has nowhere to go and the
+   * browser is told so. Optional so test doubles may omit it.
+   */
+  attachChat?(send: (text: string) => Promise<void>): void
+  /** The speech-to-text provider when one is configured (tests, health). */
+  readonly stt?: SttProvider
   /** The ZONOS3 provider when a TTS address is configured (tests, health). */
   readonly tts?: ZonosTtsProvider
   /** The open browser sessions (tests). */
@@ -102,6 +116,22 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
       })
     : undefined
 
+  const stt: SttProvider | undefined =
+    opts.stt ??
+    (config.sttUrl
+      ? new SpeachesSttProvider({ baseUrl: config.sttUrl, containerMode: deps.config.containerMode, timeoutMs: config.requestTimeoutMs, now: deps.now })
+      : undefined)
+  let sttHealth: VoiceServiceHealth = { state: 'starting' }
+  const probeStt = async (): Promise<void> => {
+    if (!stt) return
+    try {
+      sttHealth = await stt.health()
+    } catch {
+      sttHealth = { state: 'down', detail: 'no answer from the speech-to-text server' }
+    }
+  }
+  let chat: ((text: string) => Promise<void>) | undefined
+
   const stored = (): Partial<VoiceSettings> => {
     const v = store.kvGet<Partial<VoiceSettings>>(VOICE_KV.settings)
     return v && typeof v === 'object' ? v : {}
@@ -116,6 +146,9 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
   }
   /** ZONOS3 speaks only while voice is on, ZONOS3 is the chosen provider and an address is configured. */
   const activeTts = (): ZonosTtsProvider | undefined => (zonos && enabled() && settings().tts === 'zonos' ? zonos : undefined)
+  /** Speech-to-text runs only while voice is on, Whisper is the chosen provider and one is configured. */
+  const activeStt = (): SttProvider | undefined => (stt && enabled() && settings().stt === 'whisper' ? stt : undefined)
+  const onUtterance = opts.onUtterance ?? (stt ? createUtteranceHandler({ stt: activeStt, deliver: () => chat, log }) : undefined)
 
   const closeAll = (code: number, reason: string): void => {
     for (const o of [...open]) o.session.close(code, reason)
@@ -125,8 +158,8 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
     const on = enabled()
     const s = settings()
     const ttsHealth = !on || s.tts === 'off' ? { state: 'off' as const } : zonos ? zonos.cachedHealth() : { state: 'off' as const, detail: 'No speech server is configured (VOICE_TTS_URL).' }
-    const sttHealth = !on || s.stt === 'off' || (!config.sttUrl && !opts.stt) ? { state: 'off' as const } : { state: 'starting' as const }
-    return { enabled: on, state: on ? voiceState : 'off', tts: { provider: s.tts, ...ttsHealth }, stt: { provider: s.stt, ...sttHealth } }
+    const sttNow = !on || s.stt === 'off' ? { state: 'off' as const } : stt ? sttHealth : { state: 'off' as const, detail: 'No speech-to-text server is configured (VOICE_STT_URL).' }
+    return { enabled: on, state: on ? voiceState : 'off', tts: { provider: s.tts, ...ttsHealth }, stt: { provider: s.stt, ...sttNow } }
   }
 
   const setState = (s: VoiceState): void => {
@@ -159,7 +192,7 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
           return { ok: true, stage: true }
         },
         bargeIn: () => void hub?.bargeIn(),
-        ...(opts.onUtterance ? { onUtterance: opts.onUtterance } : {}),
+        ...(onUtterance ? { onUtterance } : {}),
         onState: setState,
         ...(opts.socket?.authTimeoutMs !== undefined ? { authTimeoutMs: opts.socket.authTimeoutMs } : {}),
         ...(opts.socket?.heartbeatMs !== undefined ? { heartbeatMs: opts.socket.heartbeatMs } : {}),
@@ -183,12 +216,16 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
     id: 'voice',
     config,
     ...(zonos ? { tts: zonos } : {}),
+    ...(stt ? { stt } : {}),
     enabled,
     sessions: () => [...open].map((o) => o.session),
     attachStage(h) {
       hub = h
       // Asked per sentence: while voice is off (or no server is configured) the hub keeps its own provider.
       h.setTtsSource(() => activeTts())
+    },
+    attachChat(send) {
+      chat = send
     },
     registerRoutes({ always, whenOn }) {
       // 'always' (integrator decision, Wave 1): the switch answers while voice is off, so the owner can switch it back on
@@ -215,6 +252,8 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
       })
       whenOn.get(VoiceRoutes.voice, async (c) => {
         if (zonos && settings().tts === 'zonos') await zonos.health()
+        // speech-to-text is probed only here (Settings asks): never in the background, never DELETE /api/ps (the spike)
+        if (settings().stt === 'whisper') await probeStt()
         return c.json(status())
       })
       whenOn.post(VoiceRoutes.voiceTicket, (c) => {

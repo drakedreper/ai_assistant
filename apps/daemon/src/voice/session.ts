@@ -78,6 +78,28 @@ export interface VoiceSession {
   close(code: number, reason: string): void
 }
 
+/**
+ * What the browser is told when an utterance fails: a fixed code and line per error kind (SttError.kind from ./stt, read by
+ * shape so this file stays free of the provider). Never the error's own message, which could carry server details.
+ */
+export function utteranceError(err: unknown): { code: string; message: string } {
+  const kind = err && typeof err === 'object' && typeof (err as { kind?: unknown }).kind === 'string' ? (err as { kind: string }).kind : undefined
+  switch (kind) {
+    case 'empty':
+      return { code: 'stt_empty', message: 'I did not catch anything. Hold the key while you speak.' }
+    case 'off':
+      return { code: 'stt_unavailable', message: 'Speech-to-text is switched off or not set up.' }
+    case 'unreachable':
+      return { code: 'stt_unavailable', message: 'The speech-to-text server is not running.' }
+    case 'timeout':
+      return { code: 'stt_timeout', message: 'Speech-to-text took too long. Try again.' }
+    case 'lane':
+      return { code: 'chat_unavailable', message: 'I heard you, but the chat could not take the message.' }
+    default:
+      return { code: 'stt_failed', message: 'I could not make out what was said.' }
+  }
+}
+
 function send(ws: WebSocket, msg: VoiceDownlink): void {
   if (ws.readyState !== 1) return
   try {
@@ -222,9 +244,9 @@ export function startVoiceSession(ws: WebSocket, info: FeatureSocketInfo, deps: 
       () => {
         if (inflight === ctl) setState('idle')
       },
-      () => {
+      (err: unknown) => {
         if (inflight !== ctl || ctl.signal.aborted) return
-        send(ws, { type: 'error', code: 'stt_failed', message: 'I could not make out what was said.' })
+        send(ws, { type: 'error', ...utteranceError(err) })
         setState('idle')
       },
     )

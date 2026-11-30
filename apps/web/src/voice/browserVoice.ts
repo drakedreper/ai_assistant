@@ -1,11 +1,12 @@
 import { VoiceRoutes, VoiceTicketResponse } from '@ai-assistant/shared'
+import type { VoiceDownlink } from '@ai-assistant/shared'
 import { apiCall } from '../api/http'
 import { resetBus, setBusFace, setBusMouth, setBusSpeaking } from '../room/vrm/avatarBus'
 import { MouthSmoother, visemesFromEnergy } from '../room/vrm/visemes'
 import { createAudioOut } from './audioOut'
 import type { AudioOut } from './audioOut'
 import { createVoiceClient } from './voiceClient'
-import type { VoiceClient } from './voiceClient'
+import type { VoiceClient, VoiceClientState } from './voiceClient'
 import { WebStage } from './webStage'
 import type { StageView } from './webStage'
 
@@ -28,6 +29,10 @@ export interface BrowserVoiceOptions {
   view?: StageView
   /** Barge-in fade, ms. Default 120. */
   fadeMs?: number
+  /** Every voice control frame (ready, state, error): the push-to-talk controller (chat/voice.ts) shows them. */
+  onDownlink?: (m: VoiceDownlink) => void
+  /** The socket's own state (closed when the daemon drops it or voice is switched off). */
+  onClientState?: (s: VoiceClientState) => void
 }
 
 async function fetchTicket(): Promise<string> {
@@ -50,6 +55,8 @@ export async function startBrowserVoice(opts: BrowserVoiceOptions = {}): Promise
     fetchTicket,
     openSocket: () => new WebSocket(wsUrl()),
     onCancel: () => stage?.cancelAll(fadeMs),
+    ...(opts.onDownlink ? { onDownlink: opts.onDownlink } : {}),
+    ...(opts.onClientState ? { onState: opts.onClientState } : {}),
   })
 
   // the face loop runs only while she speaks: backend face frames (when they come) are handed to the avatar on their time

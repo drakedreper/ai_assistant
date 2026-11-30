@@ -1,0 +1,39 @@
+# Local speech-to-text for the voice feature (plan phase 4): speaches (faster-whisper) on the GPU, measured on the owner's
+# PC in spikes/voice/STT-SPIKE.md. The daemon reaches it as VOICE_STT_URL=http://127.0.0.1:8770 (src/voice/stt.ts).
+#
+#   docker compose -f docker/stt/compose.yml up -d
+#
+# Rules from the spike:
+#   - published on 127.0.0.1 only (never 0.0.0.0): the daemon's loopback rule, and nothing else on the network can reach it;
+#   - never call DELETE /api/ps/{model}: it hangs the server until a restart; WHISPER__TTL unloads the model instead;
+#   - the image is pinned by digest (0.8.3-cuda-12.6.3); the two volumes keep the downloaded model and the CUDA cache
+#     (first call about 37 s once, then about 4 s after a restart).
+# Nothing here stores audio or transcripts: the daemon sends one window per request and keeps nothing.
+name: mira-stt
+services:
+  speaches:
+    image: ghcr.io/speaches-ai/speaches@sha256:c0da392c37e76a01ba479239b43124c67baf8913ae0f491071d6ac544641dad7
+    container_name: stt-speaches
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8770:8000"
+    environment:
+      # unload an idle model after 10 minutes (instead of DELETE /api/ps)
+      WHISPER__TTL: "600"
+    volumes:
+      - speaches-hf-cache:/home/ubuntu/.cache/huggingface/hub
+      - speaches-cuda-cache:/home/ubuntu/.nv
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+# named (not prefixed by the project) so the volumes the spike filled are reused, and created when missing
+volumes:
+  speaches-hf-cache:
+    name: speaches-hf-cache
+  speaches-cuda-cache:
+    name: speaches-cuda-cache
