@@ -380,6 +380,14 @@ Voice (plan phase 4), the live vault (phase 5) and background jobs (phase 6) plu
 
 Local model servers are reached only through addresses checked by `src/net/loopback.ts`. Tests: `features*.test.ts`, `net.loopback.test.ts`.
 
+### Voice (phase 4, off by default)
+
+`MIRA_VOICE=1` or the Settings switch (`PUT /api/settings/voice`, which answers while voice is off so it can be switched back on) turns it on. `VOICE_TTS_URL` and `VOICE_STT_URL` are the local ZONOS3 and Whisper servers, loopback only. While off, `/ws/voice`, `GET /api/voice` and `POST /api/voice/ticket` answer 404 like absent routes.
+
+`/ws/voice` framing: the cookie is checked at the upgrade (no query string), then the first text frame must be `{type:'auth', ticket}` (single use, 30 s, bound to the session). After `ready`, text frames of type `auth`, `listen.start`, `listen.stop` and `cancel` are the voice uplink; every other text frame is a `mira-stage/1` stage event (the browser says `hello` with engine `web` and must succeed the one `character.load` it gets). Binary frames from the browser are 16 kHz s16 mic audio, accepted only inside a listening window (at most `VOICE_MAX_LISTEN_SEC`, `VOICE_MAX_FRAME_BYTES` per frame); binary frames from the daemon are stage audio and face frames. One listener at a time. `app.ts` hands the stage hub to voice (`attachStage`), so speech goes to the engine stage when one is ready, else to the browser's web slot.
+
+Audio and transcripts are never stored or logged.
+
 ## What is real and what is mock
 
 | Snapshot part | Source |

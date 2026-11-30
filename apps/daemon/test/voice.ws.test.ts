@@ -48,12 +48,17 @@ async function live(o: { enabled?: boolean; voice?: VoiceFeatureOptions; attach?
     log,
     voice: { enabled: o.enabled ?? true, fakeTts: fakeZonosHandler() },
     // the real voice feature, with test hooks; the helper still passes the fake server's address
-    featureFactories: { voice: (deps, opts) => createVoiceFeature(deps, { ...opts, ...voiceOpts }) },
+    // attach: false takes attachStage away, so app.ts cannot hand the voice feature a stage hub (the "no hub" cases).
+    featureFactories: {
+      voice: (deps, opts) => {
+        const f = createVoiceFeature(deps, { ...opts, ...voiceOpts })
+        return o.attach === false ? { ...f, attachStage: undefined } : f
+      },
+    },
   })
   open.push(d)
   const info = await d.daemon.start()
-  // app.ts hands the hub to the voice feature (the integrator's one line); done here by hand
-  if (o.attach !== false) d.daemon.features.voice.attachStage!(d.daemon.stage.hub)
+  // app.ts hands the stage hub to the voice feature right after the stage is built (Wave 1 wiring); not done here by hand.
   const origin = `http://127.0.0.1:${info.port}`
   const cookie = await signInOverHttp(info.port, info.code, origin)
   d.cookie = cookie
@@ -96,7 +101,7 @@ const until = async (what: string, pred: () => boolean, ms = 3000): Promise<void
 }
 
 describe('the voice door while voice is off', () => {
-  it('opens nothing: /ws/voice answers like an unknown path and every voice route, Settings included, 404s', async () => {
+  it('opens nothing: /ws/voice answers like an unknown path and every voice route but Settings 404s', async () => {
     const d = await live({ enabled: false })
     const off = await voice(d)
     const unknown = await voice(d, { path: '/ws/no-such-door' })
@@ -104,10 +109,10 @@ describe('the voice door while voice is off', () => {
     expect(unknown.refused).toBe(404)
     expect((await d.call('/api/voice')).status).toBe(404)
     expect((await d.call('/api/voice/ticket', { method: 'POST' })).status).toBe(404)
-    const nope = await d.call('/api/no-such-route', { method: 'PUT', json: { enabled: true } })
-    const put = await d.call('/api/settings/voice', { method: 'PUT', json: { enabled: true } })
-    expect(put.status).toBe(404)
-    expect(await put.text()).toBe(await nope.text())
+    // Integrator (Wave 1): the Settings switch answers while voice is off (so it can be switched back on). An empty patch
+    // is refused by the route itself (400, not the 404 of a missing route) and leaves voice off.
+    const put = await d.call('/api/settings/voice', { method: 'PUT', json: {} })
+    expect(put.status).toBe(400)
     expect(d.daemon.features.voice.enabled()).toBe(false)
     const snap = d.daemon.ctx.snapshots.build()
     expect('voice' in snap).toBe(false)
@@ -234,6 +239,15 @@ describe('one browser voice at a time, and the limits', () => {
     second.send({ type: 'auth', ticket: await ticket(d) })
     expect((await second.closed).code).toBe(4409)
     expect(second.downlink.find((m) => m.type === 'error')).toMatchObject({ code: 'voice_busy' })
+  })
+
+  it('app.ts hands the stage hub to voice: a browser stage takes the hub web voice slot and gets her character.load', async () => {
+    const d = await live()
+    const c = await ready(d)
+    const sim = startWebStage(c)
+    await until('web voice slot', () => d.daemon.stage.hub.webVoice() !== undefined)
+    await until('character.load', () => sim.names('command').includes('character.load'))
+    sim.stop()
   })
 
   it('without a stage hub the mic half still works and the stage half is dropped', async () => {

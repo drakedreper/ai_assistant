@@ -45,7 +45,7 @@ const VAULT: VaultStatus = { enabled: true, path: 'D:\\vault', state: 'ready', n
  * A feature's own Settings route answers while the feature is off, so the owner can switch it back on (integrator
  * decision, Wave 1: registerRoutes 'always' for settings only). Every other reserved route stays 404 while off.
  */
-const ALWAYS_SETTINGS_ROUTES: readonly string[] = [JobsRoutes.jobsSettings, JobsRoutes.notificationsSettings]
+const ALWAYS_SETTINGS_ROUTES: readonly string[] = [VoiceRoutes.voiceSettings, JobsRoutes.jobsSettings, JobsRoutes.notificationsSettings]
 
 function reservedRoutes(): string[] {
   const out: string[] = []
@@ -112,7 +112,8 @@ describe('features: off by default', () => {
   it('no reserved feature route is reachable: each answers exactly like a route that does not exist', async () => {
     const d = await daemon()
     const routes = reservedRoutes()
-    expect(routes.length).toBeGreaterThanOrEqual(18)
+    // 20 reserved /api routes minus the 3 Settings routes that answer while off (ALWAYS_SETTINGS_ROUTES).
+    expect(routes.length).toBeGreaterThanOrEqual(17)
     for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
       const init = method === 'GET' ? { method } : { method, json: {} }
       const nope = await d.call('/api/no-such-route-at-all', init)

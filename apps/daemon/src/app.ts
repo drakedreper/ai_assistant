@@ -433,6 +433,9 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     // mapping the stage used before). An explicit `stage.notes` override (tests) still wins.
     overrides: { notes: () => features.brain.port.graphNotes(), ...(opts.stage ?? {}) },
   })
+  // Voice (phase 4): the hub's web voice slot and ZONOS3 as the per-sentence TTS source. While voice is off the hub keeps
+  // its own provider and the /ws/voice door stays shut, so this changes nothing anyone can see.
+  features.voice.attachStage?.(stage.hub)
   const theLane: SecretaryLane = typeof opts.lane === 'function' ? opts.lane(laneCtx, {
           stageTools: stage.toolBindings(),
           memoryDigest: () => stage?.hub.memoryDigest(),

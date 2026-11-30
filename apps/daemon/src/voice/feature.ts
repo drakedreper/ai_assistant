@@ -11,7 +11,7 @@ import { ZonosTtsProvider } from './zonos'
 /**
  * The voice feature (plan phase 4), OFF by default (MIRA_VOICE=1 or the Settings switch turns it on):
  *
- *   PUT  /api/settings/voice   (whenOn)   the switch and providers; persisted in kv `settings.voice`
+ *   PUT  /api/settings/voice   (always)   the switch and providers; persisted in kv `settings.voice` (answers while off)
  *   GET  /api/voice            (whenOn)   VoiceStatus: state and the health of the local servers
  *   POST /api/voice/ticket     (whenOn)   a single-use ticket (30 s, bound to the asking session) for /ws/voice
  *   /ws/voice                  (whenOn)   the browser's voice door (session cookie at the upgrade, then the ticket in the
@@ -186,8 +186,9 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
       h.setTtsSource(() => activeTts())
     },
     registerRoutes({ always, whenOn }) {
-      // whenOn like every voice route: while voice is off nothing of it answers (MIRA_VOICE=1 turns it on; see the README)
-      whenOn.put(VoiceRoutes.voiceSettings, async (c) => {
+      // 'always' (integrator decision, Wave 1): the switch answers while voice is off, so the owner can switch it back on
+      // from Settings. Every other voice route, and the /ws/voice door, stays whenOn: 404 while off.
+      always.put(VoiceRoutes.voiceSettings, async (c) => {
         let body: unknown
         try {
           body = await c.req.json()

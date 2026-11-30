@@ -423,9 +423,12 @@ describe('/ws/voice: mic frames and the listening window', () => {
   it('a window left open past VOICE_MAX_LISTEN_SEC is stopped by the daemon', async () => {
     const d = await live()
     const { ws, f } = await ready(d)
+    // Integrator (Wave 1): the fake clock must be installed BEFORE listen.start. The daemon arms its window timer when the
+    // window opens; installed after that (as first written), the fake clock can never advance the real timer, so no
+    // implementation could pass without a real 32 s wait. Socket traffic is I/O, not timers, so it still flows.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
     send(ws, { type: 'listen.start', mode: 'push', sampleRate: 16000 })
     await f.next((m) => m.state === 'listening')
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] })
     await vi.advanceTimersByTimeAsync((VOICE_MAX_LISTEN_SEC + 2) * 1000)
     vi.useRealTimers()
     const left = await f.next((m) => (m.type === 'state' && m.state !== 'listening') || m.type === 'error', 3000)
@@ -437,11 +440,22 @@ describe('voice HTTP routes', () => {
   it('every voice route is 404 while voice is off, identical to an unknown route', async () => {
     const d = await live(null)
     const unknown = await http(d, 'GET', '/api/no-such-route')
-    for (const [m, p] of [['GET', VoiceRoutes.voice], ['POST', VoiceRoutes.voiceTicket], ['PUT', VoiceRoutes.voiceSettings]] as const) {
-      const r = await http(d, m, p, m === 'PUT' ? { body: { enabled: true } } : {})
+    // Integrator (Wave 1): PUT /api/settings/voice is left out on purpose. The owner's decision is that each feature's own
+    // Settings route answers while the feature is off, or a user who switched voice off could never switch it back on.
+    // That route is checked in the next test.
+    for (const [m, p] of [['GET', VoiceRoutes.voice], ['POST', VoiceRoutes.voiceTicket]] as const) {
+      const r = await http(d, m, p, {})
       expect(r.status, `${m} ${p}`).toBe(404)
       expect(r.text).toBe(unknown.text)
     }
+  })
+
+  it('PUT /api/settings/voice answers while voice is off and switches it on (then the other routes answer)', async () => {
+    const d = await live(null)
+    expect((await http(d, 'PUT', VoiceRoutes.voiceSettings, { cookie: false, body: { enabled: true } })).status).toBe(401)
+    expect((await http(d, 'GET', VoiceRoutes.voice)).status).toBe(404)
+    expect((await http(d, 'PUT', VoiceRoutes.voiceSettings, { body: { enabled: true } })).status).toBe(200)
+    expect((await http(d, 'GET', VoiceRoutes.voice)).status).toBe(200)
   })
 
   it('GET /api/voice needs the cookie (401)', async () => {
