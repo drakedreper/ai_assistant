@@ -199,7 +199,7 @@ const SEED_STRATEGY = '10-strategy/e2e-positioning.md'
 const SEED_KNOWLEDGE = '30-knowledge/e2e-seed.md'
 const SEEDS = {
   [SEED_STRATEGY]: '---\ntitle: E2E positioning\ntype: strategy\nstatus: active\nimportance: 4\n---\n# E2E positioning\n\nWe sell calm. The pelican paragraph lives here.\n',
-  [SEED_KNOWLEDGE]: '---\ntitle: E2E seed note\ntype: concept\nstatus: active\nimportance: 3\n---\n# E2E seed note\n\nA concept about marmots, linking to [[E2E positioning]].\n',
+  [SEED_KNOWLEDGE]: '---\ntitle: E2E seed note\ntype: concept\nstatus: active\nimportance: 3\n---\n# E2E seed note\n\nA concept about marmots, linking to [[e2e-positioning]].\n',
   '40-projects/e2e-project.md': '---\ntitle: E2E project\ntype: project\nstatus: active\nimportance: 3\n---\n# E2E project\n\nShip the vault test.\n',
 }
 const OUTSIDE_CANARY = 'OUTSIDE-SECRET-CANARY-0042'
@@ -367,7 +367,8 @@ try {
   let capturedPath = ''
   const commitsBeforeCapture = (await history()).length
   await check('capture a thought in the Brain screen: it lands in the inbox layer as a file and as a git commit', async () => {
-    await page.getByLabel('Capture a thought').first().fill(CAPTURE_TEXT)
+    // The form and its textarea share the label 'Capture a thought': fill the textbox.
+    await page.getByRole('textbox', { name: 'Capture a thought' }).fill(CAPTURE_TEXT)
     await page.getByRole('button', { name: 'Capture', exact: true }).click()
     await page.locator('form[aria-label="Capture a thought"] [role="status"]').waitFor({ timeout: 15_000 })
     const files = walk(vault, { skip: ['.git', '.brain'] }).filter((f) => f.rel.startsWith('50-inbox/') && readFileSync(f.abs, 'utf8').includes(CAPTURE_CANARY))
@@ -411,7 +412,8 @@ try {
     await results.getByText('E2E seed note').first().click()
     const note = page.locator('section[aria-label="Note: E2E seed note"]')
     await note.waitFor({ timeout: 15_000 })
-    if (!/marmots/.test(await note.innerText())) throw new Error('the opened note does not show its text')
+    // The snapshot carries metadata only; the reader loads the body from GET /api/brain/note ("Loading the whole note").
+    await until('the opened note shows its text', async () => /marmots/.test(await note.innerText()), { timeout: 15_000 })
     await box.fill('')
   })
   await check('GET /api/brain/note returns the note with its hash and who links to it', async () => {
@@ -527,6 +529,12 @@ try {
     await composer().fill(text)
     await composer().press('Enter')
   }
+  // brain_propose is a T3 tool: the chat asks first (an approval card), and only then does the proposal reach the queue.
+  const approveToolCall = async () => {
+    const approve = page.locator('aside').getByRole('button', { name: 'Approve', exact: true }).first()
+    await approve.waitFor({ timeout: 20_000 })
+    await approve.click()
+  }
   const newProposal = async () =>
     until('a pending proposal from the fake Claude', async () => (await snapshot()).proposals.find((p) => p.status === 'pending' && !knownBefore.has(p.id)), { timeout: 30_000 })
   const openProposals = async () => {
@@ -536,6 +544,7 @@ try {
   await check('the fake Claude proposes a change to a note and it shows up as pending in the Proposals tab', async () => {
     await nav('Today')
     await ask(PROPOSE_PROMPT)
+    await approveToolCall()
     const p = await newProposal()
     knownBefore.add(p.id)
     globalThis.__p1 = p
@@ -557,12 +566,14 @@ try {
     const h = await history()
     if (h.length !== commitsBefore + 1) throw new Error(`${commitsBefore} -> ${h.length} commits`)
     const c = h.find((x) => x.sha.startsWith(done.commit.slice(0, 7)) || done.commit.startsWith(x.sha.slice(0, 7)))
-    if (!c || c.actor !== 'mira') throw new Error(`commit actor ${c?.actor}`)
+    // The owner applies an approved proposal (the assistant may not write core or strategy notes), so the commit is 'you'.
+    if (!c || c.actor !== 'you') throw new Error(`commit actor ${c?.actor}`)
   })
   await shot('proposal approved')
   await check('a second proposal that is REJECTED leaves the file and the history alone', async () => {
     await nav('Today')
     await ask(PROPOSE_PROMPT_2)
+    await approveToolCall()
     const p = await newProposal()
     knownBefore.add(p.id)
     const target = path.join(vault, p.targetPath)
@@ -623,8 +634,10 @@ try {
   await check('the index folder (.brain) is never committed to the vault history', async () => {
     const bad = (await history()).filter((c) => c.paths.some((p) => p === '.brain' || p.startsWith('.brain/')))
     if (bad.length) throw new Error(`${bad.length} commit(s) touch .brain`)
-    const ignore = readFileSync(path.join(vault, '.gitignore'), 'utf8')
-    if (!/^\.brain\/?$/m.test(ignore)) throw new Error('.gitignore does not ignore .brain')
+    // The app keeps .brain out of git through .git/info/exclude and adds no .gitignore to the owner's vault folder.
+    if (existsSync(path.join(vault, '.gitignore'))) throw new Error('the app wrote a .gitignore into the vault folder')
+    const exclude = readFileSync(path.join(vault, '.git', 'info', 'exclude'), 'utf8')
+    if (!/^\.brain\/?$/m.test(exclude)) throw new Error('.git/info/exclude does not ignore .brain')
   })
 
   // ---------------------------------------------------------------- 10. switch off

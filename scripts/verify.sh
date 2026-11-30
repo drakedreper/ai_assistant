@@ -86,6 +86,8 @@ if [ "$MODE" != "quick" ]; then
   e2e e2e-daemon apps/web/scripts/e2e-daemon.mjs
   e2e e2e-terminal apps/web/scripts/e2e-terminal.mjs
   e2e e2e-stage apps/web/scripts/e2e-stage.mjs
+  e2e e2e-voice apps/web/scripts/e2e-voice.mjs
+  e2e e2e-brain apps/web/scripts/e2e-brain.mjs
 
   if [ "$(uname -s)" = "Linux" ]; then
     N=$(ps -eo pid,args | grep -c '[p]tyHost')

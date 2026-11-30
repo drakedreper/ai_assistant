@@ -535,9 +535,13 @@ try {
     throw new Error(`the door never became ready (${JSON.stringify(last)})`)
   }
   await check('ticket, auth frame, ready; the web stage (simulator, engine "web") is attached and loads her', async () => {
+    const connectedBefore = (d1.all.match(/web voice connected/g) ?? []).length
     client = await connect()
     sim = testing.startWebStage(client)
     await until('her character.load reached the web stage', async () => sim.names('command').includes('character.load'), { timeout: 15_000 })
+    // The hub speaks to the web room only once the stage acked her character.load (hub.readyWebVoice logs this line); a reply
+    // before that is not spoken there, exactly as for a browser that is still loading her.
+    await until('the hub says she can speak in the web room', async () => (d1.all.match(/web voice connected/g) ?? []).length > connectedBefore, { timeout: 15_000 })
   }, { fatal: true })
 
   /** One listening window: start, the PCM in frames under the cap, stop. */
