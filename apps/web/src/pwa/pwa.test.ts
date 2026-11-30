@@ -52,6 +52,10 @@ describe('web app manifest', () => {
     }
   })
 
+  it('gives the page the same name, so the app window title says Athena like the taskbar', () => {
+    expect(indexHtml).toContain(`<title>${manifest.name}</title>`)
+  })
+
   it('is linked from index.html', () => {
     expect(indexHtml).toContain('<link rel="manifest" href="/manifest.webmanifest" />')
   })
