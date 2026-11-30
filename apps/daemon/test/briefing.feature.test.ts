@@ -2,10 +2,9 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { Briefing, JobsRoutes, type CalendarEvent, type MailThread, type ReaderLane, type ReaderResult, type ReaderTask } from '@ai-assistant/shared'
-import { createBriefingFeature, type BriefingFeature } from '../src/briefing/feature'
-import type { DaemonFeature, SnapshotFragment } from '../src/features'
-import { createJobsFeature, type JobsFeature } from '../src/jobs/feature'
-import { BRIEFING_JOB_ID, registerJobCatalog } from '../src/jobs/catalog'
+import type { BriefingFeature } from '../src/briefing/feature'
+import { createJobsFeature } from '../src/jobs/feature'
+import { BRIEFING_JOB_ID } from '../src/jobs/catalog'
 import { FixtureBrainPort } from '../src/ports/brain'
 import { JobRunStore } from '../src/store'
 import { makeDaemon, makeTmp, payloads, type TestDaemon } from './helpers'
@@ -61,45 +60,35 @@ function fakeReader(): FakeReader {
 }
 
 /**
- * The jobs feature with the briefing feature folded in, exactly as the integrator wires it in app.ts (briefing on while the
- * jobs master switch is on, its job in the jobs registry), but through the featureFactories seam so the test needs no
- * app.ts change: real runner, real SQLite, the real snapshot builder and lane extras.
+ * The briefing as app.ts wires it (on while the jobs master switch is on, its job in the jobs registry, its worklog_status
+ * among the feature tools), with test sources through CreateDaemonOptions.briefing: real runner, real SQLite, the real
+ * snapshot builder and lane extras. Only the jobs' time zone is pinned through the factory seam.
  */
-function withBriefing(reader?: ReaderLane) {
-  let briefing!: BriefingFeature
-  let jobs!: JobsFeature
-  const factory = (deps: Parameters<typeof createJobsFeature>[0], o: Parameters<typeof createJobsFeature>[1]): JobsFeature => {
-    jobs = createJobsFeature(deps, { ...o, timeZone: 'Europe/Oslo' })
-    const source = comms(deps.clock)
-    briefing = createBriefingFeature(deps, {
-      enabled: () => jobs.jobsEnabled(),
-      comms: () => source,
-      brain: () => new FixtureBrainPort(deps.now),
-      ...(reader ? { reader: () => reader } : {}),
-    })
-    registerJobCatalog(jobs.registry, { briefing: { feature: briefing, notifications: () => jobs.notifications } })
-    const parts: DaemonFeature[] = [jobs, briefing]
-    const merged: JobsFeature = {
-      ...jobs,
-      situation: () => parts.map((f) => (f.enabled() ? f.situation?.() : undefined)).filter(Boolean).join(' ') || undefined,
-      snapshotFragment: (fx): SnapshotFragment => ({ ...(jobs.snapshotFragment?.(fx) ?? {}), ...(briefing.enabled() ? (briefing.snapshotFragment?.(fx) ?? {}) : {}) }),
-      isLive: (s) => briefing.enabled() && briefing.isLive!(s),
-      tools: () => briefing.tools!(),
-    }
-    return merged
-  }
-  return { factory, get: () => ({ briefing, jobs }) }
-}
-
 async function daemon(reader?: ReaderLane, onDisk = false): Promise<TestDaemon & { briefing: BriefingFeature }> {
-  const w = withBriefing(reader)
   // onDisk: a real SQLite file (the default test database is in memory), so the disk can be searched.
   const tmp = onDisk ? makeTmp('briefing-disk-') : undefined
   if (tmp) dirs.push(tmp.cleanup)
-  const d = await makeDaemon({ jobs: { fakeClock: true }, featureFactories: { jobs: w.factory }, ...(tmp ? { dataDir: tmp.dir, config: { dbFile: join(tmp.dir, 'mira.db') } } : {}) })
+  let source: ReturnType<typeof comms> | undefined
+  const holder: { clock?: () => number; now?: () => Date } = {}
+  const d = await makeDaemon({
+    jobs: { fakeClock: true },
+    featureFactories: {
+      jobs: (deps, o) => {
+        holder.clock = deps.clock
+        holder.now = deps.now
+        return createJobsFeature(deps, { ...o, timeZone: 'Europe/Oslo' })
+      },
+    },
+    briefing: {
+      comms: () => (source ??= comms(holder.clock!)),
+      brain: () => new FixtureBrainPort(holder.now!),
+      ...(reader ? { reader: () => reader } : {}),
+    },
+    ...(tmp ? { dataDir: tmp.dir, config: { dbFile: join(tmp.dir, 'mira.db') } } : {}),
+  })
   open.push(d)
   await d.daemon.features.jobs.start()
-  return Object.assign(d, { briefing: w.get().briefing })
+  return Object.assign(d, { briefing: d.daemon.features.briefing })
 }
 const put = (d: TestDaemon, path: string, body: unknown) => d.call(path, { method: 'PUT', json: body })
 async function runBriefing(d: TestDaemon): Promise<void> {
@@ -132,7 +121,7 @@ describe('off by default', () => {
     expect((await d.call(JobsRoutes.jobRun(BRIEFING_JOB_ID), { method: 'POST', json: {} })).status).toBe(404)
     // While off, worklog_status is not offered as a new tool and the sample answers.
     const worklog = d.laneExtras.featureTools.filter((t) => t.spec.name === 'worklog_status')
-    expect(worklog.map((t) => t.feature)).toEqual(['jobs'])
+    expect(worklog.map((t) => t.feature)).toEqual(['briefing'])
     expect(worklog[0]!.enabled()).toBe(false)
   })
 })

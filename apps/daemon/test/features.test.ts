@@ -9,8 +9,8 @@ import {
   composeLaneTools,
   featureOffResult,
   featureSituation,
-  joinDigest,
   mergeToolBindings,
+  secretaryLaneOptions,
   type DaemonFeature,
   type FeatureToolBinding,
 } from '../src/features'
@@ -72,6 +72,7 @@ describe('features: off by default', () => {
       ['voice', false],
       ['brain', false],
       ['jobs', false],
+      ['briefing', false],
       ['money', false],
       ['live-tools', false],
     ])
@@ -88,7 +89,8 @@ describe('features: off by default', () => {
     // The live-tools feature (Wave 1) offers bindings even while off: each replaces a sample tool of the same name and
     // hands the call to it while off. So: every feature tool is off, and none adds a new tool to the lane.
     // The brain feature (Wave 2) likewise lists its brain_* bindings while off; they replace the sample tools only while on.
-    expect(d.laneExtras.featureTools.every((t) => (t.feature === 'live-tools' || t.feature === 'brain') && !t.enabled())).toBe(true)
+    // The briefing (Wave 2) lists worklog_status the same way: the sample answers until the jobs switch is on.
+    expect(d.laneExtras.featureTools.every((t) => (t.feature === 'live-tools' || t.feature === 'brain' || t.feature === 'briefing') && !t.enabled())).toBe(true)
     expect(mergeToolBindings([], d.laneExtras.featureTools)).toEqual([])
     expect(d.laneExtras.situation?.()).toBeUndefined()
   })
@@ -336,8 +338,8 @@ describe('features: tools', () => {
   it('the lane factory receives the tools of a feature that is on (and none from one that is off)', async () => {
     const newSpec: ToolSpec = { ...brainSearch, name: 'voice_say' }
     const on = await daemon({ featureFactories: voice({ on: true }, { tools: () => [{ spec: newSpec, handler: answer('spoken') }], situation: () => 'Voice is on: keep replies short.' }) })
-    // live-tools and brain bindings are always listed (off by default, they defer to the sample tools); leave them out here.
-    expect(on.laneExtras.featureTools.filter((t) => t.feature !== 'live-tools' && t.feature !== 'brain').map((t) => [t.spec.name, t.feature, t.enabled()])).toEqual([['voice_say', 'voice', true]])
+    // live-tools, brain and briefing bindings are always listed (off by default, they defer to the sample tools); leave them out here.
+    expect(on.laneExtras.featureTools.filter((t) => t.feature !== 'live-tools' && t.feature !== 'brain' && t.feature !== 'briefing').map((t) => [t.spec.name, t.feature, t.enabled()])).toEqual([['voice_say', 'voice', true]])
     expect(on.laneExtras.situation?.()).toBe('Voice is on: keep replies short.')
     const off = await daemon({ featureFactories: voice({ on: false }, { tools: () => [{ spec: newSpec, handler: answer('spoken') }] }) })
     expect(mergeToolBindings([], off.laneExtras.featureTools)).toEqual([])
@@ -365,10 +367,18 @@ describe('features: situation and digest', () => {
     expect(errs).toEqual(['brain'])
   })
 
-  it('joinDigest leaves the digest unchanged, byte for byte, while there is no situation', () => {
-    expect(joinDigest('She likes tea.', undefined)).toBe('She likes tea.')
-    expect(joinDigest(undefined, undefined)).toBeUndefined()
-    expect(joinDigest(undefined, 'Voice is on.')).toBe('Right now in the app:\nVoice is on.')
-    expect(joinDigest('She likes tea.', 'Voice is on.')).toBe('She likes tea.\n\nRight now in the app:\nVoice is on.')
+  it('secretaryLaneOptions keeps the situation out of the stable digest and hands it to the per-turn context', () => {
+    let situation: string | undefined = 'Voice is on.'
+    const o = secretaryLaneOptions(() => 'She likes tea.', () => situation, 'fresh-daily')
+    // The digest is her memory only, byte for byte, whatever the situation says (a changing situation must not invalidate
+    // the stable prompt); the situation is read through LaneOptions.situation every turn.
+    expect(o.digest?.()).toBe('She likes tea.')
+    expect(o.situation?.()).toBe('Voice is on.')
+    situation = '2 mails need a reply.'
+    expect(o.digest?.()).toBe('She likes tea.')
+    expect(o.situation?.()).toBe('2 mails need a reply.')
+    expect(o.conversation).toBe('fresh-daily')
+    expect(secretaryLaneOptions(() => undefined, undefined, undefined)).toEqual({ digest: expect.any(Function) })
   })
+
 })

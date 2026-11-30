@@ -38,6 +38,8 @@ import { createFeatureUpgrades, type FeatureUpgrades } from './featureSockets'
 import { createVoiceFeature, type VoiceFeature, type VoiceFeatureOptions } from './voice/feature'
 import { createBrainFeature, type BrainFeature, type BrainFeatureOptions } from './brain/feature'
 import { createJobsFeature, type JobsFeature, type JobsFeatureOptions } from './jobs/feature'
+import { registerJobCatalog } from './jobs/catalog'
+import { createBriefingFeature, type BriefingFeature, type BriefingFeatureOptions } from './briefing/feature'
 import { createMoneyFeature, type MoneyFeature, type MoneyFeatureOptions } from './money/feature'
 import { createDaemonReader, createLiveToolsFeature, type LiveToolsFeature } from './tools/live'
 
@@ -88,6 +90,11 @@ export interface DaemonFeatures {
    * on "Claude reads mail and calendar" (CommsSettingsPatch.claudeReads); while off the guarded sample tools answer.
    */
   readonly liveTools: LiveToolsFeature
+  /**
+   * The morning briefing, the situation block and the live worklog_status (plan phase 6). On only while the jobs master
+   * switch is on; its job (briefing.morning) lives in the jobs registry.
+   */
+  readonly briefing: BriefingFeature
   /** Every feature, in lifecycle order. */
   readonly all: readonly DaemonFeature[]
   /** The feature WebSocket doors (claimed only while their feature is on). */
@@ -131,6 +138,8 @@ export interface CreateDaemonOptions {
   jobs?: JobsFeatureOptions
   /** Money from Atlas (plan phase 3, off by default): a fake spawner, a fake Atlas address (tests). */
   money?: MoneyFeatureOptions
+  /** The morning briefing (plan phase 6, on with the jobs switch): replace its sources (tests). */
+  briefing?: Partial<BriefingFeatureOptions>
   /** Replace a feature's factory (tests of the seams). */
   featureFactories?: FeatureFactories
   /**
@@ -387,9 +396,19 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     jobs: (factories.jobs ?? createJobsFeature)(featureDeps, opts.jobs ?? {}),
     money: (factories.money ?? createMoneyFeature)(featureDeps, opts.money ?? {}),
     liveTools: createLiveToolsFeature(featureDeps, { comms: () => theAccounts.service, world: () => world?.service, reader: () => liveReader, enabled: claudeReads }),
+    // Briefing (phase 6): on while the jobs switch is on. The Reader rewrites the rule briefing only when Claude may read.
+    briefing: createBriefingFeature(featureDeps, {
+      enabled: () => features.jobs.jobsEnabled(),
+      comms: () => theAccounts.service,
+      world: () => world?.service,
+      brain: () => features.brain.port,
+      reader: () => liveReader,
+      ...(opts.briefing ?? {}),
+    }),
   }
   money = features.money
-  featureList = [features.voice, features.brain, features.jobs, features.money, features.liveTools]
+  registerJobCatalog(features.jobs.registry, { briefing: { feature: features.briefing, notifications: () => features.jobs.notifications } })
+  featureList = [features.voice, features.brain, features.jobs, features.briefing, features.money, features.liveTools]
   // Their WebSocket doors: validated now, attached when the server listens, claimed only while their feature is on.
   const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode })
 

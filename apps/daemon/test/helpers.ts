@@ -214,6 +214,8 @@ export interface TestDaemonOptions {
   money?: { enabled?: boolean; spawner?: MoneySpawner; fakeAtlas?: boolean | FakeServerHandler }
   /** The ONE Claude backend handed to the lane factory and the features (CreateDaemonOptions.backend). Default: none. */
   backend?: AgentBackend
+  /** The morning briefing's sources (comms, brain, Reader); it is on while the jobs switch is on. */
+  briefing?: CreateDaemonOptions['briefing']
   /** Replace a feature's factory (tests of the feature seams). */
   featureFactories?: FeatureFactories
   /** The daemon's logger (default: its own, silent in tests). */
@@ -415,6 +417,7 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     ...(brainOpts ? { brain: brainOpts } : {}),
     ...(jobsOpts ? { jobs: jobsOpts } : {}),
     ...(moneyOpts ? { money: moneyOpts } : {}),
+    ...(opts.briefing ? { briefing: opts.briefing } : {}),
     ...(opts.backend ? { backend: opts.backend } : {}),
     ...(opts.featureFactories ? { featureFactories: opts.featureFactories } : {}),
   })

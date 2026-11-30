@@ -1,6 +1,7 @@
 import type { IncomingMessage } from 'node:http'
 import type { Context, Hono } from 'hono'
 import type { WebSocket } from 'ws'
+import type { LaneOptions } from '@ai-assistant/agent-core'
 import type { AgentBackend, BudgetGuard, IntegrationStatus, SettingsSnapshot, Snapshot, ToolBinding, ToolResult } from '@ai-assistant/shared'
 import { guardSampleAccountTools } from './accounts/toolGuard'
 import type { EventBus } from './bus'
@@ -262,12 +263,15 @@ export function featureSituation(features: readonly DaemonFeature[], onError?: (
 }
 
 /**
- * The persona digest with the features' situation appended (main.ts). With no situation the digest is returned unchanged,
- * byte for byte, so the stable prompt (and its cache) is untouched while every feature is off. (A dedicated
- * LaneOptions.situation in agent-core would be cleaner; see the integrator notes.)
+ * The Secretary lane's prompt sources (main.ts). The persona digest (her memory) stays in the stable system prompt; the
+ * features' situation goes to LaneOptions.situation, which agent-core renders per turn in the dynamic context block and
+ * sends only when it changed. So a situation that changes (a new mail count, the next event) never invalidates the stable
+ * prompt or its cache, and while every feature is off nothing is added anywhere.
  */
-export function joinDigest(memory: string | undefined, situation: string | undefined): string | undefined {
-  if (!situation) return memory
-  const block = `Right now in the app:\n${situation}`
-  return memory ? `${memory}\n\n${block}` : block
+export function secretaryLaneOptions(
+  memoryDigest: () => string | undefined,
+  situation: (() => string | undefined) | undefined,
+  conversation: LaneOptions['conversation'],
+): Pick<LaneOptions, 'digest' | 'situation' | 'conversation'> {
+  return { digest: memoryDigest, ...(situation ? { situation } : {}), ...(conversation ? { conversation } : {}) }
 }

@@ -81,6 +81,8 @@ describe('off by default', () => {
     expect(s.jobs?.list.map((j) => [j.id, j.schedule, j.enabled, j.usesClaude])).toEqual([
       ['a', 'daily 07:30', true, false],
       ['c', 'Sun 18:00', true, true],
+      // app.ts registers the morning briefing in every daemon (rules only, so it does not use Claude).
+      ['briefing.morning', 'daily 07:00', true, false],
     ])
     expect(s.notifications).toEqual({ enabled: false, urgentSenders: [], categories: { mail: true, calendar: true, jobs: false } })
     expect(SettingsSnapshot.safeParse(s).success).toBe(true)
@@ -117,6 +119,7 @@ describe('the Settings route', () => {
     expect(list.map((j) => [j.id, j.enabled, j.schedule])).toEqual([
       ['a', false, 'daily 07:30'],
       ['b', true, 'every 5 minutes'],
+      ['briefing.morning', true, 'daily 07:00'],
     ])
     for (const bad of [{ jobs: { b: { schedule: 'whenever' } } }, { jobs: { nope: { enabled: true } } }, {}, { enabled: 'yes' }, { surprise: true }, { jobs: { b: { color: 'red' } } }]) {
       const r = await put(d, JobsRoutes.jobsSettings, bad)

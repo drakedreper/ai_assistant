@@ -5,7 +5,7 @@ import { createDaemon, type Daemon } from './app'
 import { claudeBackendChooser } from './backendChoice'
 import { formatBanner } from './banner'
 import { ConfigError, describeConfig, loadConfig } from './config'
-import { composeLaneTools, joinDigest } from './features'
+import { composeLaneTools, secretaryLaneOptions } from './features'
 import { createLogger } from './log'
 import { looksLikeContainer } from './net/peer'
 import { ensurePrivateDir } from './security'
@@ -71,7 +71,8 @@ async function main(): Promise<void> {
     lane: (ctx, { stageTools, memoryDigest, accountsLive, featureTools, situation, backend: shared }) => {
       return createSecretaryLane(
         { ...ctx, backend: shared ?? backend, tools: composeLaneTools(tools, { stageTools, accountsLive, featureTools }) },
-        { digest: () => joinDigest(memoryDigest(), situation?.()), conversation: config.conversation },
+        // Her memory digest in the stable prompt; the features' situation per turn in the dynamic block (LaneOptions.situation).
+        secretaryLaneOptions(memoryDigest, situation, config.conversation),
       )
     },
   })
