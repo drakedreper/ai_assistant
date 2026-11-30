@@ -74,6 +74,7 @@ fi
 
 if [ "$MODE" != "quick" ]; then
   run build pnpm --filter @ai-assistant/web build
+  run bundle pnpm --filter @ai-assistant/web check:bundle
 
   # the mockup smoke test needs a preview server
   step "smoke"
