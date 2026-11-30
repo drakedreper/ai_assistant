@@ -6,8 +6,12 @@ rem goes to the console, is thrown away. You sign in with the app password.
 setlocal
 rem Never run a program from the current folder (the repo): no pnpm.cmd, node.exe or ping.exe dropped there.
 rem cmd.exe and the shells pnpm starts honour this; pnpm itself comes as argument 1, a full path outside the repo.
+rem Argument 2 is the folder of the node.exe that install checked: it goes first on PATH, so that node runs pnpm.cmd and
+rem the daemon, not another node.exe found earlier on PATH.
 set NoDefaultCurrentDirectoryInExePath=1
 if "%~1"=="" exit /b 2
+if "%~2"=="" exit /b 2
+set "PATH=%~2;%PATH%"
 cd /d "%~dp0.."
 set OPEN_BROWSER=0
 set LOG_FILE=1
