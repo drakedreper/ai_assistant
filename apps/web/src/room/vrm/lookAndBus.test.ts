@@ -93,6 +93,10 @@ describe('where the VRM comes from', () => {
     expect(ContentManifest.safeParse(m).success).toBe(true)
     expect(pickVrmUrl(m)).toBe('/api/content/files/characters/Mira%20Base.VRM')
   })
+  it('prefers the uniform outfit (her default) over alphabetically earlier outfits', () => {
+    const m = manifest([entry('athena.bathrobe', 'characters/athena.bathrobe.vrm'), entry('athena.loosejacket', 'characters/athena.loosejacket.vrm'), entry('athena.uniform', 'characters/athena.uniform.vrm')])
+    expect(pickVrmUrl(m)).toBe('/api/content/files/characters/athena.uniform.vrm')
+  })
   it('none when there is no .vrm, and none for a manifest that is not one', () => {
     expect(pickVrmUrl(manifest([entry('a', 'characters/x.glb')]))).toBeUndefined()
     expect(pickVrmUrl(manifest([]))).toBeUndefined()

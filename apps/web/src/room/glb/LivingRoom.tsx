@@ -80,7 +80,11 @@ export default function LivingRoom({ url, onReady, onFail }: LivingRoomProps) {
         }
         scene.traverse((o) => {
           const m = o as THREE.Mesh
-          if (m.isMesh) m.castShadow = m.receiveShadow = true
+          // ceilings would put the whole interior in the sun's shadow: they receive but do not cast
+          if (m.isMesh) {
+            m.castShadow = !/ceiling/i.test(m.name)
+            m.receiveShadow = true
+          }
         })
         setLoaded({ scene, layout })
         onReady(layout)
