@@ -421,7 +421,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   registerJobCatalog(features.jobs.registry, { briefing: { feature: features.briefing, notifications: () => features.jobs.notifications } })
   featureList = [features.voice, features.brain, features.jobs, features.briefing, features.money, features.liveTools]
   // Their WebSocket doors: validated now, attached when the server listens, claimed only while their feature is on.
-  const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode })
+  const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode, heartbeatMs: config.wsHeartbeatMs })
 
   const laneStore = createLaneStore(store, { now, newId, onOwnedSession })
   const laneCtx: LaneContext = {
