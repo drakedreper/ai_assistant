@@ -90,23 +90,25 @@ describe('money feature: a no-op, off by default', () => {
     expect(d.laneExtras.featureTools.filter((t) => t.feature === 'money')).toEqual([])
   })
 
-  it('no money route is reachable: each answers exactly like a route that does not exist, signed in or not', async () => {
-    const d = await daemon({ money: { enabled: true } })
+  it('while off, no money route but the settings one is reachable: each answers exactly like a route that does not exist', async () => {
+    // Phase 3: the settings route is `always` (so the user can switch Money on); every other route is `whenOn`.
+    const d = await daemon()
     for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
-      const init = method === 'GET' ? { method } : { method, json: { enabled: true } }
+      const init = method === 'GET' ? { method } : { method, json: { enabled: false } }
       const nope = await d.call('/api/no-such-route-at-all', init)
       const nopeBody = await nope.text()
       for (const path of Object.values(MoneyRoutes)) {
+        // and without the cookie the guard answers first, as for every /api route (the settings route too)
+        expect((await d.call(path, { ...init, cookie: false })).status).toBe(401)
+        if (path === MoneyRoutes.moneySettings && method === 'PUT') continue
         const res = await d.call(path, init)
         expect([method, path, res.status]).toEqual([method, path, 404])
         expect(await res.text()).toBe(nopeBody)
-        // and without the cookie the guard answers first, as for every /api route
-        expect((await d.call(path, { ...init, cookie: false })).status).toBe(401)
       }
     }
   })
 
-  it('switched on (option), the stub still makes nothing live and starts nothing', async () => {
+  it('switched on (option) without ATLAS_HOME: nothing live, nothing started, and Settings says why', async () => {
     const spawned: unknown[] = []
     const d = await daemon({ money: { enabled: true, spawner: ((...a: never[]) => void spawned.push(a)) as never, fakeAtlas: true } })
     const m = d.daemon.features.money
@@ -115,10 +117,12 @@ describe('money feature: a no-op, off by default', () => {
     const snap = d.daemon.ctx.snapshots.build()
     expect(snap.mockSections).toContain('money')
     expect(snap.finance.connected).toBe(false)
-    expect(snap.settings.money).toEqual({ enabled: true, state: 'off', atlasHomeOk: false })
+    expect(snap.settings.money).toEqual({ enabled: true, state: 'off', atlasHomeOk: false, lastError: expect.stringMatching(/ATLAS_HOME is not set/) })
     await d.daemon.features.money.start()
+    await m.settled()
     expect(spawned).toEqual([])
     expect(d.fakeAtlas?.requests).toEqual([])
+    expect(d.daemon.ctx.snapshots.settings().money).toMatchObject({ state: 'failed', lastError: expect.stringMatching(/ATLAS_HOME is not set/) })
   })
 
   it('container mode refuses it even when a test forces it on, and says why', async () => {

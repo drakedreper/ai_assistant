@@ -63,7 +63,7 @@ describe('minorDigits (one helper for every reader of amountMinor)', () => {
 describe('money routes', () => {
   it('are their own group, spread into DaemonRoutes, and cookie routes under /api (never /api/auth)', () => {
     expect(DAEMON_ROUTE_GROUPS.money).toBe(MoneyRoutes)
-    expect(Object.keys(MoneyRoutes).sort()).toEqual(['atlasOpen', 'moneyRefresh', 'moneySettings', 'moneyStatus'])
+    expect(Object.keys(MoneyRoutes).sort()).toEqual(['atlasOpen', 'moneyHandBack', 'moneyRefresh', 'moneySettings', 'moneyStart', 'moneyStatus'])
     for (const [k, p] of Object.entries(MoneyRoutes)) {
       expect((DaemonRoutes as Record<string, unknown>)[k]).toBe(p)
       expect(p).toMatch(/^\/api\/money\//)
