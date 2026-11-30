@@ -13,6 +13,7 @@ vi.mock('./HerSpace', () => ({ HerSpace: () => null, MiniDock: () => null }))
 vi.mock('./Rail', () => ({ Rail: () => null }))
 vi.mock('./TopBar', () => ({ TopBar: () => null }))
 vi.mock('./CommandPalette', () => ({ CommandPalette: () => null }))
+vi.mock('./ViewBoundary', () => ({ ViewBoundary: ({ children }: { children: React.ReactNode }) => <div data-testid="view-boundary">{children}</div> }))
 vi.mock('../views/settings', () => ({ SettingsView: () => null }))
 
 /** Integrator wiring (Wave 1, batch 2): the shell mounts the toast stack once, and it draws nothing while nothing waits. */
@@ -38,6 +39,10 @@ describe('Shell: notifications', () => {
     expect(useStore.getState().toasts).toEqual([])
     const html = renderToStaticMarkup(<Shell />)
     expect(html).not.toContain('data-testid="toasts"')
+  })
+
+  it('wraps the view stage in the load-failure boundary, so a failed chunk cannot unmount the shell', () => {
+    expect(count(renderToStaticMarkup(<Shell />), 'data-testid="view-boundary"')).toBe(1)
   })
 
   it('draws a raised toast exactly once', () => {

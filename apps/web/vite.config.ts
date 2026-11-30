@@ -36,5 +36,6 @@ export default defineConfig(({ mode }) => ({
       '/ws': { target: DAEMON_URL, ws: true, changeOrigin: true },
     },
   },
-  build: { chunkSizeWarningLimit: 2500 },
+  // 1000 KB: only three.js (the lazy room chunk, about 914 KB) is that big; the entry budget is enforced by scripts/check-bundle-budget.mjs.
+  build: { chunkSizeWarningLimit: 1000 },
 }))
