@@ -9,3 +9,4 @@ docker-compose.yml text eol=lf
 *.ps1 text eol=crlf
 # The fixtures shared by the TypeScript and C# tests stay byte-identical on every platform.
 unity/Packages/com.mira.stage/Tests~/golden/** text eol=lf
+*.vbs text eol=crlf

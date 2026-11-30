@@ -129,6 +129,16 @@ Report each as pass or fail with the actual output, and say what you could not d
 
 Installing Node, pnpm, Build Tools, CUDA, whisper.cpp or models; installing Playwright's Chromium; registering hooks in `%USERPROFILE%\.claude\settings.json` (backed up first, undo command provided); setting `ANTHROPIC_API_KEY` in a shell session; opening the camera or microphone; stopping the daemon with `Stop-Process -Force` (T3) or by closing its window (T4).
 
+## Autostart at logon (opt-in)
+
+`autostart.cmd install` registers the Task Scheduler task "Athena daemon" for your Windows user only: at your logon it starts the daemon with no window, no browser and normal rights (no "highest", no stored password), and restarts it up to 3 times, one minute apart, if it fails. Run `start.cmd` once first (it installs and builds the app). `autostart.cmd status` says whether the task exists and whether the daemon answers on 127.0.0.1 (`/api/auth/state`), and which of `VOICE_TTS_URL`, `VOICE_STT_URL` and `ATLAS_HOME` are set (names only). `autostart.cmd install -DryRun` prints the task definition and registers nothing.
+
+- Undo: `autostart.cmd uninstall` removes that one task and nothing else. Start it now without logging out: `schtasks /Run /TN "Athena daemon"`.
+- Environment: the task runs in your logon session, so it sees your user environment (the variables set with `setx` or in System Properties). A variable you set after logging in needs one sign-out and sign-in.
+- Logs and the sign-in link: the launcher (`scripts\autostart-run.cmd`) sets `LOG_FILE=1` (the daemon's own redacted log, `DATA_DIR\logs\mira.log`) and throws the console away, so the one-time sign-in link, which is only printed to the console, is never saved. Sign in with the app password. Start `start.cmd` instead and the link is printed as before.
+- If the daemon is already running (from `start.cmd`), the task finds the port busy and gives up after its 3 tries; close that window first.
+- Verified: `scripts/test-autostart.ps1` (38 checks, Windows PowerShell 5.1: the dry-run definition, the launchers, parse and ASCII; it registers nothing; `verify.sh` runs it when PowerShell exists). Not verified: a real registration, a real logon, the hidden window and the restart behaviour.
+
 ## After the run
 
 1. The user pastes `spikes\pc\results\RESULTS.md` back to the cloud session, with the list of checks that were skipped or not verified kept separate from the passes.
