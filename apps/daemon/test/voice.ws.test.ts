@@ -8,7 +8,8 @@ import { openVoiceClient, startWebStage, fakeZonosHandler, type VoiceClient } fr
 import type { Utterance } from '../src/voice/session'
 import type { VoiceFeatureOptions } from '../src/voice/feature'
 import { createVoiceFeature } from '../src/voice/feature'
-import { makeDaemon, type TestDaemon } from './helpers'
+import { makeDaemon, testConfig, type TestDaemon } from './helpers'
+import type { DaemonConfig } from '../src/config'
 
 /**
  * The /ws/voice door through a REAL daemon on an ephemeral loopback port: the refusal matrix (it mirrors the terminal and
@@ -37,14 +38,14 @@ async function signInOverHttp(port: number, code: string, origin: string): Promi
   })
 }
 
-async function live(o: { enabled?: boolean; voice?: VoiceFeatureOptions; attach?: boolean } = {}): Promise<Live> {
+async function live(o: { enabled?: boolean; voice?: VoiceFeatureOptions; attach?: boolean; config?: Partial<DaemonConfig> } = {}): Promise<Live> {
   const utterances: Utterance[] = []
   const lines: string[] = []
   const log = createLogger({ level: 'debug', sink: (l) => void lines.push(l) })
   const voiceOpts: VoiceFeatureOptions = { onUtterance: async (u) => void utterances.push(u), ...(o.voice ?? {}) }
   const d = await makeDaemon({
     signIn: false,
-    config: { port: 0 },
+    config: { port: 0, ...(o.config ?? {}) },
     log,
     voice: { enabled: o.enabled ?? true, fakeTts: fakeZonosHandler() },
     // the real voice feature, with test hooks; the helper still passes the fake server's address
@@ -158,6 +159,29 @@ describe('the upgrade: Host, Origin, cookie, no query string', () => {
       s.on('error', () => resolve(buf.split('\r\n')[0] ?? ''))
     })
     expect(status).toMatch(/^HTTP\/1\.1 400/)
+  })
+})
+
+describe('only the daemon page may use voice, unless dev origins are allowed (as for terminals)', () => {
+  const DEV = 'http://localhost:5173'
+  it('refuses the ticket route and closes the socket for a dev-origin page', async () => {
+    const d = await live()
+    expect((await d.call('/api/voice/ticket', { method: 'POST', origin: DEV })).status).toBe(403)
+    const c = await voice(d, { origin: DEV })
+    expect(c.refused).toBeUndefined() // the allowlist passes it, voice itself says no
+    expect((await c.closed).code).toBe(1008)
+    expect(d.daemon.features.voice.sessions!()).toHaveLength(0)
+    // and the own origin still works
+    await ticket(d)
+  })
+
+  it('TERMINAL_ALLOW_DEV_ORIGINS (the terminal flag) lets the dev origin in', async () => {
+    const d = await live({ config: { terminals: { ...testConfig('unused').terminals, allowDevOrigins: true } } })
+    const res = await d.call('/api/voice/ticket', { method: 'POST', origin: DEV })
+    expect(res.status).toBe(200)
+    const c = await voice(d, { origin: DEV })
+    c.send({ type: 'auth', ticket: ((await res.json()) as { ticket: string }).ticket })
+    await c.waitFor((m) => m.type === 'ready')
   })
 })
 
@@ -285,6 +309,17 @@ describe('one browser voice at a time, and the limits', () => {
     expect(d.utterances).toEqual([])
   })
 
+  it('an odd-length mic frame inside a window is dropped, not handed on', async () => {
+    const d = await live()
+    const c = await ready(d)
+    c.send({ type: 'listen.start', mode: 'push', sampleRate: 16000 })
+    await c.waitFor((m) => m.type === 'state' && m.state === 'listening')
+    const session = d.daemon.features.voice.sessions!()[0]!
+    c.sendBinary(new Uint8Array(641))
+    await until('counted', () => session.stats.strayFrames === 1)
+    expect(session.stats.micBytes).toBe(0)
+  })
+
   it('a listening window hands on exactly the audio sent inside it; cancel drops it unheard', async () => {
     const d = await live()
     const c = await ready(d)
@@ -350,6 +385,13 @@ describe('one browser voice at a time, and the limits', () => {
 })
 
 describe('the session ends with the sign-in and with the switch', () => {
+  it('a session that simply EXPIRES closes the voice socket (4401) at the next check', async () => {
+    const d = await live({ config: { wsHeartbeatMs: 40 } })
+    const c = await ready(d)
+    d.clock.advance(31 * 24 * 3_600_000)
+    expect((await c.closed).code).toBe(4401)
+  })
+
   it('signing out closes the voice socket (4401)', async () => {
     const d = await live()
     const c = await ready(d)

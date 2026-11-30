@@ -174,6 +174,11 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
     maxPayload: SOCKET_MAX_PAYLOAD,
     maxClients: 2,
     onConnection(ws, info) {
+      // Another app on a dev origin (Vite's port) passes the Origin allowlist and carries the cookie: only the daemon's own origin may use voice, unless TERMINAL_ALLOW_DEV_ORIGINS is set (as for terminals).
+      if (!info.ownOrigin && !deps.config.terminals.allowDevOrigins) {
+        ws.close(VOICE_CLOSE.policy, 'origin not allowed')
+        return
+      }
       const entry = { ws, session: undefined as unknown as VoiceSession }
       // the callbacks below run after the ticket, long after this assignment
       const session: VoiceSession = startVoiceSession(ws, info, {
@@ -257,6 +262,7 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
         return c.json(status())
       })
       whenOn.post(VoiceRoutes.voiceTicket, (c) => {
+        if (!security.isOwnOrigin(c.req.header('origin')) && !deps.config.terminals.allowDevOrigins) return c.json({ error: 'forbidden', message: 'Voice opens only from the daemon page itself' }, 403)
         const token = security.parseSessionCookie(c.req.header('cookie'))
         if (!token) return c.json({ error: 'unauthorized', message: 'Sign in required' }, 401)
         return c.json(tickets.mint({ terminalId: 'voice', sessionKey: security.sessionKey(token) }))

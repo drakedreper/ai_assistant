@@ -44,6 +44,8 @@ export interface FeatureUpgradeDeps {
   peerAllowed?: (address: string | undefined, containerMode: boolean) => boolean
   /** Test hook: runs a handshake that passed every check later, as an asynchronous handshake would (default: at once). */
   deferHandshake?: (complete: () => void) => void
+  /** How often session sockets are checked against the session store, so a session that simply EXPIRES is dropped too (default 30 s). */
+  heartbeatMs?: number
 }
 
 interface Entry {
@@ -200,34 +202,44 @@ export function createFeatureUpgrades(deps: FeatureUpgradeDeps): FeatureUpgrades
     }
   }
 
+  const dropRevoked = (): number => {
+    let n = 0
+    for (const e of entries.values()) {
+      if (e.socket.auth !== 'session') continue
+      for (const ws of e.wss.clients) {
+        const key = owners.get(ws)
+        if (key !== undefined && security.validateSessionKey(key)) continue
+        n++
+        try {
+          ws.close(4401, 'signed out')
+        } catch {
+          ws.terminate()
+        }
+        const t = setTimeout(() => ws.terminate(), 1000)
+        t.unref?.()
+      }
+    }
+    return n
+  }
+  let beat: ReturnType<typeof setInterval> | undefined
+
   return {
     claims,
     attach(s) {
       if (entries.size === 0) return // nothing declared: no listener at all
       server = s
       s.on('upgrade', onUpgrade)
-    },
-    dropRevoked() {
-      let n = 0
-      for (const e of entries.values()) {
-        if (e.socket.auth !== 'session') continue
-        for (const ws of e.wss.clients) {
-          const key = owners.get(ws)
-          if (key !== undefined && security.validateSessionKey(key)) continue
-          n++
-          try {
-            ws.close(4401, 'signed out')
-          } catch {
-            ws.terminate()
-          }
-          const t = setTimeout(() => ws.terminate(), 1000)
-          t.unref?.()
-        }
+      // Nothing fires when a session reaches its expiry, so look again on a timer (/ws and the terminal door do the same).
+      if (!beat) {
+        beat = setInterval(() => void dropRevoked(), deps.heartbeatMs ?? 30_000)
+        beat.unref?.()
       }
-      return n
     },
+    dropRevoked,
     stats: () => ({ ...stats }),
     async close() {
+      if (beat) clearInterval(beat)
+      beat = undefined
       server?.off('upgrade', onUpgrade)
       server = undefined
       for (const e of entries.values()) for (const ws of e.wss.clients) ws.close(1001, 'daemon shutting down')

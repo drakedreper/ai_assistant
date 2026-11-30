@@ -236,6 +236,17 @@ describe('the utterance handler', () => {
     expect(sent).toEqual([])
   })
 
+  it('the real handler logs no transcript text at debug level, on success or on a lane failure', async () => {
+    const lines: string[] = []
+    const dlog = createLogger({ level: 'debug', sink: (l) => void lines.push(l) })
+    const sig = new AbortController().signal
+    const words = 'Zebra marmalade seventeen'
+    await createUtteranceHandler({ stt: () => provider(words), deliver: () => async () => undefined, log: dlog })({ pcm: pcm(), mode: 'push', signal: sig })
+    await createUtteranceHandler({ stt: () => provider(words), deliver: () => async () => Promise.reject(new Error(words)), log: dlog })({ pcm: pcm(), mode: 'push', signal: sig }).catch(() => undefined)
+    expect(lines.length).toBeGreaterThan(0)
+    expect(lines.join(String.fromCharCode(10))).not.toMatch(/Zebra|marmalade/i)
+  })
+
   it('refuses when speech-to-text is off, when no chat is attached, and an empty transcript; a lane failure is `lane`', async () => {
     const sig = new AbortController().signal
     const k = async (p: Parameters<typeof createUtteranceHandler>[0]): Promise<string> => ((await createUtteranceHandler(p)({ pcm: pcm(), mode: 'push', signal: sig }).catch((x: unknown) => x)) as SttError).kind
