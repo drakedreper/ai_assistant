@@ -463,9 +463,9 @@ describe('Wave 0 stubs', () => {
     expect(() => presetWeightsFromAffect({ valence: 0, arousal: 0, dominance: 0, label: 'happy' })).toThrow(/not implemented/)
   })
 
-  it('brain/links: the functions throw "not implemented"', () => {
-    expect(() => parseWikiLinks('[[a]]')).toThrow(/not implemented/)
-    expect(() => resolveLink('a', ['a.md'])).toThrow(/not implemented/)
-    expect(() => journalNotePath(NOW)).toThrow(/not implemented/)
+  it('brain/links: filled in by phase 5 (full tests: apps/daemon/test/brain.links.test.ts)', () => {
+    expect(parseWikiLinks('[[a]]').map((l) => l.target)).toEqual(['a'])
+    expect(resolveLink('a', ['a.md'])).toBe('a.md')
+    expect(journalNotePath(NOW)).toMatch(/^20-journal\/\d{4}\/\d{4}-\d{2}-\d{2}\.md$/)
   })
 })
