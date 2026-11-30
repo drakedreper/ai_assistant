@@ -9,14 +9,17 @@ import {
   MIN_ROOM_SIDE,
   buildLayout,
   classifyNode,
+  clampToLimits,
   dioramaNeeds,
   frameDistance,
   frameRate,
   orbitPosition,
+  roomNeeds,
   viewFromAnchor,
   type Found,
 } from './roomLayout'
 import { loadRoomUrl, pickRoomUrl } from './roomSource'
+import { LIVING_ROOM, isMeasuredRoom } from './livingRoomMeasured'
 
 const sha = 'a'.repeat(64)
 const room = (path: string, id = 'r', name?: string) => ({ path, bytes: 10, sha256: sha, id, ...(name ? { name } : {}) })
@@ -159,5 +162,59 @@ describe('wiring in RoomScene (no react-three-fiber renderer here, so the source
   })
   it('the frame cap is the shared one', () => {
     expect(src).toMatch(/frameRate\(mode, IS_STATIC\)/)
+  })
+})
+
+describe('the measured living room (living-room.glb, 2026-11-30)', () => {
+  const none: Found = { anchors: {}, lights: [] }
+  const { min, max } = LIVING_ROOM.bounds
+  const real = () => buildLayout({ min: [...min], max: [...max] }, none)!
+
+  it('is recognised by its bounds, within the tolerance, and not when they differ', () => {
+    expect(isMeasuredRoom(min, max)).toBe(true)
+    expect(isMeasuredRoom([min[0] - 0.3, min[1], min[2]], max)).toBe(true)
+    expect(isMeasuredRoom([min[0] - 1, min[1], min[2]], max)).toBe(false)
+    expect(isMeasuredRoom([0, 0, 0], [6, 3, 5])).toBe(false)
+  })
+  it('puts her spot on the rug point of the scene and the floor on y = 0', () => {
+    const l = real()
+    expect(l.offset[0] + LIVING_ROOM.athena.x).toBeCloseTo(SPOTS.rug.x)
+    expect(l.offset[2] + LIVING_ROOM.athena.z).toBeCloseTo(SPOTS.rug.z)
+    expect(l.offset[1]).toBeCloseTo(0.035)
+  })
+  it('has a wide field of view, a view direction and a camera box that holds her spot', () => {
+    const l = real()
+    expect(l.fov).toBe(50)
+    expect(l.view).toEqual({ az: LIVING_ROOM.camera.az, el: LIVING_ROOM.camera.el })
+    const box = l.limits!
+    expect(SPOTS.rug.x).toBeGreaterThan(box.minX)
+    expect(SPOTS.rug.x).toBeLessThan(box.maxX)
+    expect(SPOTS.rug.z).toBeGreaterThan(box.minZ)
+    expect(SPOTS.rug.z).toBeLessThan(box.maxZ)
+  })
+  it('the camera at every size stays inside the floor box and near eye level', () => {
+    const l = real()
+    for (const [mode, aspect] of [['mini', 1.33], ['quarter', 0.86], ['half', 1.4], ['full', 1.82]] as const) {
+      const { needH, needW } = roomNeeds(mode, aspect)
+      const d = frameDistance(needH, needW, aspect, l.fov!)
+      const raw = orbitPosition(l.target, d, l.view!.az, l.view!.el)
+      const p = clampToLimits(raw, l.limits)
+      expect(p[0]).toBeGreaterThanOrEqual(l.limits!.minX)
+      expect(p[0]).toBeLessThanOrEqual(l.limits!.maxX)
+      expect(p[2]).toBeGreaterThanOrEqual(l.limits!.minZ)
+      expect(p[2]).toBeLessThanOrEqual(l.limits!.maxZ)
+      expect(p[1]).toBeGreaterThan(1.1)
+      expect(p[1]).toBeLessThan(2.0)
+    }
+  })
+  it('another room keeps the generic layout: no fov, no limits', () => {
+    const l = buildLayout({ min: [0, 0, 0], max: [8, 3, 6] }, none)!
+    expect(l.fov).toBeUndefined()
+    expect(l.limits).toBeUndefined()
+    expect(l.target[1]).toBe(0.98)
+  })
+  it('clampToLimits moves only x and z, and does nothing without limits', () => {
+    expect(clampToLimits([9, 1.4, -9], { minX: 0, maxX: 2, minZ: -3, maxZ: -1 })).toEqual([2, 1.4, -3])
+    expect(clampToLimits([9, 1.4, -9], undefined)).toEqual([9, 1.4, -9])
   })
 })

@@ -1,5 +1,6 @@
 import { SPOTS, type PropId, type V3 } from '../constants'
 import type { RoomMode } from '../../state/store'
+import { LIVING_ROOM, isMeasuredRoom } from './livingRoomMeasured'
 
 /**
  * The pure parts of the room model: which named nodes of the GLB mean what, where the room sits in the scene's frame, the
@@ -66,6 +67,10 @@ export interface RoomLayout {
   target: V3
   /** Camera direction from an `anchor_camera` node (azimuth, elevation in radians), when the room has one. */
   view?: { az: number; el: number }
+  /** Vertical field of view of the camera in this room (degrees), when the room wants another than the diorama's. */
+  fov?: number
+  /** The box the camera must stay in (scene frame, x and z), so it never ends up inside a wall. */
+  limits?: { minX: number; maxX: number; minZ: number; maxZ: number }
   hotspots: RoomHotspot[]
   lights: V3[]
   /** Half the room's longer side, within bounds: how far the shadow camera must see. */
@@ -100,24 +105,30 @@ export function buildLayout(bounds: Bounds, found: Found, rug: { x: number; z: n
   if (w < MIN_ROOM_SIDE || d < MIN_ROOM_SIDE || w > MAX_ROOM_SIDE || d > MAX_ROOM_SIDE) return undefined
   const usable = (a: Anchor | undefined): a is Anchor => a !== undefined && finite(a.position)
   const rugAnchor = found.anchors.rug
-  const rx = usable(rugAnchor) ? rugAnchor.position[0] : (bounds.min[0] + bounds.max[0]) / 2
-  const rz = usable(rugAnchor) ? rugAnchor.position[2] : (bounds.min[2] + bounds.max[2]) / 2
+  const measured = isMeasuredRoom(bounds.min, bounds.max)
+  const spot = measured ? LIVING_ROOM.athena : undefined
+  const rx = spot ? spot.x : usable(rugAnchor) ? rugAnchor.position[0] : (bounds.min[0] + bounds.max[0]) / 2
+  const rz = spot ? spot.z : usable(rugAnchor) ? rugAnchor.position[2] : (bounds.min[2] + bounds.max[2]) / 2
   const offset: V3 = [rug.x - rx, -bounds.min[1], rug.z - rz]
-  const target: V3 = [rug.x, 0.98, rug.z]
+  const target: V3 = [rug.x, measured ? LIVING_ROOM.camera.targetY : 0.98, rug.z]
   const hotspots: RoomHotspot[] = []
   for (const id of HOTSPOT_KEYS) {
     const a = found.anchors[`hotspot_${id}`] ?? (id === 'work' ? found.anchors.desk : undefined)
     if (usable(a)) hotspots.push({ id, position: add(a.position, offset), size: clampSize(a.size) })
   }
   const cam = found.anchors.camera
-  const view = usable(cam) ? viewFromAnchor(target, add(cam.position, offset)) : undefined
+  const view = measured ? { az: LIVING_ROOM.camera.az, el: LIVING_ROOM.camera.el } : usable(cam) ? viewFromAnchor(target, add(cam.position, offset)) : undefined
+  const i = LIVING_ROOM.interior
   return {
     offset,
     target,
     ...(view ? { view } : {}),
+    ...(measured
+      ? { fov: LIVING_ROOM.camera.fov, limits: { minX: i.minX + offset[0], maxX: i.maxX + offset[0], minZ: i.minZ + offset[2], maxZ: i.maxZ + offset[2] } }
+      : {}),
     hotspots,
     lights: found.lights.filter((l) => finite(l)).slice(0, MAX_LIGHTS).map((l) => add(l, offset)),
-    shadowExtent: Math.min(12, Math.max(3.6, Math.max(w, d) / 2)),
+    shadowExtent: measured ? 5 : Math.min(12, Math.max(3.6, Math.max(w, d) / 2)),
   }
 }
 
@@ -130,9 +141,18 @@ export function dioramaNeeds(mode: RoomMode, aspect: number): { needH: number; n
   }
 }
 
-/** The same for a real room: her and the furniture around her rather than the whole room, so she is not shrunk to fit a big space. Not yet tuned by eye (no real room model at hand). */
+/**
+ * The same for the real room (measured, 50 degree field of view): her whole figure plus the room around her. Tuned by eye on
+ * 2026-11-30 against living-room.glb at 398x464 (quarter), 754x538 (half), 1510x830 (full) and 318x238 (mini).
+ */
 export function roomNeeds(mode: RoomMode, aspect: number): { needH: number; needW: number } {
-  return { needH: mode === 'mini' ? 1.9 : aspect > 1.45 && mode !== 'full' ? 2.0 : 2.15, needW: mode === 'mini' ? 2.3 : aspect < 1 ? 2.2 : 2.7 }
+  return { needH: mode === 'mini' ? 1.25 : aspect > 1.45 ? 1.65 : 1.4, needW: mode === 'mini' ? 1.6 : aspect < 1 ? 1.55 : 2.6 }
+}
+
+/** Keep a camera position inside the room's floor box (x and z; y untouched). Without limits the position is returned as is. */
+export function clampToLimits(p: V3, limits: RoomLayout['limits']): V3 {
+  if (!limits) return p
+  return [Math.min(limits.maxX, Math.max(limits.minX, p[0])), p[1], Math.min(limits.maxZ, Math.max(limits.minZ, p[2]))]
 }
 
 /** Camera distance so a needH x needW half-extent box fits a panel of this aspect at this vertical field of view (degrees). */

@@ -7,11 +7,15 @@ import { useEffect, useState } from 'react'
  * when there is no content, no manifest route or no .vrm file the answer is `undefined` and the diorama is drawn.
  */
 
-/** The first .vrm character of a manifest, as the URL the browser loads it from; undefined when there is none. */
+/** Her default outfit: the manifest lists the outfits alphabetically (bathrobe, loosejacket, uniform), and she wears the uniform. */
+const DEFAULT_OUTFIT = /uniform/i
+
+/** The .vrm character of a manifest, as the URL the browser loads it from: the uniform outfit if there is one, else the first .vrm; undefined when there is none. */
 export function pickVrmUrl(manifest: unknown): string | undefined {
   const parsed = ContentManifest.safeParse(manifest)
   if (!parsed.success) return undefined
-  const entry = parsed.data.characters.find((c) => c.path.toLowerCase().endsWith('.vrm'))
+  const vrms = parsed.data.characters.filter((c) => c.path.toLowerCase().endsWith('.vrm'))
+  const entry = vrms.find((c) => DEFAULT_OUTFIT.test(c.path) || DEFAULT_OUTFIT.test(c.id)) ?? vrms[0]
   return entry ? VoiceRoutes.contentFile(entry.path) : undefined
 }
 

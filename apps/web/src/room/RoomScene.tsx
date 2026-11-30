@@ -4,7 +4,7 @@ import * as THREE from 'three'
 import type { RoomMode } from '../state/store'
 import { isNightNow, useStore } from '../state/store'
 import { AvatarCharacter, useAvatarEnabled } from './vrm/LazyCharacter'
-import { DIORAMA_VIEW, dioramaNeeds, frameDistance, frameRate, orbitPosition, roomNeeds, type RoomLayout } from './glb/roomLayout'
+import { DIORAMA_VIEW, clampToLimits, dioramaNeeds, frameDistance, frameRate, orbitPosition, roomNeeds, type RoomLayout } from './glb/roomLayout'
 import { useRoomModelUrl } from './glb/roomSource'
 import { DT_MAX, IS_STATIC, PAL, ROOM, prefersReducedMotion } from './constants'
 import { Bed, Bookshelf, Cushion, Desk, FairyLights, FloorLamp, Pinboard, Plant, Rug, SideTable, WallCalendar } from './Furniture'
@@ -52,14 +52,19 @@ function CameraRig({ mode, room }: { mode: RoomMode; room: RoomLayout | undefine
     const aspect = size.width / Math.max(1, size.height)
     // half extents the picture needs (diorama: tuned by eye); narrow panels crop a little instead of shrinking her
     const { needH, needW } = room ? roomNeeds(mode, aspect) : dioramaNeeds(mode, aspect)
-    const d = frameDistance(needH, needW, aspect, FOV)
+    const fov = room?.fov ?? FOV
+    if (cam.fov !== fov) {
+      cam.fov = fov
+      cam.updateProjectionMatrix()
+    }
+    const d = frameDistance(needH, needW, aspect, fov)
     const target = room ? room.target : ([TARGET.x, TARGET.y, TARGET.z] as const)
     const base = room?.view ?? DIORAMA_VIEW
     par.current.x = THREE.MathUtils.damp(par.current.x, reduced ? 0 : st.pointer.x, 2.5, dt)
     par.current.y = THREE.MathUtils.damp(par.current.y, reduced ? 0 : st.pointer.y, 2.5, dt)
     const az = base.az + par.current.x * 0.07
     const el = base.el + par.current.y * 0.03
-    const p = orbitPosition([target[0], target[1], target[2]], d, az, el)
+    const p = clampToLimits(orbitPosition([target[0], target[1], target[2]], d, az, el), room?.limits)
     cam.position.set(p[0], p[1], p[2])
     cam.lookAt(target[0], target[1], target[2])
   })
