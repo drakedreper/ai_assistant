@@ -37,7 +37,7 @@ export type { MockToolOptions } from './tools-mock'
 export { EMOTION_TAGS, EmotionStreamParser, isEmotion, parseEmotionText, parseSentences, stripEmotionTags } from './emotion'
 export type { EmotionEvent, EmotionParserOptions, EmotionSegment } from './emotion'
 
-export { buildDynamicBlock, buildStablePrompt, buildSystemPrompt, isQuietHours, localDate } from './persona'
+export { buildDynamicBlock, buildStablePrompt, buildSystemPrompt, cleanSituation, isQuietHours, localDate, MAX_SITUATION_CHARS } from './persona'
 export type { PersonaContext } from './persona'
 
 export { assessRisk, assessRiskDetailed, auditTarget, createPermissionBroker, findExternalTool, hasPrivateInput, isOutside } from './permissions'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildDynamicBlock, buildStablePrompt, buildSystemPrompt, isQuietHours, localDate } from '../src'
+import { buildDynamicBlock, buildStablePrompt, buildSystemPrompt, cleanSituation, isQuietHours, localDate, MAX_SITUATION_CHARS } from '../src'
 import { buildSnapshot } from '@ai-assistant/shared/fixtures'
 import type { Persona } from '@ai-assistant/shared'
 import { NOW } from './helpers'
@@ -166,5 +166,23 @@ describe('isQuietHours', () => {
     expect(isQuietHours({ from: 'x', to: 'y' }, NOW)).toBe(false)
     expect(isQuietHours({ from: '07:00', to: '07:00' }, NOW)).toBe(false)
     expect(isQuietHours({ from: '25:00', to: '07:00' }, NOW)).toBe(false)
+  })
+})
+
+describe('the situation in the dynamic block (phase 6)', () => {
+  it('control, separator and bidi characters become spaces; empty is undefined; long is capped', () => {
+    const cp = (n: number): string => String.fromCodePoint(n)
+    expect(cleanSituation(`a${cp(0x202e)}b${cp(0)}c${cp(0x2028)}d${cp(0x2066)}e`)).toBe('a b c d e')
+    expect(cleanSituation(`  ${cp(0x0b)}  `)).toBeUndefined()
+    expect(cleanSituation(undefined)).toBeUndefined()
+    const long = cleanSituation('x'.repeat(5000))!
+    expect(long.length).toBe(MAX_SITUATION_CHARS)
+    expect(long.endsWith('...')).toBe(true)
+  })
+
+  it('goes on its own line after the date, and an absent situation leaves the block as it was', () => {
+    const at = new Date(2026, 10, 2, 8, 15)
+    expect(buildDynamicBlock(persona(), at, 'Next event today at 10:30.')).toBe(['Today is Monday, 2026-11-02. It is morning for the user.', 'Right now in the app: Next event today at 10:30.'].join('\n'))
+    expect(buildDynamicBlock(persona(), at, '   ')).toBe(buildDynamicBlock(persona(), at))
   })
 })
