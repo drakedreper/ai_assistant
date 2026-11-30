@@ -46,7 +46,7 @@ function FeatureNavBadge({ id }: { id: 'money' | 'voice' | 'brain' | 'proactive'
   return <span className={cn('text-[11px]', label === 'on' ? 'font-medium text-ok' : 'text-faint')}>{label}</span>
 }
 
-function NavBadge({ id }: { id: SettingsSection }): ReactNode {
+export function NavBadge({ id }: { id: SettingsSection }): ReactNode {
   const claude = useSnap((d) => d.settings.claude)
   const rules = useSnap((d) => d.settings.trustRules)
   const guest = useSnap((d) => d.settings.guestMode)

@@ -11,6 +11,16 @@ export function nextTabIndex(key: string, current: number, count: number): numbe
   return null
 }
 
+/**
+ * What a key does in a tab strip, from the tab that has FOCUS (not the selected one: with a slow onChange the selection lags
+ * behind the focus). Automatic activation selects the tab it moves to; manual activation only moves focus (Enter or Space on
+ * the focused tab selects it, as for any button), for strips whose selection has side effects.
+ */
+export function tabKeyAction(key: string, focused: number, count: number, manual: boolean): { focus: number; select: boolean } | null {
+  const next = nextTabIndex(key, focused, count)
+  return next === null ? null : { focus: next, select: !manual }
+}
+
 /** Segmented control / tab strip. */
 export function Segmented<T extends string>({
   value,
@@ -19,6 +29,7 @@ export function Segmented<T extends string>({
   className,
   size = 'sm',
   ariaLabel,
+  manual = false,
 }: {
   value: T
   onChange: (v: T) => void
@@ -26,18 +37,21 @@ export function Segmented<T extends string>({
   className?: string
   size?: 'xs' | 'sm'
   ariaLabel?: string
+  /** Arrow keys move focus only; Enter or Space selects. Use where choosing a tab starts work (a terminal, a saved setting). */
+  manual?: boolean
 }) {
   // Tab pattern: one stop in the strip (the selected tab), arrow keys, Home and End move and select.
   const selectedIndex = Math.max(0, options.findIndex((o) => o.value === value))
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    const next = nextTabIndex(e.key, selectedIndex, options.length)
-    if (next === null) return
+    const tabs = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')]
+    const at = tabs.indexOf((e.target as HTMLElement).closest<HTMLElement>('[role="tab"]') as HTMLElement)
+    const act = tabKeyAction(e.key, at < 0 ? selectedIndex : at, options.length, manual)
+    if (!act) return
     e.preventDefault()
-    const o = options[next]
+    const o = options[act.focus]
     if (!o) return
-    onChange(o.value)
-    const tabs = e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')
-    tabs[next]?.focus()
+    if (act.select) onChange(o.value)
+    tabs[act.focus]?.focus()
   }
   return (
     <div role="tablist" aria-label={ariaLabel} onKeyDown={onKeyDown} className={cn('inline-flex rounded-lg border border-line bg-tint/4 p-0.5', className)}>

@@ -360,3 +360,31 @@ describe('the voice.state event (every open window)', () => {
     expect(h({ ...useStore.getState(), voiceLive: { state: 'transcribing' } }, ev('idle'), store)).toEqual({ voiceLive: { state: 'idle' } })
   })
 })
+
+describe('Space on a focused control', () => {
+  it('is left to the control (a switch, tab, link or button), but still holds the mic button', async () => {
+    const mk = () => {
+      const listeners: Array<(e: unknown) => void> = []
+      const target = {
+        addEventListener: (t: string, fn: (e: never) => void) => void (t === 'keydown' && listeners.push(fn as (e: unknown) => void)),
+        removeEventListener: () => undefined,
+      }
+      const down = (el: unknown): boolean => {
+        const ev = { code: 'Space', repeat: false, target: el, prevented: false, preventDefault() { ev.prevented = true } }
+        for (const fn of listeners) fn(ev)
+        return ev.prevented
+      }
+      return { target, down }
+    }
+    const k = mk()
+    const off = installPushToTalkKey(k.target)
+    voiceOn(true)
+    rig()
+    const sw = { tagName: 'BUTTON', getAttribute: (n: string) => (n === 'role' ? 'switch' : null) }
+    expect(k.down(sw)).toBe(false)
+    expect(k.down({ tagName: 'A', getAttribute: () => null })).toBe(false)
+    expect(k.down({ tagName: 'BUTTON', getAttribute: (n: string) => (n === 'data-ptt' ? 'true' : null) })).toBe(true)
+    await flush()
+    off()
+  })
+})

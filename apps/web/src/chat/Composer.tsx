@@ -21,6 +21,7 @@ export function MicButton({ className, size = 'md' }: { className?: string; size
       type="button"
       {...pushToTalkHandlers(live)}
       aria-pressed={micOn}
+      data-ptt="true"
       aria-keyshortcuts={live ? 'Space' : undefined}
       aria-label={live ? 'Hold to talk to Mira' : 'Talk to Mira (voice demo)'}
       title={

@@ -266,6 +266,19 @@ export function isTypingTarget(t: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
+/**
+ * Space must keep activating what has focus (a switch, a tab, a link, a button): the shortcut leaves those alone. The mic
+ * button itself is the exception (Space holds it, as the shortcut does), marked by data-ptt.
+ */
+export function isActivatable(t: EventTarget | null): boolean {
+  const el = t as { tagName?: string; getAttribute?: (n: string) => string | null } | null
+  if (!el || typeof el !== 'object') return false
+  const tag = (el.tagName ?? '').toUpperCase()
+  const role = el.getAttribute?.('role') ?? ''
+  if (!['BUTTON', 'A', 'SUMMARY'].includes(tag) && !/^(tab|switch|checkbox|radio|button|link|menuitem|option)$/.test(role)) return false
+  return el.getAttribute?.('data-ptt') !== 'true'
+}
+
 interface KeyLike {
   code: string
   repeat?: boolean
@@ -289,7 +302,7 @@ export function installPushToTalkKey(target: KeyTarget = window as unknown as Ke
   keyUsers++
   if (keyUsers === 1) {
     const down = (e: KeyLike): void => {
-      if (e.code !== 'Space' || isTypingTarget(e.target) || !liveVoiceOn(useStore.getState())) return
+      if (e.code !== 'Space' || isTypingTarget(e.target) || isActivatable(e.target) || !liveVoiceOn(useStore.getState())) return
       e.preventDefault()
       if (e.repeat || keyHeld) return
       keyHeld = true

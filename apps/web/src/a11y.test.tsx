@@ -3,14 +3,16 @@ import { buildSnapshot } from '@ai-assistant/shared/fixtures'
 import React from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { MicButton } from './chat/Composer'
-import { Segmented, nextTabIndex } from './components/ui/Segmented'
+import { Composer, MicButton } from './chat/Composer'
+import { isActivatable } from './chat/voice'
+import { Segmented, nextTabIndex, tabKeyAction } from './components/ui/Segmented'
 import { Rail } from './layout/Rail'
 import { useStore } from './state/store'
 import { MoneyStatusBanner } from './views/money/components/MockBanner'
 import { bannerModel } from './views/money/lib'
 import { MailList } from './views/communication/MailList'
-import { featureOnLabel } from './views/settings'
+import { featureOnLabel, NavBadge } from './views/settings'
+import { AccountErrors, SyncStatus } from './views/communication'
 
 /**
  * The minimal WCAG 2.2 AA pass over the parts built in plan phases 3 to 6 (names, roles, keyboard, live regions, and the
@@ -174,5 +176,91 @@ describe('the Settings navigation', () => {
     expect(featureOnLabel(true)).toBe('on')
     expect(featureOnLabel(false)).toBe('off')
     expect(featureOnLabel(undefined)).toBe('off')
+  })
+})
+
+// ---------------------------------------------------------------- review follow-ups
+
+describe('Segmented keys follow the focused tab', () => {
+  it('automatic activation selects the tab it moves to, from the focused tab, not the selected one', () => {
+    expect(tabKeyAction('ArrowRight', 1, 3, false)).toEqual({ focus: 2, select: true })
+    // two quick presses with a slow onChange: the focus (not the stale selection) decides the next tab
+    expect(tabKeyAction('ArrowRight', 2, 3, false)).toEqual({ focus: 0, select: true })
+  })
+  it('manual activation moves focus only (no terminal attached, no setting saved by an arrow)', () => {
+    expect(tabKeyAction('ArrowLeft', 0, 3, true)).toEqual({ focus: 2, select: false })
+    expect(tabKeyAction('End', 0, 3, true)).toEqual({ focus: 2, select: false })
+    expect(tabKeyAction('Enter', 0, 3, true)).toBeNull()
+  })
+  it('the Work sections and the Voice provider strips are manual', () => {
+    for (const f of ['views/work/index.tsx', 'views/settings/components/PersonaSection.tsx']) {
+      const src = readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')
+      expect(src).toMatch(/ariaLabel="(Work sections|Voice provider)"\r?\n\s+manual\r?\n/)
+    }
+  })
+})
+
+describe('Money: the runway info icon is one tab stop', () => {
+  it('is not wrapped in a second focusable span', () => {
+    const src = readFileSync(new URL('./views/money/components/IndependenceCard.tsx', import.meta.url), 'utf8')
+    expect(src).not.toMatch(/<Tip focusable/)
+  })
+})
+
+describe('Communication announcements', () => {
+  it('a failed account is an alert naming the account', () => {
+    const html = renderToStaticMarkup(<AccountErrors accounts={[{ provider: 'google', state: 'error', error: 'token expired' }, { provider: 'microsoft', state: 'connected' }]} />)
+    expect(html).toContain('role="alert"')
+    expect(html).toContain('Gmail: token expired')
+    expect(html).not.toContain('Outlook')
+    expect(renderToStaticMarkup(<AccountErrors accounts={[{ provider: 'google', state: 'connected' }]} />)).toBe('')
+  })
+  it('a running sync is announced in a status region, and an idle one says nothing', () => {
+    expect(renderToStaticMarkup(<SyncStatus busy />)).toMatch(/role="status"[^>]*>Syncing your mail</)
+    expect(renderToStaticMarkup(<SyncStatus busy={false} />)).toMatch(/role="status"[^>]*><\/span>/)
+  })
+})
+
+describe('Settings navigation badges', () => {
+  it('render on for an enabled feature and off for a disabled one', () => {
+    const d = buildSnapshot(now)
+    const set = (v: boolean): void =>
+      useStore.setState({ data: { ...d, settings: { ...d.settings, voice: { enabled: v, tts: 'zonos', stt: 'whisper' } } } })
+    set(true)
+    expect(renderToStaticMarkup(<NavBadge id="voice" />)).toContain('>on<')
+    set(false)
+    expect(renderToStaticMarkup(<NavBadge id="voice" />)).toContain('>off<')
+  })
+})
+
+describe('contrast fixes that are easy to undo', () => {
+  it('Claude lanes that are off are not dimmed (dimming drops the text under 4.5:1)', () => {
+    const src = readFileSync(new URL('./views/settings/components/ClaudeSection.tsx', import.meta.url), 'utf8')
+    expect(src).not.toMatch(/opacity-\d+/)
+  })
+  it('the composer shows focus with the 3:1 edge token, a border and a ring on its container', () => {
+    const html = renderToStaticMarkup(<Composer />)
+    expect(html).toContain('border-edge')
+    expect(html).toContain('focus-within:border-mira')
+    expect(html).toContain('focus-within:ring-2')
+  })
+})
+
+describe('the mic button takes the Space shortcut, other controls keep Space', () => {
+  const el = (tagName: string, attrs: Record<string, string> = {}) => ({ tagName, getAttribute: (n: string) => attrs[n] ?? null }) as unknown as EventTarget
+  it('a focused button, tab, switch or link activates normally', () => {
+    expect(isActivatable(el('BUTTON'))).toBe(true)
+    expect(isActivatable(el('DIV', { role: 'tab' }))).toBe(true)
+    expect(isActivatable(el('BUTTON', { role: 'switch' }))).toBe(true)
+    expect(isActivatable(el('A'))).toBe(true)
+  })
+  it('the page body, the room and the mic button itself are not', () => {
+    expect(isActivatable(el('BODY'))).toBe(false)
+    expect(isActivatable(el('DIV'))).toBe(false)
+    expect(isActivatable(el('BUTTON', { 'data-ptt': 'true' }))).toBe(false)
+    expect(isActivatable(null)).toBe(false)
+  })
+  it('the mic button carries the marker', () => {
+    expect(renderToStaticMarkup(<MicButton />)).toContain('data-ptt="true"')
   })
 })

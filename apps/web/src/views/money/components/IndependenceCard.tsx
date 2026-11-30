@@ -42,7 +42,7 @@ export function IndependenceCard({ plan, monthlySaved, className }: { plan: Fina
           <div>
             <div className="flex items-center gap-1 text-[11px] tracking-wide text-faint uppercase">
               Runway now
-              <Tip focusable text={plan.basis} align="start" side="bottom">
+              <Tip text={plan.basis} align="start" side="bottom">
                 <span tabIndex={0} role="img" aria-label={`How runway is counted: ${plan.basis}`} className="cursor-help text-faint hover:text-muted">
                   <Info className="size-3" aria-hidden />
                 </span>

@@ -10,6 +10,26 @@ import { MailList, type MailFilter } from './MailList'
 import { QuickLinksPanel, VipsPanel } from './SidePanels'
 import { ThreadPane } from './ThreadPane'
 
+/** Announces a sync to a screen reader (the spinner is only painted). */
+export function SyncStatus({ busy }: { busy: boolean }) {
+  return (
+    <span role="status" className="sr-only">
+      {busy ? 'Syncing your mail' : ''}
+    </span>
+  )
+}
+
+/** The accounts whose last sync failed, as one alert. */
+export function AccountErrors({ accounts }: { accounts: Array<{ provider: string; state: string; error?: string | null }> | undefined }) {
+  const failed = (accounts ?? []).filter((a) => a.state === 'error')
+  if (failed.length === 0) return null
+  return (
+    <p role="alert" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12px] text-warn">
+      {failed.map((a) => `${a.provider === 'google' ? 'Gmail' : 'Outlook'}: ${a.error ?? 'the last sync failed'}`).join(' · ')}
+    </p>
+  )
+}
+
 /**
  * COMMUNICATION: one prioritised inbox across Gmail and Outlook.com. Rule-based priority with reasons you can check, the
  * thread on demand as plain text, replies saved as drafts in your own mailbox (the app never sends), and quick links.
@@ -89,18 +109,9 @@ export function CommunicationView() {
             <RefreshCw className={cn('size-3.5', busy && 'animate-spin')} aria-hidden /> Sync now
           </Button>
         )}
-        <span role="status" className="sr-only">
-          {busy ? 'Syncing your mail' : ''}
-        </span>
+        <SyncStatus busy={busy} />
       </header>
-      {comms?.accounts.some((a) => a.state === 'error') && (
-        <p role="alert" className="rounded-lg border border-warn/30 bg-warn/10 px-3 py-2 text-[12px] text-warn">
-          {comms.accounts
-            .filter((a) => a.state === 'error')
-            .map((a) => `${a.provider === 'google' ? 'Gmail' : 'Outlook'}: ${a.error ?? 'the last sync failed'}`)
-            .join(' · ')}
-        </p>
-      )}
+      <AccountErrors accounts={comms?.accounts} />
       {error && (
         <p role="alert" className="rounded-lg border border-bad/30 bg-bad/10 px-3 py-2 text-[12px] text-bad">
           {error}
