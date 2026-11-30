@@ -1,5 +1,5 @@
 import type { Context, MiddlewareHandler } from 'hono'
-import { DaemonRoutes } from '@ai-assistant/shared'
+import { DaemonRoutes, VoiceRoutes } from '@ai-assistant/shared'
 import type { Logger } from '../log'
 import type { Security, Verdict } from '../security'
 
@@ -42,6 +42,10 @@ export function reject(c: Context, v: Extract<Verdict, { ok: false }>, extra?: R
   return c.json({ error: v.code, message: v.message }, v.status)
 }
 
+/** Content files (src/content/routes.ts): the prefix and the one Cache-Control value securityHeaders keeps there. */
+export const CONTENT_FILES_PREFIX = `${VoiceRoutes.content}/files/`
+export const CONTENT_FILE_CACHE = 'private, no-cache'
+
 /**
  * Headers for every response. No CORS headers are ever added: the browser app is same-origin (the Vite dev server
  * proxies), so there is no cross-origin reader to allow.
@@ -57,7 +61,10 @@ export function securityHeaders(): MiddlewareHandler {
     h.set('Cross-Origin-Resource-Policy', 'same-origin')
     h.set('Permissions-Policy', 'camera=(self), microphone=(self), geolocation=(), payment=(), usb=()')
     if (classify(c.req.path) !== 'static') {
-      h.set('Cache-Control', 'no-store')
+      // The one exception: a content file the route served itself (src/content/routes.ts) keeps its own
+      // 'private, no-cache' + ETag, so the browser stores the large VRM and GLB files and revalidates them. Only that exact
+      // value under the files prefix is kept; every other answer there (404, errors) is no-store like the rest of /api.
+      if (!(c.req.path.startsWith(CONTENT_FILES_PREFIX) && h.get('Cache-Control') === CONTENT_FILE_CACHE)) h.set('Cache-Control', 'no-store')
       if (!h.has('Content-Security-Policy')) h.set('Content-Security-Policy', "default-src 'none'; frame-ancestors 'none'")
     }
   }

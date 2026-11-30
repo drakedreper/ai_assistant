@@ -2,6 +2,7 @@ import { Readable } from 'node:stream'
 import type { Context } from 'hono'
 import { VoiceRoutes } from '@ai-assistant/shared'
 import type { FeatureRoutes } from '../features'
+import { CONTENT_FILE_CACHE, CONTENT_FILES_PREFIX } from '../http/guards'
 import type { ContentService } from './service'
 
 /**
@@ -13,14 +14,14 @@ import type { ContentService } from './service'
  * session cookie (the daemon's gate runs before any handler), so a page on another origin or a script without the cookie
  * cannot read a licensed model. Every refusal is the same 404, so a probe learns nothing about what is in the folder.
  */
-const FILES_PREFIX = `${VoiceRoutes.content}/files/`
+const FILES_PREFIX = CONTENT_FILES_PREFIX
 const NOT_FOUND = { error: 'not_found', message: 'No such file' }
 
 /**
  * The browser may keep a file but must ask again each time (If-None-Match, a 304 costs no body). The general security
- * headers write `no-store` over this on the way out until the integrator adds the exception for /api/content/files/.
+ * headers (http/guards.ts) keep exactly this value under the files prefix and write `no-store` over anything else.
  */
-const CACHE = 'private, no-cache'
+const CACHE = CONTENT_FILE_CACHE
 
 /** True when an If-None-Match header names this ETag (weak or strong, or "*"). */
 export function etagMatches(header: string | undefined, etag: string): boolean {

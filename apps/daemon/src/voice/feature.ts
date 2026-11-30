@@ -1,4 +1,5 @@
 import { VoiceRoutes, VoiceSettingsPatch, type Persona, type VoiceSettings, type VoiceState, type VoiceStatus } from '@ai-assistant/shared'
+import { createContentService, registerContentRoutes } from '../content'
 import type { DaemonFeature, FeatureDeps, FeatureSocket } from '../features'
 import { loopbackUrl } from '../net/loopback'
 import type { StageHub } from '../stage/hub'
@@ -46,6 +47,8 @@ export interface VoiceFeatureOptions {
   socket?: { authTimeoutMs?: number; heartbeatMs?: number; maxBufferedBytes?: number; textPerSec?: number; maxListenMs?: number }
   /** Ticket lifetime (tests). Default 30 s. */
   ticketTtlMs?: number
+  /** The content folder (tests). Default: config.contentDir (MIRA_CONTENT_DIR or <home>/Mira/content). */
+  contentDir?: string
 }
 
 export interface VoiceFeature extends DaemonFeature {
@@ -86,6 +89,8 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
   let holder: VoiceSession | undefined
   let holderEntry: { ws: import('ws').WebSocket; session: VoiceSession } | undefined
   const tickets = new TicketStore({ ttlMs: opts.ticketTtlMs ?? 30_000, now: deps.clock, maxPending: 16 })
+  // Rooms and outfits for the browser stage (src/content): whenOn only, so 404 while voice is off.
+  const content = createContentService({ contentDir: opts.contentDir ?? deps.config.contentDir })
 
   const zonos = config.ttsUrl
     ? new ZonosTtsProvider({
@@ -217,6 +222,7 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
         if (!token) return c.json({ error: 'unauthorized', message: 'Sign in required' }, 401)
         return c.json(tickets.mint({ terminalId: 'voice', sessionKey: security.sessionKey(token) }))
       })
+      registerContentRoutes({ always, whenOn }, content)
     },
     sockets: () => [socket],
     situation: () => (open.size > 0 ? 'Voice is on: the user can talk to you, and your replies are spoken aloud. Keep spoken replies short.' : undefined),

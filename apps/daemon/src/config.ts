@@ -137,6 +137,11 @@ export interface DaemonConfig {
   // --- features of plans phases 4 to 6, each parsed in its own folder and OFF by default ---
   /** Voice (src/voice/config.ts). */
   voice: VoiceConfig
+  /**
+   * The content folder the voice feature serves rooms and outfits from (src/content): MIRA_CONTENT_DIR, else
+   * <home>/Mira/content (the same rule as StageContent.cs). Only the scan lists are ever served; Athena.base.vrm never is.
+   */
+  contentDir: string
   /** The live vault (src/brain/config.ts). */
   brain: BrainConfig
   /** Background jobs (src/jobs/config.ts). */
@@ -333,6 +338,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
       moodPersistEveryMs: 30_000,
     },
     voice: parseVoiceConfig(env, c.platform),
+    contentDir: env.MIRA_CONTENT_DIR?.trim() ? p.resolve(env.MIRA_CONTENT_DIR.trim()) : p.join(c.homedir, 'Mira', 'content'),
     brain: parseBrainConfig(env, c.platform),
     jobs: parseJobsConfig(env, c.platform),
     money: parseMoneyConfig(env, c.platform),
