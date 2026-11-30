@@ -3,6 +3,8 @@ import { buildSnapshot } from '@ai-assistant/shared/fixtures'
 import { HttpError, type DaemonContext } from './context'
 import { KV, type ProposalDecisions, type TrustCounts } from './snapshot'
 import { redactText } from './store/redact'
+import type { BrainProposalDecider } from './brain/feature'
+import { VaultError } from './brain/vaultFs'
 
 export type DecisionInput = 'approved' | 'denied' | 'rejected'
 
@@ -27,6 +29,12 @@ const TRUST_RULE_BY_KIND: Record<string, string | undefined> = {
 export class Commands {
   /** Set by the composition root: the stage stops talking when the user interrupts (barge-in). */
   onInterrupt: (() => void) | undefined
+
+  /**
+   * Set by the composition root (app.ts): the live vault's proposals while the brain feature is on (plan phase 5). Undefined,
+   * or a decider that does not know the id: the fixture proposals answer as before.
+   */
+  brainProposals: (() => BrainProposalDecider | undefined) | undefined
 
   constructor(private readonly ctx: DaemonContext) {}
 
@@ -187,13 +195,42 @@ export class Commands {
 
   // ---------------------------------------------------------------- proposals (fixture-backed until the real vault, Phase 2)
 
-  decideProposal(id: string, decision: DecisionInput): { id: string; status: 'approved' | 'rejected' } {
+  decideProposal(id: string, decision: DecisionInput): { id: string; status: 'approved' | 'rejected' } | Promise<{ id: string; status: 'approved' | 'rejected' }> {
     const status = decision === 'approved' ? 'approved' : 'rejected'
+    const live = this.brainProposals?.()
+    if (live?.get(id)) return this.decideVaultProposal(live, id, status)
     const proposal = this.ctx.snapshots.proposals().find((p) => p.id === id)
     if (!proposal) throw new HttpError(404, 'not_found', 'No such proposal')
     if (proposal.status !== 'pending') throw new HttpError(409, 'already_resolved', `This proposal is already ${proposal.status}`)
     this.applyProposalDecision(id, status, true)
     this.audit({ action: status === 'approved' ? 'Approved proposal' : 'Rejected proposal', target: proposal.targetPath, outcome: status === 'approved' ? 'approved' : 'denied', detail: 'Mock proposal: no vault write happened' })
+    this.publishSettings()
+    return { id, status }
+  }
+
+  /** A live vault proposal: approving applies it to the note as one commit you can undo (brain/proposals.ts). */
+  private async decideVaultProposal(live: BrainProposalDecider, id: string, status: 'approved' | 'rejected'): Promise<{ id: string; status: 'approved' | 'rejected' }> {
+    let proposal
+    try {
+      proposal = await live.decide(id, status)
+    } catch (err) {
+      if (!(err instanceof VaultError)) throw err
+      if (err.code === 'not_found') throw new HttpError(404, 'not_found', 'No such proposal')
+      if (err.code === 'exists') throw new HttpError(409, 'already_resolved', 'This proposal is already decided')
+      if (err.code === 'conflict') throw new HttpError(409, 'stale', err.message)
+      throw new HttpError(400, err.code, err.message)
+    }
+    const { store, bus } = this.ctx
+    const decidedAt = this.nowIso()
+    bus.publish({ type: 'proposal.update', proposal })
+    for (const ap of store.pendingApprovalsByRef(id)) {
+      const linked: 'approved' | 'denied' = status === 'approved' ? 'approved' : 'denied'
+      store.setApprovalStatus(ap.id, linked, decidedAt)
+      bus.publish({ type: 'approval.resolved', id: ap.id, status: linked })
+    }
+    // The target path and the commit only: never the proposed text.
+    this.audit({ action: status === 'approved' ? 'Approved proposal' : 'Rejected proposal', target: proposal.targetPath, outcome: status === 'approved' ? 'approved' : 'denied', ...(proposal.commit ? { detail: `Vault commit ${proposal.commit.slice(0, 7)}` } : {}) })
+    this.say(status === 'approved' ? 'Done, the note is updated. You can undo it in the history.' : 'Rejected. I will not bring that wording back unless you ask.', status === 'approved' ? 'happy' : 'neutral')
     this.publishSettings()
     return { id, status }
   }

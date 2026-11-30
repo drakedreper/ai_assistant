@@ -7,15 +7,13 @@ import { describe, expect, it } from 'vitest'
  * and tools (GET/PUT /api/brain/note, capture, quarantine, history, the brain_* tools, proposals) cannot pass before
  * p5-tools-proposals-capture-wiring lands. Each parked case is an `it.skip` directly under the marker line below, and this
  * file is the ledger: it fails when a case is parked or un-parked without updating PARKED, or when a blind test is skipped
- * without the marker. When Wave 2 lands: remove the markers and the `.skip`s, empty PARKED, and every case must pass.
+ * without the marker. Wave 2 landed (p5-tools-proposals-capture-wiring): all 32 cases are un-parked and pass, PARKED is
+ * empty, and this file now guards that nothing is parked again silently.
  */
 const MARKER = '// Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist'
 
-const PARKED: Readonly<Record<string, number>> = {
-  'brain.jail.blind.test.ts': 7,
-  'brain.policy.blind.test.ts': 16,
-  'brain.privacy.blind.test.ts': 9,
-}
+/** Empty since Wave 2: the 32 cases (jail 7, policy 16, privacy 9) run. */
+const PARKED: Readonly<Record<string, number>> = {}
 
 const dir = __dirname
 
@@ -38,10 +36,10 @@ function scan(): { parked: Record<string, number>; unmarkedBlindSkips: string[];
 }
 
 describe('blind tests parked until Wave 2', () => {
-  it('the parked cases are exactly the ledger (32 cases in 3 files), each an it.skip under the marker', () => {
+  it('nothing is parked any more (the ledger is empty) and no marker is left without its skip', () => {
     const s = scan()
     expect(s.parked).toEqual(PARKED)
-    expect(Object.values(PARKED).reduce((a, b) => a + b, 0)).toBe(32)
+    expect(Object.values(PARKED).reduce((a, b) => a + b, 0)).toBe(0)
     expect(s.markerWithoutSkip).toEqual([])
   })
 

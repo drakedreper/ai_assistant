@@ -237,26 +237,22 @@ describe('no note text in logs, audit, the database, the snapshot or commit mess
     return { d, logs }
   }
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the log has no note, capture, rationale or tool text, even at debug level', async () => {
+  it('the log has no note, capture, rationale or tool text, even at debug level', async () => {
     const { logs } = await exercised()
     expect(logs.join('\n')).not.toContain(CANARY)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the log has no vault file content for a refused path either', async () => {
+  it('the log has no vault file content for a refused path either', async () => {
     const { logs } = await exercised()
     expect(logs.join('\n')).not.toContain('Core identity text')
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the audit log has no note, capture, rationale or tool text', async () => {
+  it('the audit log has no note, capture, rationale or tool text', async () => {
     const { d } = await exercised()
     expect(JSON.stringify(d.daemon.store.listAudit(5000))).not.toContain(CANARY)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the app database holds no note, capture or proposal text in any table', async () => {
+  it('the app database holds no note, capture or proposal text in any table', async () => {
     const { d } = await exercised()
     const tables = (d.daemon.store.db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{ name: string }>).map((t) => t.name)
     for (const t of tables) {
@@ -266,27 +262,23 @@ describe('no note text in logs, audit, the database, the snapshot or commit mess
     }
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the pending approvals carry no copy of private tool input', async () => {
+  it('the pending approvals carry no copy of private tool input', async () => {
     const { d } = await exercised()
     expect(JSON.stringify(d.daemon.ctx.snapshots.build().approvals ?? [])).not.toContain(CANARY)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the snapshot carries no full note body (bodies are fetched on demand)', async () => {
+  it('the snapshot carries no full note body (bodies are fetched on demand)', async () => {
     const { d } = await exercised()
     const snap = d.daemon.ctx.snapshots.build()
     expect(JSON.stringify(snap.notes ?? []).includes(`${CANARY} saved by the user`)).toBe(false)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('server events carry no note text (brain.update lists paths only)', async () => {
+  it('server events carry no note text (brain.update lists paths only)', async () => {
     const { d } = await exercised()
     expect(JSON.stringify(d.events)).not.toContain(CANARY)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('commit messages never contain note text', async () => {
+  it('commit messages never contain note text', async () => {
     const { d } = await exercised()
     const res = await d.call(`${BrainRoutes.brainHistory}?limit=200`)
     expect(res.status).toBe(200)
@@ -304,8 +296,7 @@ describe('no note text in logs, audit, the database, the snapshot or commit mess
     expect(text).not.toContain(d.vaultDir)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('a backup of the app database carries no note text', async () => {
+  it('a backup of the app database carries no note text', async () => {
     const { d } = await exercised()
     const dump = JSON.stringify(d.daemon.store.db.prepare("SELECT name FROM sqlite_master").all())
     expect(dump).not.toContain(CANARY)
