@@ -170,7 +170,17 @@ All routes except `/api/auth/exchange`, static files and `/hooks/*` need the ses
 | `GET /ws` | WebSocket, see below. |
 | `GET /ws/stage` | The stage socket for an engine or the simulator: **bearer stage token, never the cookie**. See [Stage](#stage). |
 | `POST /hooks/:event` | Claude Code hooks. Bearer hook token only. Always answers `200 {}` first, processes afterwards. |
+| `GET /sw.js` | The installable app's service worker, generated per build. See [Installable app](#installable-app-pwa). |
 | `GET *` | Static files from `apps/web/dist` with SPA fallback (HTML navigations only) and the CSP. Without a build, `/` shows a placeholder page. |
+
+### Installable app (PWA)
+
+The web app installs as **Athena** in its own Edge or Chrome window with a taskbar icon. `apps/web/public/manifest.webmanifest` (start and scope `/`, standalone, light theme colours) is linked from `index.html` and served as `application/manifest+json`; its icons (192, 512 and a maskable 512) are drawn in code at build time (`apps/web/src/pwa/icons.ts`), so no image file is committed. `GET /sw.js` (`src/pwa/serviceWorker.ts`) is generated from `dist/index.html`: it precaches only the shell of the current build (`/` and the hashed `/assets/*` that index.html loads, later hashed assets as they are fetched), loads page navigations network-first (a new build and a signed-out state are always seen; the cached `/` only when the daemon is down) and assets cache-first, and deletes older builds' caches on activate. It never intercepts `/api` (content files included), `/ws`, `/oauth`, `/hooks`, other origins, non-GET or Range requests, and never stores a response that sets a cookie, says `no-store` or `private`, or is not a plain 200 (rules in `src/pwa/sw-decide.js`, pasted verbatim into the worker and tested in `test/pwa.sw.test.ts`). It is served `no-cache`, with its own CSP (`default-src 'none'; connect-src 'self'`) and no `Service-Worker-Allowed`, so its scope stays `/`. The page CSP adds only `manifest-src 'self'` (`worker-src 'self' blob:` was there already). The web app registers it only in a production build, in daemon mode, on `http://127.0.0.1` or `localhost` (`apps/web/src/pwa/register.ts`), never in the Vite dev server or the single-file mockup. Login is unchanged: the app window shows the same sign-in screen, and the cookie stays `HttpOnly; SameSite=Strict`. Offline (daemon stopped) the window starts from the cached shell and shows the mockup with its "could not reach the daemon" note.
+
+**Install it (owner):** start the daemon and sign in at `http://127.0.0.1:7421` as usual, then:
+- **Edge:** the `...` menu > **Apps** > **Install this site as an app**, then **Install**. Optional: right-click the Athena icon in the taskbar > **Pin to taskbar**.
+- **Chrome:** click the install icon at the right of the address bar (a monitor with a down arrow), or the `⋮` menu > **Cast, save and share** > **Install page as app**.
+Open it from the Start menu or the taskbar afterwards; the daemon must be running. Remove it from the app window's `...` menu > **Uninstall**. A different `DAEMON_PORT` is a different origin, so it installs as a separate app.
 
 Every mutation writes an audit entry and publishes the matching `ServerEvent` (`chat.*`, `avatar`, `session.update`, `agent.event`, `approval.new/resolved`, `task.update`, `proposal.update`, `settings.update`, `learned.update`, `snapshot.reset`, and `stage.live` for the stage backend).
 

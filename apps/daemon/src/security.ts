@@ -576,7 +576,10 @@ export function createSecurity(opts: SecurityOptions): Security {
         // touches the network, so this opens no way out. Measured on the owner's PC: without it every room texture failed.
         `connect-src 'self' blob: ws://127.0.0.1:${p} ws://localhost:${p}`,
         "img-src 'self' data: blob:",
+        // 'self' also covers the installable app's service worker (/sw.js, src/pwa/serviceWorker.ts).
         "worker-src 'self' blob:",
+        // The web app manifest (/manifest.webmanifest) of the installable app: this origin only.
+        "manifest-src 'self'",
         "media-src 'self' blob:",
         "font-src 'self' data:",
         "object-src 'none'",
