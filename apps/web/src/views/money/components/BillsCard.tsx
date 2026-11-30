@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { Badge, Panel } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
 import { useStore } from '../../../state/store'
-import { daysUntil, fmt, fmtWhole, num } from '../lib'
+import { DEFAULT_CURRENCY, daysUntil, fmt as fmtN, fmtWhole as fmtWholeN, num } from '../lib'
 import { Tip } from './Tip'
 
 const ORIGIN: Record<Bill['origin'], string> = {
@@ -53,15 +53,16 @@ function BillRow({ bill, days }: { bill: Bill; days: number }) {
         </div>
       </div>
       <div className="text-right text-[13px] font-semibold text-fg tabular-nums" data-sensitive>
-        {fmt(num(bill.expected))}
+        {fmtN(num(bill.expected), { currency: bill.expected.currency })}
       </div>
     </li>
   )
 }
 
 /** Bills due soon, soonest first, with who pays them: autopay or you. */
-export function BillsCard({ bills, className }: { bills: Bill[]; className?: string }) {
+export function BillsCard({ bills, currency = DEFAULT_CURRENCY, available = true, className }: { bills: Bill[]; currency?: string; /** false when the source has no bills (Atlas): the card says so instead of "Nothing due". */ available?: boolean; className?: string }) {
   const now = useStore((s) => s.now)
+  const fmtWhole = (n: number) => fmtWholeN(n, { currency })
   const rows = useMemo(
     () => bills.map((b) => ({ bill: b, days: daysUntil(b.dueDate, now) })).sort((a, b) => a.days - b.days),
     [bills, now],
@@ -71,6 +72,16 @@ export function BillsCard({ bills, className }: { bills: Bill[]; className?: str
   const manual = open.filter((r) => !r.bill.autopay)
   const manualTotal = manual.reduce((a, r) => a + num(r.bill.expected), 0)
   const horizon = open.length ? Math.max(...open.map((r) => r.days)) : 0
+
+  if (!available) {
+    return (
+      <Panel title="Upcoming bills" subtitle="Not available from Atlas" icon={CalendarClock} area="money" className={className}>
+        <p className="text-[12.5px] leading-snug text-muted" data-testid="bills-unavailable">
+          Atlas does not track bills, so there is nothing to show here. Nothing is made up in its place.
+        </p>
+      </Panel>
+    )
+  }
 
   return (
     <Panel

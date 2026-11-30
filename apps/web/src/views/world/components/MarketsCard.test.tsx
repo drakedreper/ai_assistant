@@ -31,3 +31,26 @@ describe('MarketsCard data-sensitive', () => {
     expect(tiles[2]).not.toContain('data-sensitive')
   })
 })
+
+describe('MarketsCard Atlas quotes', () => {
+  it('says the tiles are Atlas positions, shows "vs cost", and survives a quote with no history', () => {
+    current = {
+      ...base,
+      world: {
+        ...base.world,
+        markets: [{ symbol: 'AAPL', label: 'Apple', price: 200, changePct: 12.5, series: [], asOf: '2026-11-27', changeBasis: 'cost' as const, source: 'atlas' as const }],
+      },
+    }
+    const html = renderToStaticMarkup(<MarketsCard />)
+    expect(html).toContain('Your positions from Atlas')
+    expect(html).not.toContain('Sample quotes')
+    expect(html).toContain('vs cost')
+    expect(html).toContain('as of 2026-11-27')
+  })
+
+  it('keeps the sample wording for sample quotes', () => {
+    const html = render(['sample'])
+    expect(html).toContain('Sample quotes')
+    expect(html).not.toContain('vs cost')
+  })
+})

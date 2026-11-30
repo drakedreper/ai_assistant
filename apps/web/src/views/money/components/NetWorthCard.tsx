@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Panel } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
-import { CHART, fmt, fmtDate, fmtK, monthShort, num } from '../lib'
+import { CHART, DEFAULT_CURRENCY, fmt as fmtN, fmtDate, fmtK, monthShort, num } from '../lib'
 
 interface Row {
   date: string
@@ -13,9 +13,10 @@ interface Row {
   liabilities: number
 }
 
-function NwTip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: Row }> }) {
+function NwTip({ active, payload, currency, netOnly }: { active?: boolean; payload?: Array<{ payload?: Row }>; currency: string; netOnly: boolean }) {
   const row = active ? payload?.[0]?.payload : undefined
   if (!row) return null
+  const fmt = (n: number) => fmtN(n, { currency })
   return (
     <div className="rounded-lg border border-line-strong px-3 py-2 text-[12px] shadow-2xl" style={{ background: CHART.tipBg, color: CHART.fg }}>
       <div className="mb-1 font-semibold">{fmtDate(row.date, false)}</div>
@@ -23,24 +24,31 @@ function NwTip({ active, payload }: { active?: boolean; payload?: Array<{ payloa
         <span className="flex-1 text-muted">Net worth</span>
         <span className="font-semibold">{fmt(row.net)}</span>
       </div>
-      <div className="flex items-center gap-4 text-muted tabular-nums">
-        <span className="flex-1">Assets</span>
-        <span>{fmt(row.assets)}</span>
-      </div>
-      <div className="flex items-center gap-4 text-muted tabular-nums">
-        <span className="flex-1">Liabilities</span>
-        <span>{fmt(row.liabilities)}</span>
-      </div>
+      {!netOnly && (
+        <>
+          <div className="flex items-center gap-4 text-muted tabular-nums">
+            <span className="flex-1">Assets</span>
+            <span>{fmt(row.assets)}</span>
+          </div>
+          <div className="flex items-center gap-4 text-muted tabular-nums">
+            <span className="flex-1">Liabilities</span>
+            <span>{fmt(row.liabilities)}</span>
+          </div>
+        </>
+      )}
     </div>
   )
 }
 
 /** Net worth hero: the big number, the change vs 30 days ago, and twelve months of history. */
-export function NetWorthCard({ series, accountCount, className }: { series: NetWorthPoint[]; accountCount: number; className?: string }) {
+export function NetWorthCard({ series, accountCount, currency = DEFAULT_CURRENCY, className }: { series: NetWorthPoint[]; accountCount: number; currency?: string; className?: string }) {
   const rows = useMemo<Row[]>(
     () => series.map((p) => ({ date: p.date, net: num(p.net), assets: num(p.assets), liabilities: num(p.liabilities) })),
     [series],
   )
+  // Atlas history has no assets/liabilities split: only the net is real, so the card never shows a made-up split.
+  const netOnly = series.some((p) => p.netOnly)
+  const fmt = (n: number, o: { sign?: boolean } = {}) => fmtN(n, { ...o, currency })
   const stats = useMemo(() => {
     const last = rows[rows.length - 1]
     const prev = rows[rows.length - 2]
@@ -76,14 +84,18 @@ export function NetWorthCard({ series, accountCount, className }: { series: NetW
           </div>
         </div>
         <dl className="flex gap-6 text-[12px]">
-          <div>
-            <dt className="text-[11px] tracking-wide text-faint uppercase">Assets</dt>
-            <dd className="font-semibold text-fg tabular-nums">{fmt(stats.last.assets)}</dd>
-          </div>
-          <div>
-            <dt className="text-[11px] tracking-wide text-faint uppercase">Liabilities</dt>
-            <dd className="font-semibold text-fg tabular-nums">{fmt(stats.last.liabilities)}</dd>
-          </div>
+          {!netOnly && (
+            <>
+              <div>
+                <dt className="text-[11px] tracking-wide text-faint uppercase">Assets</dt>
+                <dd className="font-semibold text-fg tabular-nums">{fmt(stats.last.assets)}</dd>
+              </div>
+              <div>
+                <dt className="text-[11px] tracking-wide text-faint uppercase">Liabilities</dt>
+                <dd className="font-semibold text-fg tabular-nums">{fmt(stats.last.liabilities)}</dd>
+              </div>
+            </>
+          )}
           <div className="hidden sm:block">
             <dt className="text-[11px] tracking-wide text-faint uppercase">{rows.length} months</dt>
             <dd className={cn('font-semibold tabular-nums', stats.yearChange >= 0 ? 'text-ok' : 'text-bad')}>{fmt(stats.yearChange, { sign: true })}</dd>
@@ -111,15 +123,15 @@ export function NetWorthCard({ series, accountCount, className }: { series: NetW
               padding={{ left: 6, right: 6 }}
             />
             <YAxis
-              width={42}
-              tickFormatter={fmtK}
+              width={currency.length > 1 && currency !== 'USD' && currency !== 'EUR' ? 62 : 46}
+              tickFormatter={(v: number) => fmtK(v, currency)}
               tick={{ fill: CHART.axis, fontSize: 11 }}
               axisLine={false}
               tickLine={false}
               tickCount={4}
               domain={[(min: number) => Math.floor(min / 5000) * 5000, (max: number) => Math.ceil(max / 5000) * 5000]}
             />
-            <Tooltip content={<NwTip />} cursor={{ stroke: 'var(--color-line-strong)', strokeDasharray: '3 3' }} />
+            <Tooltip content={<NwTip currency={currency} netOnly={netOnly} />} cursor={{ stroke: 'var(--color-line-strong)', strokeDasharray: '3 3' }} />
             <Area
               type="monotone"
               dataKey="net"

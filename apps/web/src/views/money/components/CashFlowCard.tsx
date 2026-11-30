@@ -4,7 +4,7 @@ import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Panel, Stat } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
-import { CHART, fmt, fmtK, fmtWhole, monthLong, monthShort, num } from '../lib'
+import { CHART, DEFAULT_CURRENCY, fmt as fmtN, fmtK as fmtKN, fmtWhole as fmtWholeN, monthLong, monthShort, num } from '../lib'
 
 interface Row {
   month: string
@@ -13,9 +13,10 @@ interface Row {
   saved: number
 }
 
-function FlowTip({ active, payload }: { active?: boolean; payload?: Array<{ payload?: Row }> }) {
+function FlowTip({ active, payload, currency }: { active?: boolean; payload?: Array<{ payload?: Row }>; currency: string }) {
   const row = active ? payload?.[0]?.payload : undefined
   if (!row) return null
+  const fmt = (n: number, o: { sign?: boolean } = {}) => fmtN(n, { ...o, currency })
   return (
     <div className="rounded-lg border border-line-strong px-3 py-2 text-[12px] shadow-2xl" style={{ background: CHART.tipBg, color: CHART.fg }}>
       <div className="mb-1 font-semibold">{monthLong(row.month)}</div>
@@ -38,7 +39,8 @@ function FlowTip({ active, payload }: { active?: boolean; payload?: Array<{ payl
 }
 
 /** Income against spending for the last six months. */
-export function CashFlowCard({ points, className }: { points: CashFlowPoint[]; className?: string }) {
+export function CashFlowCard({ points, currency = DEFAULT_CURRENCY, className }: { points: CashFlowPoint[]; currency?: string; className?: string }) {
+  const fmtWhole = (n: number, o: { sign?: boolean } = {}) => fmtWholeN(n, { ...o, currency })
   const rows = useMemo<Row[]>(
     () =>
       points.map((p) => {
@@ -86,8 +88,8 @@ export function CashFlowCard({ points, className }: { points: CashFlowPoint[]; c
                 <BarChart data={rows} margin={{ top: 8, right: 4, left: 0, bottom: 0 }} barGap={3} barCategoryGap="22%" accessibilityLayer={false}>
                   <CartesianGrid stroke={CHART.grid} vertical={false} />
                   <XAxis dataKey="month" tickFormatter={monthShort} tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis width={38} tickFormatter={fmtK} tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} tickCount={4} />
-                  <Tooltip content={<FlowTip />} cursor={{ fill: 'var(--color-line)' }} />
+                  <YAxis width={currency === 'USD' || currency === 'EUR' ? 42 : 62} tickFormatter={(v: number) => fmtKN(v, currency)} tick={{ fill: CHART.axis, fontSize: 11 }} axisLine={false} tickLine={false} tickCount={4} />
+                  <Tooltip content={<FlowTip currency={currency} />} cursor={{ fill: 'var(--color-line)' }} />
                   <Bar dataKey="income" fill={CHART.income} fillOpacity={0.85} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                   <Bar dataKey="spend" fill={CHART.money} fillOpacity={0.85} radius={[4, 4, 0, 0]} maxBarSize={22} isAnimationActive={false} />
                 </BarChart>

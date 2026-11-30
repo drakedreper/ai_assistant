@@ -67,7 +67,7 @@ export function IndependenceCard({ plan, monthlySaved, className }: { plan: Fina
             <Stat label="Saving" value={`${Math.round(plan.savingsRate * 100)}%`} sub="of income, 6-mo avg" />
           </div>
           <div data-sensitive>
-            <Stat label="Monthly burn" value={fmtWhole(num(plan.monthlyBurn))} sub="6-mo average" />
+            <Stat label="Monthly burn" value={fmtWhole(num(plan.monthlyBurn), { currency: plan.monthlyBurn.currency })} sub="6-mo average" />
           </div>
         </div>
 
@@ -75,7 +75,7 @@ export function IndependenceCard({ plan, monthlySaved, className }: { plan: Fina
           <p className="mt-3 flex items-start gap-2 rounded-xl border border-line bg-tint/[0.025] px-3 py-2 text-[12px] leading-snug text-muted">
             <Lightbulb className="mt-0.5 size-3.5 shrink-0 text-money" aria-hidden />
             <span data-sensitive>
-              Every extra $100 saved a month pulls the date forward by about <b className="font-semibold text-fg">{per100} days</b>.
+              Every extra {fmtWhole(100, { currency: plan.monthlyBurn.currency })} saved a month pulls the date forward by about <b className="font-semibold text-fg">{per100} days</b>.
             </span>
           </p>
         )}
