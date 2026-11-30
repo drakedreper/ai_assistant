@@ -82,11 +82,14 @@ export function applyReplacements(text: string, reps: readonly Replacement[]): s
   return out
 }
 
-/** Unified-diff lines (' ', '-', '+') between two texts. */
+/** Unified-diff lines (' ', '-', '+') between two texts, all of them (create refuses a diff longer than the review shows). */
 export function diffLines(before: string, after: string): string[] {
   const patch = structuredPatch('a', 'b', before.replace(/\r\n/g, '\n'), after.replace(/\r\n/g, '\n'), '', '', { context: 3 })
-  return patch.hunks.flatMap((h) => h.lines).filter((l) => !l.startsWith('\\')).slice(0, MAX_DIFF_LINES)
+  return patch.hunks.flatMap((h) => h.lines).filter((l) => !l.startsWith('\\'))
 }
+
+/** One answer for every way the replacements fail to apply, so a refusal never tells how often a text occurs in the note. */
+const NOT_APPLICABLE = 'the replacements do not apply to the note as it is now (each old text must occur exactly once, and the result must differ)'
 
 function parseStored(body: string): StoredProposal | undefined {
   const m = /```json\n([\s\S]*?)\n```/.exec(body.replace(/\r\n/g, '\n'))
@@ -101,6 +104,9 @@ function parseStored(body: string): StoredProposal | undefined {
 }
 
 export class ProposalService {
+  /** Proposal ids with a decision under way. */
+  private readonly deciding = new Set<string>()
+
   constructor(private readonly deps: { store: Store; now: () => Date; newId: (prefix: string) => string }) {}
 
   private decisions(): Record<string, ProposalDecision> {
@@ -162,21 +168,31 @@ export class ProposalService {
       throw new VaultError('denied', 'proposals are for core and strategy notes; other notes are changed with brain_upsert_note')
     }
     const current = await vault.read(input.targetPath, input.actor)
-    if (!current) throw new VaultError('not_found', 'no note at that path')
+    // A sensitive note answers exactly like a missing one: the replacements would otherwise be a substring oracle on a
+    // note brain_read refuses (does not match / matches more than once / changes nothing).
+    if (!current || current.note.sensitivity === 'sensitive') throw new VaultError('not_found', 'no note at that path')
     for (const r of input.replacements) {
       if (Buffer.byteLength(r.new, 'utf8') > VAULT_LIMITS.writeBytes || Buffer.byteLength(r.old, 'utf8') > VAULT_LIMITS.writeBytes) throw new VaultError('too_large', 'a replacement is too long')
     }
-    const next = applyReplacements(current.text, input.replacements)
-    if (next === current.text) throw new VaultError('no_match', 'the replacements change nothing')
+    let next: string
+    try {
+      next = applyReplacements(current.text, input.replacements)
+    } catch {
+      throw new VaultError('no_match', NOT_APPLICABLE)
+    }
+    if (next === current.text) throw new VaultError('no_match', NOT_APPLICABLE)
+    // The user must see every line approving would change: a diff longer than the review shows is refused, not cut.
+    const diff = diffLines(current.text, next)
+    if (diff.length > MAX_DIFF_LINES) throw new VaultError('too_large', `the change is longer than ${MAX_DIFF_LINES} diff lines; split it into smaller proposals`)
     const id = this.deps.newId('pr').toLowerCase()
     const s: StoredProposal = {
       v: 1,
       id,
-      targetPath: input.targetPath,
+      targetPath: current.note.path,
       title: current.note.title.slice(0, 200),
       rationale: input.rationale.slice(0, 2_000),
       replacements: input.replacements,
-      diff: diffLines(current.text, next),
+      diff,
       createdAt: this.deps.now().toISOString(),
       baseHash: current.hash,
       source: input.source,
@@ -200,19 +216,27 @@ export class ProposalService {
     const s = ID.test(id) ? this.stored(vault.index).find((x) => x.id === id) : undefined
     if (!s) throw new VaultError('not_found', 'no such proposal')
     if (this.decisions()[id]) throw new VaultError('exists', 'this proposal is already decided')
-    let commit: string | undefined
-    if (status === 'approved') {
-      const current = await vault.read(s.targetPath, 'user')
-      if (!current) throw new VaultError('not_found', 'the note the proposal changes is gone')
-      if (current.hash !== s.baseHash) throw new VaultError('conflict', 'the note changed since the proposal was written; ask for a fresh one')
-      const next = applyReplacements(current.text, s.replacements)
-      const res = await vault.save(s.targetPath, next, current.hash, { actor: 'user', tool: 'approve proposal' })
-      commit = res.sha
+    // One decision at a time per proposal: a reject that lands while an approval is saving must not answer "rejected"
+    // and then be overwritten by the approval.
+    if (this.deciding.has(id)) throw new VaultError('exists', 'this proposal is being decided')
+    this.deciding.add(id)
+    try {
+      let commit: string | undefined
+      if (status === 'approved') {
+        const current = await vault.read(s.targetPath, 'user')
+        if (!current) throw new VaultError('not_found', 'the note the proposal changes is gone')
+        if (current.hash !== s.baseHash) throw new VaultError('conflict', 'the note changed since the proposal was written; ask for a fresh one')
+        const next = applyReplacements(current.text, s.replacements)
+        const res = await vault.save(s.targetPath, next, current.hash, { actor: 'user', tool: 'approve proposal' })
+        commit = res.sha
+      }
+      const decidedAt = this.deps.now().toISOString()
+      const all = this.decisions()
+      all[id] = { status, decidedAt, ...(commit ? { commit } : {}) }
+      this.deps.store.kvSet(KV_VAULT_PROPOSALS, all, decidedAt)
+      return this.toProposal(s, vault.index, all[id])
+    } finally {
+      this.deciding.delete(id)
     }
-    const decidedAt = this.deps.now().toISOString()
-    const all = this.decisions()
-    all[id] = { status, decidedAt, ...(commit ? { commit } : {}) }
-    this.deps.store.kvSet(KV_VAULT_PROPOSALS, all, decidedAt)
-    return this.toProposal(s, vault.index, all[id])
   }
 }
