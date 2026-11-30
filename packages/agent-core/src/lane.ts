@@ -63,6 +63,12 @@ export interface LaneOptions {
   isAutoApproved?: (spec: ToolSpec) => boolean
   /** Stable text for the persona prompt's "what you know about the user" section. */
   digest?: () => string | undefined
+  /**
+   * What the app is doing right now (next event, inbox, alerts; one short line per feature). Read on every turn and sent
+   * in the turn's context (the dynamic block), only when it changed, never in the system prompt: the stable prefix and its
+   * cache stay untouched when it changes, and a long-lived session never sees a stale one. Plan phase 6.
+   */
+  situation?: () => string | undefined
   /** How many recent messages seed a session that could not be resumed. Default 8; 0 disables. */
   seedMessages?: number
   /**
@@ -451,7 +457,14 @@ export function createSecretaryLane(deps: LaneDeps, opts: LaneOptions = {}): Sec
 
   function contextFor(userTurn: UserTurn): string | undefined {
     const pieces: string[] = []
-    const block = buildDynamicBlock(deps.getPersona(), deps.now())
+    let situation: string | undefined
+    try {
+      situation = opts.situation?.()
+    } catch {
+      // A broken situation source never stops a turn.
+      situation = undefined
+    }
+    const block = buildDynamicBlock(deps.getPersona(), deps.now(), situation)
     if (block !== lastContext) {
       pieces.push(block)
       lastContext = block

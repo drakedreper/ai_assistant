@@ -103,11 +103,34 @@ export const localDate = (now: Date): string => `${now.getFullYear()}-${p2(now.g
  * The short, changing part: date, time of day and whether quiet hours apply. Deliberately coarse (no minutes) so it
  * changes a few times a day at most, which keeps a resumed conversation's cached prefix intact.
  */
-export function buildDynamicBlock(persona: Persona, now: Date): string {
+export function buildDynamicBlock(persona: Persona, now: Date, situation?: string): string {
   const quiet = isQuietHours(persona.quietHours, now)
   const lines = [`Today is ${WEEKDAYS[now.getDay()]}, ${localDate(now)}. It is ${partOfDay(now)} for the user.`]
   if (quiet) lines.push(`Quiet hours are active (${persona.quietHours.from} to ${persona.quietHours.to}): keep it brief and calm, and defer anything that is not urgent.`)
-  return lines.join(' ')
+  const block = lines.join(' ')
+  const s = cleanSituation(situation)
+  return s ? `${block}\nRight now in the app: ${s}` : block
+}
+
+/** Most characters of situation text in one turn's context (it rides on the user turn, so it must stay short). */
+export const MAX_SITUATION_CHARS = 600
+
+/**
+ * The app's situation lines (LaneOptions.situation) as one short line: no line breaks (so it cannot fake a new
+ * "Context" line or a heading), no control characters, capped. Empty or whitespace: undefined.
+ */
+export function cleanSituation(situation: string | undefined): string | undefined {
+  if (!situation) return undefined
+  let out = ''
+  for (const ch of situation) {
+    const c = ch.codePointAt(0) ?? 0
+    // C0/C1 controls, the line and paragraph separators and the bidi controls become spaces.
+    const bad = c < 0x20 || (c >= 0x7f && c <= 0x9f) || c === 0x2028 || c === 0x2029 || (c >= 0x202a && c <= 0x202e) || (c >= 0x2066 && c <= 0x2069)
+    out += bad ? ' ' : ch
+  }
+  const s = out.replace(/\s+/g, ' ').trim()
+  if (!s) return undefined
+  return s.length > MAX_SITUATION_CHARS ? `${s.slice(0, MAX_SITUATION_CHARS - 3)}...` : s
 }
 
 /**
