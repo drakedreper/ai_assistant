@@ -294,6 +294,8 @@ export function createSidecar(o: SidecarOptions): Sidecar {
   /** Bumped by stop(): a start that is still waiting sees it and gives up. */
   let generation = 0
   let restarts = 0
+  /** Set synchronously by a user or shutdown stop(), cleared by start(): a session-loss restart that races it must not revive Atlas. */
+  let stopRequested = false
   /** When the current process became healthy (ms), and when the last session-loss restart began. */
   let runningSince = 0
   let lastReauthAt: number | undefined
@@ -498,20 +500,7 @@ export function createSidecar(o: SidecarOptions): Sidecar {
     }
   }
 
-  const sidecar: Sidecar = {
-    status: () => ({ state, ...(lastError ? { lastError } : {}), ...(versionWarning ? { versionWarning } : {}), ...(proc ? { port: proc.port } : {}) }),
-    client: () => (state === 'running' ? client : undefined),
-    start() {
-      if (attempt && (state === 'starting' || state === 'running')) return attempt
-      restarts = 0
-      lastReauthAt = undefined
-      const gen = generation
-      attempt = run(gen).catch((err: unknown) => {
-        set('failed', err instanceof Error ? err.message.slice(0, 200) : 'Atlas could not be started')
-      })
-      return attempt
-    },
-    async stop() {
+  const stopProc = async (): Promise<void> => {
       generation++
       const p = proc
       proc = undefined
@@ -521,18 +510,38 @@ export function createSidecar(o: SidecarOptions): Sidecar {
       attempt = undefined
       versionWarning = undefined
       if (state !== 'off') set('off', undefined)
+  }
+
+  const sidecar: Sidecar = {
+    status: () => ({ state, ...(lastError ? { lastError } : {}), ...(versionWarning ? { versionWarning } : {}), ...(proc ? { port: proc.port } : {}) }),
+    client: () => (state === 'running' ? client : undefined),
+    start() {
+      if (attempt && (state === 'starting' || state === 'running')) return attempt
+      restarts = 0
+      stopRequested = false
+      lastReauthAt = undefined
+      const gen = generation
+      attempt = run(gen).catch((err: unknown) => {
+        set('failed', err instanceof Error ? err.message.slice(0, 200) : 'Atlas could not be started')
+      })
+      return attempt
+    },
+    async stop() {
+      stopRequested = true
+      return stopProc()
     },
     async restart() {
-      // A session-loss restart never revives a sidecar the user stopped or handed back (state off).
-      if (state === 'off') return
+      // A session-loss restart never revives a sidecar the user stopped or handed back (state off, or a stop still in flight).
+      if (state === 'off' || stopRequested) return
       const gen = generation
       const t = now().getTime()
       if (lastReauthAt !== undefined && t - lastReauthAt < reauthGapMs) {
-        await sidecar.stop()
+        await stopProc()
+        if (stopRequested || generation !== gen + 1) return
         return set('failed', 'Atlas keeps ending its session. Press Start to try again.')
       }
-      await sidecar.stop()
-      if (generation !== gen + 1) return // stopped again meanwhile
+      await stopProc()
+      if (stopRequested || generation !== gen + 1) return // stopped again meanwhile
       const p = sidecar.start()
       lastReauthAt = t
       await p

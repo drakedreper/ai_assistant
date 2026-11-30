@@ -349,6 +349,23 @@ describe('after it is healthy: the restart budget, the backoff, session-loss res
     expect(s.sidecar.status().state).toBe('off')
   })
 
+  it('restart() asked while a user stop is still waiting for the old process does nothing: one spawn, no live child, status off', async () => {
+    const s = await setup({ extra: { stopGraceMs: 2000 } })
+    await s.sidecar.start()
+    const child = s.fs.calls[0]!.child
+    child.closeStdin = () => {
+      child.stdinClosed = true
+      setTimeout(() => child.exit(0), 150)
+    }
+    const stopping = s.sidecar.stop()
+    await s.sidecar.restart()
+    await stopping
+    await sleep(100)
+    expect(s.fs.calls).toHaveLength(1)
+    expect(s.fs.calls.filter((c) => !c.child.exited)).toHaveLength(0)
+    expect(s.sidecar.status().state).toBe('off')
+  })
+
   it('a second session-loss restart inside the gap settles in failed with a readable line; Start clears it', async () => {
     const s = await setup()
     await s.sidecar.start()
