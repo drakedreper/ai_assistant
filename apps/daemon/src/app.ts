@@ -21,6 +21,7 @@ import { createSecurity, ensurePrivateDir, ensurePrivateFile, hardenDbFiles, typ
 import { LANE_DEFAULTS, SnapshotBuilder } from './snapshot'
 import { createStageFeature, type StageFeature, type StageOverrides } from './stage/feature'
 import { createStaticHandler } from './static'
+import { createServiceWorkerHandler, SW_PATH } from './pwa/serviceWorker'
 import { createTerminalFeature, type TerminalFeature, type TerminalOverrides } from './terminal/mount'
 import { createBackupService, createLaneStore, createRecordingBudget, hydrateBudget, openStore, type BackupService, type Store } from './store'
 import { attachWebSocket, type WsHub } from './ws'
@@ -577,6 +578,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   // ---------------------------------------------------------------- features: routes
   // Cookie-guarded /api routes only; a feature's `whenOn` routes answer 404 (as if absent) while it is off.
   for (const f of featureList) mountFeatureRoutes(app, f)
+  // The installable app (PWA): its service worker, generated per build. Registered before the catch-all static route.
+  app.get(SW_PATH, createServiceWorkerHandler({ root: config.webDist }))
   const serveStatic = createStaticHandler({ root: config.webDist, security })
   app.get('*', serveStatic)
 

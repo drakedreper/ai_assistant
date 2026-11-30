@@ -1,7 +1,8 @@
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
+import { ICONS, iconPng } from './src/pwa/icons'
 
 // The local daemon (apps/daemon). In development the browser talks to the Vite server only and Vite forwards /api and
 // /ws, so the app, the REST calls, the WebSocket and the daemon's session cookie are all one origin (the daemon sends
@@ -9,10 +10,21 @@ import { viteSingleFile } from 'vite-plugin-singlefile'
 // `$env:DAEMON_URL = 'http://127.0.0.1:7500'` (PowerShell). /hooks is not proxied: Claude Code talks to the daemon directly.
 const DAEMON_URL = (process.env.DAEMON_URL ?? '').trim() || 'http://127.0.0.1:7421'
 
+// The installable app's icons (public/manifest.webmanifest lists them): drawn in code at build time, never committed.
+function pwaIcons(): Plugin {
+  return {
+    name: 'athena-pwa-icons',
+    apply: 'build',
+    generateBundle() {
+      for (const spec of ICONS) this.emitFile({ type: 'asset', fileName: spec.file, source: iconPng(spec) })
+    },
+  }
+}
+
 // `vite build --mode single` produces one self-contained index.html (a clickable copy of the mockup).
 // A mode flag instead of an env var keeps the script working in PowerShell and cmd on Windows.
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), tailwindcss(), ...(mode === 'single' ? [viteSingleFile()] : [])],
+  plugins: [react(), tailwindcss(), pwaIcons(), ...(mode === 'single' ? [viteSingleFile()] : [])],
   resolve: { dedupe: ['react', 'react-dom', 'three'] },
   server: {
     host: '127.0.0.1',
