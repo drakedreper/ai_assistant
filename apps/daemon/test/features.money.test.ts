@@ -299,7 +299,7 @@ describe('log: Atlas credentials are masked by shape', () => {
   it('the atlas_session cookie and a ?token= / &token= in a URL never reach a line', () => {
     const lines: string[] = []
     const log = createLogger({ level: 'info', sink: (l) => void lines.push(l) })
-    log.info('request', { cookie: 'aia_sid_7421=sess-AAAA; atlas_session=eyJhbGciOiJIUzI1NiJ9.SESSIONVALUE.sig', url: 'http://127.0.0.1:51234/__desktop_auth?token=DESKTOPTOKENVALUE1234&x=1' })
+    log.info('request', { headers: 'aia_sid_7421=sess-AAAA; atlas_session=eyJhbGciOiJIUzI1NiJ9.SESSIONVALUE.sig', url: 'http://127.0.0.1:51234/__desktop_auth?token=DESKTOPTOKENVALUE1234&x=1' })
     log.warn('atlas failed GET http://127.0.0.1:51234/x?a=1&token=SECONDTOKEN#frag')
     const all = lines.join('\n')
     for (const secret of ['sess-AAAA', 'SESSIONVALUE', 'DESKTOPTOKENVALUE1234', 'SECONDTOKEN']) expect(all).not.toContain(secret)

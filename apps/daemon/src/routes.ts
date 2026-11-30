@@ -19,6 +19,7 @@ import {
 } from '@ai-assistant/shared'
 import { Commands } from './commands'
 import { HttpError, type DaemonContext } from './context'
+import { routeTemplate } from './http/requestLog'
 import { redactText } from './store/redact'
 
 /** Hook bodies above this are dropped (still answered 200 so Claude Code never waits or fails). */
@@ -288,7 +289,7 @@ export function registerRoutes(app: Hono, ctx: DaemonContext, commands: Commands
     if (err instanceof HttpError) {
       return c.json({ error: err.code, message: err.message, ...(err.details !== undefined ? { details: err.details } : {}) }, err.status)
     }
-    ctx.log.error('unhandled error in route', { path: c.req.path, error: redactText(err instanceof Error ? err.message : 'unknown', 200) })
+    ctx.log.error('unhandled error in route', { route: routeTemplate(c.req.routePath), error: redactText(err instanceof Error ? err.message : 'unknown', 200) })
     return c.json({ error: 'internal_error', message: 'Something went wrong in the daemon' }, 500)
   })
   app.notFound((c) => c.json({ error: 'not_found', message: 'No such route' }, 404))

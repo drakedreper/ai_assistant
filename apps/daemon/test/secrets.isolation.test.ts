@@ -197,12 +197,21 @@ describe('a non-default DATA_DIR isolates the secret store by default', () => {
       expect(k.services(), dataDir).toEqual([SECRET_SERVICE])
       expect(s.describe()).toBe('Windows Credential Manager (entry "Athena local assistant")')
     }
-    // Linux: XDG_DATA_HOME or ~/.local/share
+    // Linux: ~/.local/share of the account
     const k = spyKeyring()
     exercise(createDaemonSecretStore({ platform: 'linux', homedir: '/home/ada', env: {}, dataDir: '/home/ada/.local/share/ai-assistant', containerMode: false, load: k.load }))
+    expect(k.services()).toEqual([SECRET_SERVICE])
+  })
+
+  it('a daemon that redirects APPDATA or XDG_DATA_HOME (not DATA_DIR) is isolated: the default folder comes from the account, not those variables', () => {
+    const w = spyKeyring()
+    const dirW = 'D:\\scratch\\fake-appdata\\ai-assistant'
+    exercise(createDaemonSecretStore({ platform: 'win32', homedir: 'C:\\Users\\ada', env: { APPDATA: 'D:\\scratch\\fake-appdata' }, dataDir: dirW, containerMode: false, load: w.load }))
+    expect(w.services()).toEqual([`Athena local assistant (data-${hex8(dirW)})`])
     const x = spyKeyring()
-    exercise(createDaemonSecretStore({ platform: 'linux', homedir: '/home/ada', env: { XDG_DATA_HOME: '/srv/x' }, dataDir: '/srv/x/ai-assistant/', containerMode: false, load: x.load }))
-    expect([...k.services(), ...x.services()]).toEqual([SECRET_SERVICE, SECRET_SERVICE])
+    exercise(createDaemonSecretStore({ platform: 'linux', homedir: '/home/ada', env: { XDG_DATA_HOME: '/srv/x' }, dataDir: '/srv/x/ai-assistant', containerMode: false, load: x.load }))
+    expect(x.services()).toEqual([`Athena local assistant (data-${hex8('/srv/x/ai-assistant')})`])
+    expect(x.services()).not.toContain(SECRET_SERVICE)
   })
 
   it('another DATA_DIR files every entry, the probe included, under "Athena local assistant (data-<8 hex>)" and never opens the real name', () => {

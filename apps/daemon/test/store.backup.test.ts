@@ -95,6 +95,26 @@ describe('backups never hold her memory, the mail cache or a private preview', (
     expect(s.getApproval('ap.private')?.approval.preview).toBe(PRIVATE_PREVIEW)
   })
 
+  it('a backup carries no Claude conversation id, so a restore never resumes a conversation Forget ended (Wave 3)', async () => {
+    const dir = tmpDir()
+    const s = openStore({ file: join(dir, 'app.db') })
+    cleanups.push(() => s.close())
+    s.kvSet('lane.secretary.backendSessionId', 'session-canary-7f3k9q2m')
+    s.kvSet('lane.reader.backendSessionId', 'session-canary-b1x8c4n6')
+    s.kvSet('control', CONTROL)
+    const dest = join(dir, 'backups', 'sess.db')
+    await s.backup(dest)
+    const copy = new Database(dest, { readonly: true })
+    try {
+      expect(copy.prepare("SELECT COUNT(*) AS n FROM kv WHERE key LIKE 'lane.%.backendSessionId'").get()).toEqual({ n: 0 })
+      expect(copy.prepare("SELECT 1 FROM kv WHERE key = 'control'").get()).toBeDefined()
+    } finally {
+      copy.close()
+    }
+    expect(readFileSync(dest).includes('session-canary-7f3k9q2m')).toBe(false)
+    expect(s.kvGet('lane.secretary.backendSessionId')).toBe('session-canary-7f3k9q2m') // the live database keeps it
+  })
+
   it('the pre-migration backup is scrubbed the same way', () => {
     const dir = tmpDir()
     const file = join(dir, 'app.db')
