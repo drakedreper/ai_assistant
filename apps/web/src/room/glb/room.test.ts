@@ -14,6 +14,7 @@ import {
   frameDistance,
   frameRate,
   orbitPosition,
+  roomFov,
   roomNeeds,
   viewFromAnchor,
   type Found,
@@ -196,7 +197,7 @@ describe('the measured living room (living-room.glb, 2026-11-30)', () => {
     const l = real()
     for (const [mode, aspect] of [['mini', 1.33], ['quarter', 0.86], ['half', 1.4], ['full', 1.82]] as const) {
       const { needH, needW } = roomNeeds(mode, aspect)
-      const d = frameDistance(needH, needW, aspect, l.fov!)
+      const d = frameDistance(needH, needW, aspect, roomFov(l.fov!, mode, aspect))
       const raw = orbitPosition(l.target, d, l.view!.az, l.view!.el)
       const p = clampToLimits(raw, l.limits)
       expect(p[0]).toBeGreaterThanOrEqual(l.limits!.minX)
@@ -206,6 +207,14 @@ describe('the measured living room (living-room.glb, 2026-11-30)', () => {
       expect(p[1]).toBeGreaterThan(1.1)
       expect(p[1]).toBeLessThan(2.0)
     }
+  })
+  it('wide panels (half, full) frame tighter than before so the dark wall edges stay out; quarter and mini keep the measured field of view', () => {
+    expect(roomNeeds('full', 1.82)).toEqual({ needH: 1.45, needW: 1.9 })
+    expect(LIVING_ROOM.interior.maxZ).toBe(-0.2)
+    expect(roomFov(50, 'full', 1.82)).toBeCloseTo(45)
+    expect(roomFov(50, 'quarter', 0.86)).toBe(50)
+    expect(roomFov(50, 'mini', 1.33)).toBe(50)
+    expect(roomFov(50, 'half', 1.4)).toBe(50)
   })
   it('another room keeps the generic layout: no fov, no limits', () => {
     const l = buildLayout({ min: [0, 0, 0], max: [8, 3, 6] }, none)!

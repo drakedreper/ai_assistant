@@ -146,7 +146,12 @@ export function dioramaNeeds(mode: RoomMode, aspect: number): { needH: number; n
  * 2026-11-30 against living-room.glb at 398x464 (quarter), 754x538 (half), 1510x830 (full) and 318x238 (mini).
  */
 export function roomNeeds(mode: RoomMode, aspect: number): { needH: number; needW: number } {
-  return { needH: mode === 'mini' ? 1.25 : aspect > 1.45 ? 1.65 : 1.4, needW: mode === 'mini' ? 1.6 : aspect < 1 ? 1.55 : 2.6 }
+  return { needH: mode === 'mini' ? 1.25 : aspect > 1.45 ? 1.45 : 1.4, needW: mode === 'mini' ? 1.6 : aspect < 1 ? 1.55 : 1.9 }
+}
+
+/** The real room's vertical field of view: the measured one, narrower on a wide panel so the dark wall edges at the sides stay out of the picture. */
+export function roomFov(base: number, mode: RoomMode, aspect: number): number {
+  return mode !== 'mini' && aspect > 1.45 ? base * 0.9 : base
 }
 
 /** Keep a camera position inside the room's floor box (x and z; y untouched). Without limits the position is returned as is. */

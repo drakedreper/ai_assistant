@@ -20,7 +20,7 @@ export const LIVING_ROOM = {
   /** How far each bound may differ before the file is taken as another room. */
   tolerance: 0.4,
   /** Open floor of the living room: the camera never leaves this box (x and z, GLB frame). */
-  interior: { minX: -1.5, maxX: 4.2, minZ: -6.9, maxZ: -0.35 },
+  interior: { minX: -1.5, maxX: 4.2, minZ: -6.9, maxZ: -0.2 },
   /** Where she stands (GLB frame): open floor in front of the sofa and table, facing south. */
   athena: { x: 0.9, z: -2.9 },
   /** Camera: a slight view from the south-east, a little above eye level, looking at her. */
