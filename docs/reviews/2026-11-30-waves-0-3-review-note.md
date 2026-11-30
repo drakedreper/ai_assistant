@@ -34,7 +34,7 @@ For the owner. This covers plan phases 3 to 6 as built in Waves 0 to 3 (branch b
 
 ## Verified on the owner's PC, 2026-11-30
 
-- **Money, on a copy of `atlas.db`.** The sidecar was live in 7 s. The one-time Open Atlas link was refused on reuse. Hand-back stopped it. No token appeared in any output. The copy holds no accounts, transactions or IBKR connection yet, so the tab showed an empty portfolio.
+- **Money, on a copy of `atlas.db`.** The sidecar was live in 7 s. The one-time Open Atlas link was refused on reuse. Hand-back stopped it. No token appeared in any output. The copy holds no accounts, transactions or IBKR connection yet.
 - **Voice, with the real ZONOS3 and the real speaches speech-to-text.** Push-to-talk with a ZONOS3-spoken phrase became a voice chat message and her reply was spoken. First audio came 0.6 s after release warm and 3.6 s cold. The Claude side was the fake backend.
 - **Room.** The living room exported from NeuMoon by `MiraRoomExport`: 316 meshes, 74 MB cut to 12.4 MB. It renders textured at 60 fps on the RTX 5070 Ti after the CSP `blob:` fix (72328ba). Athena was placed and the camera fitted (11c70d5).
 
@@ -42,7 +42,7 @@ For the owner. This covers plan phases 3 to 6 as built in Waves 0 to 3 (branch b
 
 - Real Atlas data (accounts, transactions) and IBKR Flex.
 - Real Claude reading mail with `claudeReads` on.
-- Real Microsoft and Google sign-in.
+- Real Microsoft (Outlook.com) sign-in. (Gmail and Google Calendar were signed in for real on 2026-11-29, commit 353bd9a: 40 threads, 13 events.)
 - Background jobs with real Claude, including the morning briefing.
 - Hands-free voice and barge-in with real audio.
 - A real Windows Hello passkey.
