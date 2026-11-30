@@ -283,3 +283,98 @@ async function startFakeAtlasOnce(): Promise<FakeAtlas> {
   cleanups.push(() => a.close())
   return a
 }
+
+describe('after it is healthy: the restart budget, the backoff, session-loss restarts', () => {
+  const until = async (f: () => boolean) => {
+    for (let i = 0; i < 400 && !f(); i++) await sleep(5)
+  }
+  /** Crash every process as soon as it is running, like an Atlas that comes up healthy and dies. */
+  const crashLoop = async (s: Awaited<ReturnType<typeof setup>>, rounds: number, between?: () => void) => {
+    let seen = 0
+    for (let i = 0; i < rounds; i++) {
+      await until(() => s.fs.calls.length > seen && s.sidecar.status().state === 'running')
+      if (s.fs.calls.length <= seen || s.sidecar.status().state !== 'running') break
+      seen = s.fs.calls.length
+      between?.()
+      s.fs.calls[seen - 1]!.child.exit(1)
+    }
+    await sleep(60)
+  }
+
+  it('an Atlas that is healthy and then dies again and again settles in failed after six spawns', async () => {
+    const waits: number[] = []
+    const s = await setup({ extra: { backoffMs: [301, 302, 303, 304, 305], sleep: async (ms) => void (ms > 300 && ms < 400 && waits.push(ms)) } })
+    await s.sidecar.start()
+    await crashLoop(s, 12)
+    expect(s.fs.calls.length).toBeLessThanOrEqual(6)
+    expect(s.sidecar.status().state).toBe('failed')
+    expect(s.sidecar.status().lastError).toMatch(/stopped unexpectedly/)
+    expect(waits).toEqual([301, 302, 303, 304, 305])
+  })
+
+  it('the backoff applies before each relaunch of a process that died after running', async () => {
+    const waits: number[] = []
+    const s = await setup({ extra: { backoffMs: [307, 311, 313, 317, 319], sleep: async (ms) => void (ms > 300 && ms < 400 && waits.push(ms)) } })
+    await s.sidecar.start()
+    await crashLoop(s, 3)
+    expect(waits.slice(0, 3)).toEqual([307, 311, 313])
+  })
+
+  it('a process that stayed up long enough refills the budget', async () => {
+    let t = Date.parse('2026-11-30T09:00:00Z')
+    const s = await setup({ extra: { backoffMs: [1, 1], stableMs: 1000, now: () => new Date(t) } })
+    await s.sidecar.start()
+    await crashLoop(s, 8, () => void (t += 5000))
+    expect(s.fs.calls.length).toBeGreaterThan(3)
+    expect(s.sidecar.status().state).not.toBe('failed')
+  })
+
+  it('restart() does nothing once the sidecar is off (stopped or handed back): no new process', async () => {
+    const s = await setup()
+    await s.sidecar.start()
+    await s.sidecar.stop()
+    await s.sidecar.restart()
+    expect(s.fs.calls).toHaveLength(1)
+    expect(s.sidecar.status().state).toBe('off')
+  })
+
+  it('a stop that lands while restart() is stopping the old process wins: nothing is relaunched', async () => {
+    const s = await setup()
+    await s.sidecar.start()
+    const r = s.sidecar.restart()
+    await s.sidecar.stop()
+    await r
+    await sleep(50)
+    expect(s.fs.calls).toHaveLength(1)
+    expect(s.sidecar.status().state).toBe('off')
+  })
+
+  it('restart() asked while a user stop is still waiting for the old process does nothing: one spawn, no live child, status off', async () => {
+    const s = await setup({ extra: { stopGraceMs: 2000 } })
+    await s.sidecar.start()
+    const child = s.fs.calls[0]!.child
+    child.closeStdin = () => {
+      child.stdinClosed = true
+      setTimeout(() => child.exit(0), 150)
+    }
+    const stopping = s.sidecar.stop()
+    await s.sidecar.restart()
+    await stopping
+    await sleep(100)
+    expect(s.fs.calls).toHaveLength(1)
+    expect(s.fs.calls.filter((c) => !c.child.exited)).toHaveLength(0)
+    expect(s.sidecar.status().state).toBe('off')
+  })
+
+  it('a second session-loss restart inside the gap settles in failed with a readable line; Start clears it', async () => {
+    const s = await setup()
+    await s.sidecar.start()
+    await s.sidecar.restart()
+    expect(s.sidecar.status().state).toBe('running')
+    await s.sidecar.restart()
+    expect(s.sidecar.status()).toMatchObject({ state: 'failed', lastError: expect.stringMatching(/keeps ending its session/) })
+    expect(s.fs.calls).toHaveLength(2)
+    await s.sidecar.start()
+    expect(s.sidecar.status().state).toBe('running')
+  })
+})

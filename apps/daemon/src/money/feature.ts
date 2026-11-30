@@ -178,6 +178,7 @@ export function createMoneyFeature(deps: FeatureDeps, opts: MoneyFeatureOptions 
     client: () => sidecar.client(),
     atlasState: () => sidecar.status().state,
     reauth: () => {
+      if (!enabled()) return
       deps.log.info('money: the Atlas session ended; restarting the sidecar for a new one')
       void sidecar.restart()
     },
@@ -289,7 +290,7 @@ export function createMoneyFeature(deps: FeatureDeps, opts: MoneyFeatureOptions 
           const url = await client.mintSignInUrl()
           return c.json(AtlasOpenResponse.parse({ url }))
         } catch (err) {
-          if (err instanceof AtlasError && err.kind === 'auth') void sidecar.restart()
+          if (err instanceof AtlasError && err.kind === 'auth' && enabled()) void sidecar.restart()
           return c.json({ error: 'atlas_error', message: 'Atlas would not make a sign-in link. Try again in a moment.' }, 503)
         }
       })
