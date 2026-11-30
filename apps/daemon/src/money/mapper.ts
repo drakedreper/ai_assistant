@@ -45,10 +45,6 @@ const id = (v: unknown): string | undefined => (typeof v === 'number' && Number.
 const ccy = (v: unknown, fallback: string): string => (typeof v === 'string' && /^[A-Za-z]{3}$/.test(v) ? v.toUpperCase() : fallback)
 const isoDate = (v: unknown): string | undefined => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : undefined)
 const isoMonth = (v: unknown): string | undefined => (typeof v === 'string' && /^\d{4}-\d{2}$/.test(v) ? v : undefined)
-const oneLine = (v: unknown, max: number): string | undefined => {
-  const s = str(v, 2000)
-  return s ? s.replace(/\s+/g, ' ').slice(0, max) : undefined
-}
 
 /** A float amount in major units to signed minor units for `currency`. */
 export function toMinor(amount: number, currency: string): string {
@@ -228,13 +224,26 @@ export function quotePrices(summary: unknown): Array<{ symbol: string; name: str
   return out
 }
 
+/**
+ * Atlas's last_error is free text (often str(exc) of an HTTP error, which can carry the request URL and with it the Flex
+ * token). Only one of these fixed lines ever leaves this function; the original text is never copied.
+ */
+export function ibkrErrorCategory(raw: unknown): string | undefined {
+  if (typeof raw !== 'string' || raw.trim() === '') return undefined
+  const t = raw.toLowerCase()
+  if (/\b(401|403)\b|auth|token|credential|unauthori[sz]ed|forbidden|expired|invalid/.test(t)) return 'IBKR refused the sign-in (check the Flex token in Atlas)'
+  if (/\b429\b|rate|throttl|too many|\b1018\b|\b1019\b/.test(t)) return 'IBKR is limiting requests (try again later)'
+  if (/timed? ?out|timeout|connect|network|dns|resolve|getaddrinfo|ssl|tls|unreachable|\b5\d\d\b|reset by peer/.test(t)) return 'Atlas could not reach IBKR'
+  return 'The IBKR sync failed (see Atlas)'
+}
+
 export function mapIbkr(raw: unknown): FinanceSnapshot['ibkr'] | undefined {
   if (!isRec(raw)) return undefined
   const c = arr(raw.connections).find((x) => x.provider === 'ibkr')
   if (!c) return undefined
   const last = typeof c.last_sync_at === 'string' && /^\d{4}-\d{2}-\d{2}/.test(c.last_sync_at) ? c.last_sync_at.slice(0, 40) : undefined
   const status = str(c.status, 40)
-  const error = oneLine(c.last_error, 300)
+  const error = ibkrErrorCategory(c.last_error)
   return { ...(last ? { lastSyncAt: last } : {}), ...(status ? { status } : {}), ...(error ? { error } : {}) }
 }
 

@@ -1,7 +1,8 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { atlasCodeHash, checkAtlasBuildMatches, checkAtlasInstall, chooseAtlasData, parseMoneyConfig, sameFolder } from '../src/money/config'
+import { atlasCodeHash, checkAtlasBuildMatches, checkAtlasInstall, chooseAtlasData, parseMoneyConfig, sameFolder, sameFolderOnDisk } from '../src/money/config'
 import { makeAtlasHome } from './money.fakes'
 
 /** Money config (plan phase 3): pure environment parsing, the data-folder choice, the install and rebuild checks. */
@@ -100,5 +101,49 @@ describe('checkAtlasBuildMatches: refuse when Atlas source and Atlas.exe differ'
     writeFileSync(join(h.home, 'backend', 'atlas', 'new_migration.py'), 'x = 1\n')
     expect(checkAtlasBuildMatches(h.home, process.platform).ok).toBe(false)
     expect(atlasCodeHash(join(h.home, 'backend', 'atlas'), process.platform)).toMatch(/^[0-9a-f]{64}$/)
+  })
+})
+
+describe('chooseAtlasData: the real folder is recognised by identity, not by spelling', () => {
+  const ctx = { platform: process.platform, daemonIsDefault: false, daemonDataDir: join(tmpdir(), 'mira-w3-daemon') }
+  const mk = () => {
+    const root = mkdtempSync(join(tmpdir(), 'mira-w3-real-'))
+    const real = join(root, 'Atlas')
+    mkdirSync(real)
+    homes.push({ cleanup: () => rmSync(root, { recursive: true, force: true }) })
+    return { root, real }
+  }
+  const refused = (real: string, alias: string) => chooseAtlasData({ defaultOn: true, containerRefused: false, realAtlasDataDir: real, atlasDataDir: alias }, ctx)
+
+  it('a junction or symlink to the real folder is refused for a test or worktree daemon', () => {
+    const { root, real } = mk()
+    const link = join(root, 'link')
+    symlinkSync(real, link, 'junction')
+    expect(refused(real, link)).toMatchObject({ ok: false })
+    expect(refused(real, join(link, '..', 'Atlas')).ok).toBe(false)
+  })
+
+  it('a different folder is still allowed, and a missing one too', () => {
+    const { root, real } = mk()
+    const other = join(root, 'other')
+    mkdirSync(other)
+    expect(refused(real, other)).toMatchObject({ ok: true, real: false })
+    expect(refused(real, join(root, 'nope'))).toMatchObject({ ok: true, real: false })
+  })
+
+  it.skipIf(process.platform !== 'win32')('the extended-length prefix and the UNC admin-share spelling are refused', () => {
+    const { real } = mk()
+    const bs = String.fromCharCode(92)
+    expect(refused(real, bs + bs + '?' + bs + real).ok).toBe(false)
+    const unc = bs + bs + 'localhost' + bs + real[0] + '$' + real.slice(2)
+    expect(refused(real, unc).ok).toBe(false)
+  })
+
+  it('sameFolderOnDisk follows a link, and is false for different folders', () => {
+    const { root, real } = mk()
+    const link = join(root, 'l2')
+    symlinkSync(real, link, 'junction')
+    expect(sameFolderOnDisk(link, real, process.platform)).toBe(true)
+    expect(sameFolderOnDisk(root, real, process.platform)).toBe(false)
   })
 })

@@ -138,4 +138,21 @@ describe('tolerant of odd input', () => {
     expect(snap.ibkr?.error?.length).toBeLessThanOrEqual(300)
     expect(snap.ibkr?.error).not.toContain('\n')
   })
+
+  it('IBKR last_error never reaches the snapshot as text: a URL with the Flex token becomes a fixed line', () => {
+    const mapped = (e: unknown) => {
+      const b = bundle()
+      b.connections = { connections: [{ provider: 'ibkr', status: 'error', last_error: e }] }
+      return mapAtlas(b, { now }).ibkr?.error
+    }
+    const leak = mapped('Client error 400 for url https://ndcdyn.interactivebrokers.com/Universal/servlet/FlexStatementService.SendRequest?t=SECRET123&q=987&v=3')
+    expect(leak).toBeDefined()
+    expect(leak).not.toMatch(/SECRET123|https?:|SendRequest|987/)
+    expect(mapped('401 Unauthorized token=SECRET123')).toMatch(/refused the sign-in/)
+    expect(mapped('Flex throttled 1018')).toMatch(/limiting/)
+    expect(mapped('ConnectTimeout: timed out')).toMatch(/could not reach/)
+    expect(mapped('weird SECRET123')).toBe('The IBKR sync failed (see Atlas)')
+    expect(mapped('   ')).toBeUndefined()
+    expect(mapped(42)).toBeUndefined()
+  })
 })

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import * as nodePath from 'node:path'
 import { parseEnvBool } from '../configError'
 
@@ -66,6 +66,32 @@ export function sameFolder(a: string, b: string, platform: NodeJS.Platform): boo
   return fold(a) === fold(b)
 }
 
+/**
+ * Is this the same folder ON DISK, whatever it is called? sameFolder compares text; this also follows junctions, symlinks,
+ * subst drives, 8.3 short names, the extended-length prefix and the UNC admin-share form by comparing the real path and the device and inode.
+ * Only for the machine's own platform (a test that builds a config for another platform has no such folders). When the
+ * candidate cannot be inspected for any reason other than "it does not exist", it counts as the same: refuse when unclear.
+ */
+export function sameFolderOnDisk(candidate: string, real: string, platform: NodeJS.Platform): boolean {
+  if (sameFolder(candidate, real, platform)) return true
+  if (platform !== process.platform) return false
+  let realStat
+  try {
+    realStat = statSync(real, { bigint: true })
+  } catch {
+    return false // the real folder does not exist here: nothing to protect
+  }
+  try {
+    const c = statSync(candidate, { bigint: true })
+    if (c.dev === realStat.dev && c.ino !== 0n && c.ino === realStat.ino) return true
+    const a = realpathSync.native(candidate)
+    const b = realpathSync.native(real)
+    return sameFolder(a, b, platform)
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== 'ENOENT'
+  }
+}
+
 /** Where one launch keeps its data. `real` means the owner's own Atlas data (the desktop app's folder). */
 export type AtlasDataChoice = { ok: true; dataDir: string; inboxDir: string; real: boolean } | { ok: false; reason: string }
 
@@ -80,7 +106,7 @@ export type AtlasDataChoice = { ok: true; dataDir: string; inboxDir: string; rea
 export function chooseAtlasData(cfg: MoneyConfig, ctx: { platform: NodeJS.Platform; daemonIsDefault: boolean; daemonDataDir: string }): AtlasDataChoice {
   const p = pathOf(ctx.platform)
   if (cfg.atlasDataDirProblem) return { ok: false, reason: cfg.atlasDataDirProblem }
-  const isReal = (dir: string): boolean => cfg.realAtlasDataDir !== undefined && sameFolder(dir, cfg.realAtlasDataDir, ctx.platform)
+  const isReal = (dir: string): boolean => cfg.realAtlasDataDir !== undefined && sameFolderOnDisk(dir, cfg.realAtlasDataDir, ctx.platform)
   if (cfg.atlasDataDir) {
     if (isReal(cfg.atlasDataDir)) {
       if (!ctx.daemonIsDefault) return { ok: false, reason: 'A test or worktree daemon never opens your real Atlas data. Set a throwaway ATLAS_DATA_DIR.' }
