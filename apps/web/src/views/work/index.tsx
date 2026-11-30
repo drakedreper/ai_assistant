@@ -79,6 +79,7 @@ export function WorkView() {
         </div>
         <Segmented
           ariaLabel="Work sections"
+          manual
           value={terminal && daemon ? 'terminal' : tab}
           onChange={(v) => {
             if (v === 'terminal') return setTerminal(true)

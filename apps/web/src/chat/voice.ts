@@ -266,6 +266,19 @@ export function isTypingTarget(t: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT'
 }
 
+/**
+ * Space must keep activating what has focus (a switch, a tab, a link, a button): the shortcut leaves those alone. The mic
+ * button itself is the exception (Space holds it, as the shortcut does), marked by data-ptt.
+ */
+export function isActivatable(t: EventTarget | null): boolean {
+  const el = t as { tagName?: string; getAttribute?: (n: string) => string | null } | null
+  if (!el || typeof el !== 'object') return false
+  const tag = (el.tagName ?? '').toUpperCase()
+  const role = el.getAttribute?.('role') ?? ''
+  if (!['BUTTON', 'A', 'SUMMARY'].includes(tag) && !/^(tab|switch|checkbox|radio|button|link|menuitem|option)$/.test(role)) return false
+  return el.getAttribute?.('data-ptt') !== 'true'
+}
+
 interface KeyLike {
   code: string
   repeat?: boolean
@@ -289,7 +302,7 @@ export function installPushToTalkKey(target: KeyTarget = window as unknown as Ke
   keyUsers++
   if (keyUsers === 1) {
     const down = (e: KeyLike): void => {
-      if (e.code !== 'Space' || isTypingTarget(e.target) || !liveVoiceOn(useStore.getState())) return
+      if (e.code !== 'Space' || isTypingTarget(e.target) || isActivatable(e.target) || !liveVoiceOn(useStore.getState())) return
       e.preventDefault()
       if (e.repeat || keyHeld) return
       keyHeld = true
@@ -370,6 +383,19 @@ export function pushToTalkHandlers(live: boolean): Record<string, (e: never) => 
     onPointerUp: release,
     onPointerCancel: release,
     onLostPointerCapture: release,
+    // Keyboard: Space is handled by the window listener (installPushToTalkKey); Enter on the focused button holds too, so
+    // the button works with either key and does nothing silently (WCAG 2.1.1).
+    onKeyDown: ((e: { key: string; repeat?: boolean; preventDefault(): void }) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      if (!e.repeat) void pressTalk()
+    }) as (e: never) => void,
+    onKeyUp: ((e: { key: string; preventDefault(): void }) => {
+      if (e.key !== 'Enter') return
+      e.preventDefault()
+      release()
+    }) as (e: never) => void,
+    onBlur: release,
     onContextMenu: ((e: PointerLike) => e.preventDefault()) as (e: never) => void,
   }
 }

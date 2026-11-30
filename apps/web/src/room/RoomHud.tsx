@@ -216,7 +216,7 @@ function PresenceBar({ compact }: { compact: boolean }) {
     <div className={cn(CHIP, 'flex items-center gap-0.5 p-1')} role="toolbar" aria-label="Presence and room shortcuts">
       <PresenceBtn
         icon={Mic}
-        label={live ? (micOn ? 'Listening. Release to send.' : 'Hold to talk to Mira') : micOn ? 'Stop listening' : 'Talk to Mira (push to talk)'}
+        label={live ? 'Hold to talk to Mira' : 'Talk to Mira (push to talk)'}
         text="Talk"
         pressed={micOn}
         handlers={pushToTalkHandlers(live)}

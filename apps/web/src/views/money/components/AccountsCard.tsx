@@ -38,7 +38,7 @@ function Row({ row }: { row: AccountRow }) {
       <div className="text-right" data-sensitive>
         <div className="text-[13px] font-semibold text-fg tabular-nums">{fmt(row.current)}</div>
         {change !== null && (
-          <Tip text="Change since about 30 days ago" side="top" align="end">
+          <Tip focusable text="Change since about 30 days ago" side="top" align="end">
             <span
               className={cn('cursor-help text-[11px] tabular-nums', change >= 0 ? 'text-ok' : 'text-bad')}
               aria-label={`${change >= 0 ? 'Up' : 'Down'} ${fmt(Math.abs(change))} in 30 days`}

@@ -54,6 +54,7 @@ export function Rail() {
             title={`${v.label}: ${v.hint}`}
             aria-label={v.label}
             aria-current={active ? 'page' : undefined}
+            aria-describedby={badge ? `rail-badge-${v.id}` : undefined}
             className={cn(
               'group relative grid size-11 cursor-pointer place-items-center rounded-xl text-muted transition hover:bg-tint/8 hover:text-fg',
               v.id === 'settings' && 'mt-auto',
@@ -63,9 +64,14 @@ export function Rail() {
             <Icon className="size-5" />
             {active && <span className="absolute top-2 -left-[9px] h-7 w-1 rounded-r-full bg-current" />}
             {badge ? (
-              <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-mira px-1 text-[10px] leading-4 font-bold text-canvas">
-                {badge}
-              </span>
+              <>
+                <span aria-hidden className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-mira px-1 text-[10px] leading-4 font-bold text-canvas">
+                  {badge}
+                </span>
+                <span id={`rail-badge-${v.id}`} className="sr-only">
+                  {badge} waiting
+                </span>
+              </>
             ) : null}
           </button>
         )

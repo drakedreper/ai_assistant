@@ -180,7 +180,7 @@ function Lanes() {
             const enabled = on(l.id, l.enabled)
             const pct = l.dailyBudgetUsd ? (l.spentTodayUsd / l.dailyBudgetUsd) * 100 : 0
             return (
-              <li key={l.id} className={cn('grid gap-x-4 gap-y-3 px-4 py-3.5 @2xl:grid-cols-[minmax(0,1.7fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_auto] @2xl:items-center', !enabled && 'opacity-75')}>
+              <li key={l.id} className={cn('grid gap-x-4 gap-y-3 px-4 py-3.5 @2xl:grid-cols-[minmax(0,1.7fr)_minmax(0,0.9fr)_minmax(0,1.2fr)_auto] @2xl:items-center')}>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="text-[14px] font-semibold text-fg">{info?.name ?? l.id}</h3>

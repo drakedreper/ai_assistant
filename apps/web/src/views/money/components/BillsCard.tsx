@@ -31,7 +31,7 @@ function BillRow({ bill, days }: { bill: Bill; days: number }) {
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
-          <Tip text={ORIGIN[bill.origin]} side="top" align="start" className="min-w-0">
+          <Tip focusable text={ORIGIN[bill.origin]} side="top" align="start" className="min-w-0">
             <span className="cursor-help truncate text-[13px] text-fg">{bill.payee}</span>
           </Tip>
         </div>

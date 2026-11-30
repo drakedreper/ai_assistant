@@ -21,7 +21,9 @@ export function MicButton({ className, size = 'md' }: { className?: string; size
       type="button"
       {...pushToTalkHandlers(live)}
       aria-pressed={micOn}
-      aria-label={live ? (micOn ? 'Listening. Release to send.' : 'Hold to talk to Mira') : micOn ? 'Stop listening' : 'Talk to Mira (voice demo)'}
+      data-ptt="true"
+      aria-keyshortcuts={live ? 'Space' : undefined}
+      aria-label={live ? 'Hold to talk to Mira' : 'Talk to Mira (voice demo)'}
       title={
         live
           ? micOn
@@ -127,7 +129,7 @@ export function Composer({ compact, className }: { compact?: boolean; className?
   }
 
   return (
-    <div className={cn('flex flex-wrap items-end gap-1 rounded-xl border border-line-strong bg-sink/25 p-1 transition focus-within:border-mira/50 focus-within:ring-1 focus-within:ring-mira/30', className)}>
+    <div className={cn('flex flex-wrap items-end gap-1 rounded-xl border border-edge bg-sink/25 p-1 transition focus-within:border-mira focus-within:ring-2 focus-within:ring-mira/40', className)}>
       <MicButton />
       {phase.kind === 'listening' || phase.kind === 'transcribing' ? (
         <ListeningStrip compact={compact} phase={phase.kind} />

@@ -192,6 +192,7 @@ function QuietAndVoice() {
       <Panel title="Voice" subtitle={`Voice: ${voice.voiceName}`} icon={Volume2}>
         <Segmented
           ariaLabel="Voice provider"
+          manual
           value={voice.provider}
           onChange={(v) => void api.updatePersona({ voice: { ...voice, provider: v } })}
           options={VOICES.map((v) => ({ value: v.value, label: v.label }))}
