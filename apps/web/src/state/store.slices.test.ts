@@ -79,17 +79,20 @@ describe('applyEvent sends the new event types to the domain handler maps', () =
   for (const { name, event, map } of NEW_EVENTS) {
     it(`${name} reaches its handler, with the state and the event`, () => {
       const spy = vi.spyOn(map as Record<string, (...a: unknown[]) => unknown>, name)
+      const dataBefore = useStore.getState().data
       useStore.getState().applyEvent(event)
       expect(spy).toHaveBeenCalledTimes(1)
       expect(spy.mock.calls[0]?.[1]).toBe(event)
-      expect((spy.mock.calls[0]?.[0] as { data: unknown }).data).toBe(useStore.getState().data)
+      expect((spy.mock.calls[0]?.[0] as { data: unknown }).data).toBe(dataBefore)
     })
 
-    it(`${name} changes nothing today: the store keeps the very same state object`, () => {
-      const before = useStore.getState()
-      useStore.getState().applyEvent(event)
-      expect(useStore.getState()).toBe(before)
-    })
+    // The voice domain is still a stub; brain and proactive are live (see handlers.brainProactive.test.ts).
+    if (name === 'voice.state')
+      it(`${name} changes nothing today: the store keeps the very same state object`, () => {
+        const before = useStore.getState()
+        useStore.getState().applyEvent(event)
+        expect(useStore.getState()).toBe(before)
+      })
   }
 
   it('applies what a handler returns', () => {

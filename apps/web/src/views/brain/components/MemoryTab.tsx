@@ -116,6 +116,8 @@ function EntryCard({ e, now, last }: { e: MemoryEntry; now: Date; last: boolean 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <h3 className="text-[14px] font-semibold text-fg">{e.title}</h3>
           {e.title !== k.label && e.title !== 'Nightly dream' && <Badge tone={k.tone}>{k.label}</Badge>}
+          {e.state === 'running' && <Badge tone="info">Running</Badge>}
+          {e.state === 'failed' && <Badge tone="bad">Failed</Badge>}
           <span className="text-[11px] text-faint" title={new Date(e.at).toLocaleString()}>
             {timeAgo(e.at, now)} · {fmtTime(e.at)}
           </span>

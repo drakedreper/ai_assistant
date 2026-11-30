@@ -1,6 +1,6 @@
 import type { Note, Proposal } from '@ai-assistant/shared'
-import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, GitPullRequest, Link2, Lock, Save, ShieldCheck, Tag } from 'lucide-react'
-import { Fragment, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Check, ChevronDown, Code2, GitPullRequest, Link2, Lock, ShieldCheck, Tag } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Badge, Button, IconButton, Segmented } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
 import { timeAgo } from '../../../lib/format'
@@ -8,8 +8,11 @@ import { LAYERS, fmtTokens, isProtected, layerKeyOf } from '../lib/layers'
 import { Markdown, type MdCtx } from '../lib/markdown'
 import { scrollWithin } from '../lib/scroll'
 import { applyDiff, stripLeadingH1, toSource, type VaultIndex } from '../lib/vault'
+import { useStore } from '../../../state/store'
+import { useLiveNote, useVaultView } from '../lib/live'
 import { useBrain } from '../ui'
 import { ConfidenceBadge, ImportanceDots, LayerBadge, LayerDot, ProvenanceBadge, SensitivityBadge, StatusBadge } from './atoms'
+import { NoteEditor, NoteHistory, NoteLoadState } from './LiveParts'
 
 /** Approved proposals that were decided in this session are applied to the displayed text (the daemon would commit them). */
 function useEffectiveBody(note: Note, proposals: Proposal[]) {
@@ -193,7 +196,7 @@ function wikify(line: string): ReactNode {
 }
 
 export function NoteReader({
-  note,
+  note: snapshotNote,
   index,
   proposals,
   now,
@@ -218,6 +221,13 @@ export function NoteReader({
   const heading = useBrain((s) => s.heading)
   const clearHeading = useBrain((s) => s.clearHeading)
   const scroller = useRef<HTMLDivElement>(null)
+  // With a live vault the snapshot's copy may be only the start of the note: the whole note comes from the daemon.
+  const { live } = useVaultView()
+  const liveNote = useLiveNote(snapshotNote, live)
+  const note = liveNote.note
+  const brainRev = useStore((s) => s.brainRev)
+  const [savedRev, setSavedRev] = useState(0)
+  const editable = live && liveNote.state === 'ready' && liveNote.detail !== undefined && note.source === 'vault' && !note.quarantined
 
   const { body, applied } = useEffectiveBody(note, proposals)
   const lk = layerKeyOf(note)
@@ -321,6 +331,12 @@ export function NoteReader({
               )}
             </Banner>
           )}
+          {note.quarantined && (
+            <Banner tone="money" icon={<ShieldCheck className="size-4" aria-hidden />}>
+              <strong className="font-semibold text-fg">Quarantined.</strong> Written from mail, so Mira cannot read it until you file it into the vault (see Quarantine above the notes).
+            </Banner>
+          )}
+          <NoteLoadState state={liveNote.state} error={liveNote.error} onRetry={liveNote.reload} />
           {note.status === 'superseded' && (
             <Banner tone="neutral" icon={<ArrowRight className="size-4" aria-hidden />} action={superseder ? <Button size="xs" variant="outline" onClick={() => open(superseder.path)}>Open the new note</Button> : undefined}>
               <strong className="font-semibold text-fg">Superseded.</strong> Kept for history. It no longer shapes what Mira suggests.
@@ -336,18 +352,26 @@ export function NoteReader({
           {!source && <PropertiesPanel note={note} now={now} justUpdated={applied.length > 0} />}
 
           <div data-sensitive={sensitive ? '' : undefined}>
-            {source ? <SourceView text={toSource(note, body)} /> : <Markdown source={display} ctx={ctx} />}
+            {source ? (
+              editable && liveNote.detail ? (
+                <NoteEditor key={note.path} note={note} hash={liveNote.detail.hash} onSaved={() => { setSavedRev((r) => r + 1); liveNote.reload() }} onReload={liveNote.reload} />
+              ) : (
+                <SourceView text={toSource(note, body)} />
+              )
+            ) : (
+              <Markdown source={display} ctx={ctx} />
+            )}
           </div>
+          {live && liveNote.state === 'ready' && note.source === 'vault' && <NoteHistory path={note.path} now={now} revision={brainRev + savedRev} onChanged={() => { setSavedRev((r) => r + 1); liveNote.reload() }} />}
           {connections && <div className="mt-2 flex flex-col gap-3 border-t border-line pt-4 @5xl/brain:hidden">{connections}</div>}
         </article>
       </div>
 
-      {source && (
+      {source && !editable && (
         <footer className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-2">
-          <p className="min-w-0 flex-1 text-[12px] text-faint">Read-only view of the file on disk. Mira is the only writer, and every write is a commit.</p>
-          <Button size="sm" variant="outline" disabled title="The in-app editor arrives in Phase 2">
-            <Save className="size-3.5" aria-hidden /> Save (arrives in Phase 2)
-          </Button>
+          <p className="min-w-0 flex-1 text-[12px] text-faint">
+            {note.source !== 'vault' ? 'Read-only: this note lives in Secondbrain.' : note.quarantined ? 'Read-only until you file it from Quarantine.' : live ? 'Read-only while the whole note loads.' : 'Read-only: the live vault is off, so this is a sample. Switch it on in Settings, Second brain to edit your own notes.'}
+          </p>
         </footer>
       )}
     </section>
