@@ -1,4 +1,5 @@
 import { Info } from 'lucide-react'
+import { Notifications } from '../components/Notifications'
 import { useStore } from '../state/store'
 import { BrainView } from '../views/brain'
 import { LifeView } from '../views/life'
@@ -73,6 +74,8 @@ export function Shell() {
       </div>
       {roomMode === 'mini' && <MiniDock />}
       <CommandPalette />
+      {/* The toast stack (plan phase 6): renders nothing until the daemon raises a notification. */}
+      <Notifications />
     </div>
   )
 }
