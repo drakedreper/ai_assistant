@@ -41,12 +41,18 @@ function voice(sw: Switch, extra: Extra = {}): FeatureFactories {
 const VAULT: VaultStatus = { enabled: true, path: 'D:\\vault', state: 'ready', notes: 1, commits: 2, lastCommitAt: null, index: { notes: 1, updatedAt: null } }
 
 /** Every reserved Wave 0 feature route, as concrete paths. */
+/**
+ * A feature's own Settings route answers while the feature is off, so the owner can switch it back on (integrator
+ * decision, Wave 1: registerRoutes 'always' for settings only). Every other reserved route stays 404 while off.
+ */
+const ALWAYS_SETTINGS_ROUTES: readonly string[] = [JobsRoutes.jobsSettings, JobsRoutes.notificationsSettings]
+
 function reservedRoutes(): string[] {
   const out: string[] = []
   for (const group of [VoiceRoutes, BrainRoutes, JobsRoutes] as Array<Record<string, string | ((x: string) => string)>>) {
     for (const v of Object.values(group)) {
       const path = typeof v === 'function' ? v('x') : v
-      if (path.startsWith('/api/')) out.push(path)
+      if (path.startsWith('/api/') && !ALWAYS_SETTINGS_ROUTES.includes(path)) out.push(path)
     }
   }
   return out
@@ -72,7 +78,11 @@ describe('features: off by default', () => {
     const snap = d.daemon.ctx.snapshots.build()
     expect(snap.mockSections).toEqual(['briefing', 'brain', 'life', 'money', 'world'])
     for (const k of ['brain', 'notifications', 'voice'] as const) expect(k in snap).toBe(false)
-    for (const k of ['voice', 'brain', 'jobs', 'notifications', 'vault'] as const) expect(k in snap.settings).toBe(false)
+    // jobs and notifications show their switches in Settings while off (integrator decision, Wave 1): without them the
+    // owner could never switch either on from Settings. Both must say they are off.
+    for (const k of ['voice', 'brain', 'vault'] as const) expect(k in snap.settings).toBe(false)
+    expect(snap.settings.jobs?.enabled).toBe(false)
+    expect(snap.settings.notifications?.enabled).toBe(false)
     // The live-tools feature (Wave 1) offers bindings even while off: each replaces a sample tool of the same name and
     // hands the call to it while off. So: every feature tool is off, and none adds a new tool to the lane.
     expect(d.laneExtras.featureTools.every((t) => t.feature === 'live-tools' && !t.enabled())).toBe(true)
@@ -113,6 +123,12 @@ describe('features: off by default', () => {
         expect([method, path, res.status]).toEqual([method, path, 404])
         expect(await res.text()).toBe(nopeBody)
       }
+    }
+    // The settings routes exempted above really answer while their feature is off (an empty patch is a 400, not a 404),
+    // and still need the cookie.
+    for (const path of ALWAYS_SETTINGS_ROUTES) {
+      expect([path, (await d.call(path, { method: 'PUT', json: {} })).status]).toEqual([path, 400])
+      expect([path, (await d.call(path, { method: 'PUT', json: {}, cookie: false })).status]).toEqual([path, 401])
     }
   })
 })
