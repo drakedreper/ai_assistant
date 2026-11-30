@@ -66,10 +66,11 @@ const spec = (name: string): ToolSpec => {
 const answer = (text: string): ToolBinding['handler'] => async () => ({ text })
 
 describe('features: off by default', () => {
-  it('voice, brain, jobs and money exist, are off, and add nothing to the snapshot or Settings', async () => {
+  it('voice, avatar, brain, jobs and money exist, are off, and add nothing to the snapshot or Settings', async () => {
     const d = await daemon()
     expect(d.daemon.features.all.map((f) => [f.id, f.enabled()])).toEqual([
       ['voice', false],
+      ['avatar', false],
       ['brain', false],
       ['jobs', false],
       ['briefing', false],
@@ -81,7 +82,7 @@ describe('features: off by default', () => {
     for (const k of ['brain', 'notifications', 'voice'] as const) expect(k in snap).toBe(false)
     // jobs and notifications show their switches in Settings while off (integrator decision, Wave 1): without them the
     // owner could never switch either on from Settings. Both must say they are off.
-    for (const k of ['voice', 'vault'] as const) expect(k in snap.settings).toBe(false)
+    for (const k of ['voice', 'avatar', 'vault'] as const) expect(k in snap.settings).toBe(false)
     // The vault switch shows while off too (Wave 2, like jobs): the owner picks the folder and switches it on there.
     expect(snap.settings.brain).toMatchObject({ enabled: false, folder: null })
     expect(snap.settings.jobs?.enabled).toBe(false)

@@ -6,7 +6,7 @@ import { ContentManifest, ContentStatus, VoiceRoutes } from '@ai-assistant/share
 import type { FeatureFactories } from '../src/app'
 import { registerContentRoutes } from '../src/content/routes'
 import { createContentService } from '../src/content/service'
-import { createVoiceFeature } from '../src/voice/feature'
+import { createAvatarFeature } from '../src/avatar/feature'
 import { buildRoomGlb, buildVrm } from './content.fixtures'
 import { json, makeDaemon, makeTmp, type TestDaemon } from './helpers'
 
@@ -19,11 +19,11 @@ afterEach(async () => {
 
 const sha = (b: Buffer): string => createHash('sha256').update(b).digest('hex')
 
-/** The voice feature of the integrator, reduced to what this stream owns: the content routes, switched by `sw`. */
+/** The avatar feature, reduced to what this stream owns: the content routes, switched by `sw`. */
 function withContent(contentDir: string | undefined, sw: { on: boolean }): FeatureFactories {
   return {
-    voice: (deps, opts) => {
-      const base = createVoiceFeature(deps, opts)
+    avatar: (deps, opts) => {
+      const base = createAvatarFeature(deps, opts)
       const service = createContentService({ contentDir })
       return { ...base, enabled: () => sw.on, registerRoutes: (routes) => registerContentRoutes(routes, service) }
     },
@@ -61,7 +61,7 @@ async function start(contentDir: string | undefined, on = true): Promise<{ d: Te
 const file = (p: string): string => VoiceRoutes.contentFile(p)
 
 describe('content routes: the door', () => {
-  it('needs the session cookie, the daemon Host and, while voice is off, answers 404 like no route', async () => {
+  it('needs the session cookie, the daemon Host and, while the avatar is off, answers 404 like no route', async () => {
     const { d, sw } = await start(folder())
     for (const path of [VoiceRoutes.content, VoiceRoutes.contentManifest, file('rooms/living-room.glb')]) {
       expect((await d.call(path, { cookie: false })).status, path).toBe(401)

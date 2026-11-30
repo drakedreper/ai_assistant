@@ -6,6 +6,7 @@ import { Affect, GazeTarget, Posture, PresenceStyle, StageEngine, WardrobeSlot }
 import { BrainRoutes } from './routes/brain'
 import { JobsRoutes } from './routes/jobs'
 import { MoneyRoutes } from './routes/money'
+import { AvatarRoutes } from './routes/avatar'
 import { VoiceRoutes } from './routes/voice'
 
 /**
@@ -144,7 +145,7 @@ const CoreRoutes = {
  * Each route group on its own, so a test can check that no group overrides another's key (a spread would hide that).
  * voice: phase 4 (content and the voice socket), brain: phase 5 (the live vault), jobs: phase 6 (jobs and notifications).
  */
-export const DAEMON_ROUTE_GROUPS = { core: CoreRoutes, voice: VoiceRoutes, brain: BrainRoutes, jobs: JobsRoutes, money: MoneyRoutes } as const
+export const DAEMON_ROUTE_GROUPS = { core: CoreRoutes, voice: VoiceRoutes, brain: BrainRoutes, jobs: JobsRoutes, money: MoneyRoutes, avatar: AvatarRoutes } as const
 
 export const DaemonRoutes = {
   ...CoreRoutes,
@@ -152,6 +153,7 @@ export const DaemonRoutes = {
   ...BrainRoutes,
   ...JobsRoutes,
   ...MoneyRoutes,
+  ...AvatarRoutes,
 } as const
 
 export const AuthExchangeRequest = z.object({ code: z.string().min(16) })

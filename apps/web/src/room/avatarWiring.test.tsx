@@ -8,16 +8,15 @@ import { avatarEnabled } from './vrm/LazyCharacter'
 
 /**
  * Wave 1 wiring (p4-web): the Room draws her through the lazy avatar, which keeps the diorama figure and makes no request
- * until voice is switched on. No jsdom or react-three-fiber renderer is in the repo, so the RoomScene line is checked in
+ * until the avatar is switched on (its own switch, not voice). No jsdom or react-three-fiber renderer is in the repo, so the RoomScene line is checked in
  * its source and the switch (the selector useAvatarEnabled reads) against the real store.
  */
 
 const roomScene = readFileSync(fileURLToPath(new URL('./RoomScene.tsx', import.meta.url)), 'utf8')
 
-const withVoice = (voice: Snapshot['voice'] | undefined): Snapshot => {
+const withSettings = (patch: { voice?: { enabled: boolean }; avatar?: { enabled: boolean } }): Snapshot => {
   const s = buildSnapshot(new Date('2026-11-30T10:00:00.000Z'))
-  const { voice: _drop, ...rest } = s as Snapshot & { voice?: unknown }
-  return (voice === undefined ? rest : { ...rest, voice }) as Snapshot
+  return { ...s, settings: { ...s.settings, ...patch } } as unknown as Snapshot
 }
 
 afterEach(() => useStore.setState({ data: null }))
@@ -29,15 +28,18 @@ describe('the Room draws her through the lazy avatar', () => {
     expect(roomScene).not.toMatch(/<Character\s/)
   })
 
-  it('the avatar is off without a snapshot, without voice, and with voice switched off; on only while voice is on', () => {
+  it('the avatar is off without a snapshot and without the switch; on only while settings.avatar.enabled is true, whatever voice says', () => {
     expect(avatarEnabled(useStore.getState())).toBe(false)
-    useStore.setState({ data: withVoice(undefined) })
+    useStore.setState({ data: withSettings({}) })
     expect(avatarEnabled(useStore.getState())).toBe(false)
-    const voiceOn = { enabled: true } as unknown as NonNullable<Snapshot['voice']>
-    const voiceOff = { enabled: false } as unknown as NonNullable<Snapshot['voice']>
-    useStore.setState({ data: withVoice(voiceOff) })
+    useStore.setState({ data: withSettings({ avatar: { enabled: false } }) })
     expect(avatarEnabled(useStore.getState())).toBe(false)
-    useStore.setState({ data: withVoice(voiceOn) })
+    useStore.setState({ data: withSettings({ avatar: { enabled: true } }) })
+    expect(avatarEnabled(useStore.getState())).toBe(true)
+    // independent of voice: voice on does not show her, voice off does not hide her
+    useStore.setState({ data: withSettings({ voice: { enabled: true } }) })
+    expect(avatarEnabled(useStore.getState())).toBe(false)
+    useStore.setState({ data: withSettings({ voice: { enabled: false }, avatar: { enabled: true } }) })
     expect(avatarEnabled(useStore.getState())).toBe(true)
   })
 })

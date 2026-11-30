@@ -203,6 +203,8 @@ export interface TestDaemonOptions {
   // --- feature bags (plan phases 4 to 6). Each does NOTHING unless set; none switches its feature on unless `enabled`. ---
   /** Voice: fake text-to-speech and speech-to-text servers on 127.0.0.1 (true for a default answer, or a handler). */
   voice?: { enabled?: boolean; fakeTts?: boolean | FakeServerHandler; fakeStt?: boolean | FakeServerHandler; stt?: SttProvider }
+  /** The room and Athena's 3D body: the switch and a content folder (default off, the daemon's own content folder). */
+  avatar?: { enabled?: boolean; contentDir?: string }
   /** The live vault: a temporary vault folder (true for an empty one, or files by vault-relative path), the brain port. */
   brain?: { enabled?: boolean; vault?: boolean | Record<string, string>; port?: BrainPort }
   /** Background jobs: a fake job clock (driven by the test clock, timers run on advance()), the registry. */
@@ -386,6 +388,9 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
   const voiceOpts: CreateDaemonOptions['voice'] = opts.voice
     ? { ...(opts.voice.enabled !== undefined ? { enabled: opts.voice.enabled } : {}), ...(fakeTts ? { ttsUrl: fakeTts.url } : {}), ...(fakeStt ? { sttUrl: fakeStt.url } : {}), ...(opts.voice.stt ? { stt: opts.voice.stt } : {}) }
     : undefined
+  const avatarOpts: CreateDaemonOptions['avatar'] = opts.avatar
+    ? { ...(opts.avatar.enabled !== undefined ? { enabled: opts.avatar.enabled } : {}), ...(opts.avatar.contentDir ? { contentDir: opts.avatar.contentDir } : {}) }
+    : undefined
   const brainOpts: CreateDaemonOptions['brain'] = opts.brain
     ? { ...(opts.brain.enabled !== undefined ? { enabled: opts.brain.enabled } : {}), ...(vault ? { vaultDir: vault.dir } : {}), ...(opts.brain.port ? { port: opts.brain.port } : {}) }
     : undefined
@@ -414,6 +419,7 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     accounts: { fetch: opts.accountsFetch ?? (async (url) => { throw new Error(`network disabled in tests (${url})`) }) },
     connectorsProbe: opts.connectorsProbe ?? (async () => { throw new Error('connector discovery disabled in tests') }),
     ...(voiceOpts ? { voice: voiceOpts } : {}),
+    ...(avatarOpts ? { avatar: avatarOpts } : {}),
     ...(brainOpts ? { brain: brainOpts } : {}),
     ...(jobsOpts ? { jobs: jobsOpts } : {}),
     ...(moneyOpts ? { money: moneyOpts } : {}),

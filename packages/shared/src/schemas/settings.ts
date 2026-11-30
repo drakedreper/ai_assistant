@@ -3,6 +3,7 @@ import { BrainSettings } from './brain'
 import { Id, IsoDateTime, Sensitivity } from './common'
 import { MoneyState } from './money'
 import { JobsSettings, NotificationsSettings } from './proactive'
+import { AvatarSettings } from '../routes/avatar'
 import { VoiceSettings } from './voice'
 import { NewsTopic } from './world'
 
@@ -235,6 +236,8 @@ export const SettingsSnapshot = z.object({
   // --- phases 4 to 6: each feature's own settings, absent until that feature exists (daemon mode) ---
   /** Voice service switch and providers (phase 4). */
   voice: VoiceSettings.optional(),
+  /** The room and Athena's 3D body in the web app (Wave 4): the switch, independent of voice. */
+  avatar: AvatarSettings.optional(),
   /** The live vault switch and folder (phase 5). */
   brain: BrainSettings.optional(),
   /** Background jobs (phase 6). */

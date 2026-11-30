@@ -71,7 +71,8 @@ All read once at startup by `src/config.ts` (a pure function of the environment,
 | `MIRA_SECRETS` | unset | `memory`: secrets saved in Settings (the API key, account tokens) live in memory only and are gone when the daemon stops; no keyring is loaded. Any other value is refused at start. Refused in container mode. For throwaway daemons (the e2e scripts and the C# live tests set it). |
 | `MIRA_SECRET_SERVICE` | unset | A suffix (1 to 32 letters, digits, `.`, `_`, `-`, starting with a letter or digit): the OS credential store entries go under `Athena local assistant (<suffix>)` instead of the real `Athena local assistant`. An invalid suffix is refused at start. `MIRA_SECRETS=memory` wins if both are set. Being added: a `DATA_DIR` other than the default, with neither variable set, gets its own service `data-<hash of DATA_DIR>`; until that lands, a throwaway daemon started by hand with only `DATA_DIR` opens the real entries. |
 | `MIRA_VOICE` | off | `1` turns voice on until the Settings switch exists (plan phase 4). |
-| `MIRA_CONTENT_DIR` | `<home>/Mira/content` | The rooms and outfits the voice feature serves (`/api/content`, only while voice is on). |
+| `MIRA_AVATAR` | off | `1` turns the room and Athena's 3D body on until the Settings switch (Stage, "Show Athena in her room") is used. Independent of voice. |
+| `MIRA_CONTENT_DIR` | `<home>/Mira/content` | The rooms and outfits the avatar feature serves (`/api/content`, only while the avatar is on). |
 | `VOICE_TTS_URL`, `VOICE_STT_URL` | none | The local speech servers (text to speech, speech to text). **Loopback only**: `http(s)://127.0.0.1` or `localhost`, an optional port and path; every other host, IPv6, other spellings of 127.0.0.1, userinfo, a query or percent-encoding is refused at start (`src/net/loopback.ts`). `host.docker.internal` only with `MIRA_CONTAINER=1`. |
 | `VOICE_TIMEOUT_MS` | `15000` | A request to a speech server gives up after this long (500 to 120000). |
 | `MIRA_BRAIN` | off | `1` turns the live vault on until the Settings switch exists (plan phase 5). No folder is read, watched or written while off. |
@@ -82,7 +83,7 @@ All read once at startup by `src/config.ts` (a pure function of the environment,
 
 There is no environment variable that turns embedded terminals on: only the switch in Settings does (see [Terminal](#terminal)).
 
-`MIRA_VOICE`, `MIRA_BRAIN` and `MIRA_JOBS` accept `1`, `true`, `yes` or `on`; everything is off by default, and the startup log line does not show them. Every daemon that is not the owner's own (tests, e2e, a builder worktree, a sign-in check on a throwaway `DATA_DIR`) should run with `MIRA_SECRETS=memory` or `MIRA_SECRET_SERVICE=<name>`, so removing the API key there cannot remove the owner's real one.
+`MIRA_VOICE`, `MIRA_AVATAR`, `MIRA_BRAIN` and `MIRA_JOBS` accept `1`, `true`, `yes` or `on`; everything is off by default, and the startup log line does not show them. Every daemon that is not the owner's own (tests, e2e, a builder worktree, a sign-in check on a throwaway `DATA_DIR`) should run with `MIRA_SECRETS=memory` or `MIRA_SECRET_SERVICE=<name>`, so removing the API key there cannot remove the owner's real one.
 
 ### Developing the web app against the daemon
 
@@ -392,7 +393,7 @@ Local model servers are reached only through addresses checked by `src/net/loopb
 
 Audio and transcripts are never stored or logged.
 
-Content (`src/content`, registered by the voice feature, whenOn): `GET /api/content` (status, never a path), `GET /api/content/manifest` and `GET /api/content/files/<path>` serve the content folder (`MIRA_CONTENT_DIR`, default `<home>/Mira/content`): `rooms/<name>.glb` and `characters/athena.{uniform,bathrobe,loosejacket}.vrm` only, streamed with a strong ETag and `Cache-Control: private, no-cache` (the one path where `securityHeaders` keeps the route's own value; every other answer is `no-store`). Every other file is the same 404. **`Athena.base.vrm` is never imported (`scripts/content/import-athena.ts` copies the three outfits only) and never served.**
+Content (`src/content`, registered by the avatar feature (`src/avatar`, Wave 4; `PUT /api/settings/avatar` answers while it is off, `MIRA_AVATAR=1` or the Settings switch turns it on; independent of voice), whenOn, so 404 while the avatar is off): `GET /api/content` (status, never a path), `GET /api/content/manifest` and `GET /api/content/files/<path>` serve the content folder (`MIRA_CONTENT_DIR`, default `<home>/Mira/content`): `rooms/<name>.glb` and `characters/athena.{uniform,bathrobe,loosejacket}.vrm` only, streamed with a strong ETag and `Cache-Control: private, no-cache` (the one path where `securityHeaders` keeps the route's own value; every other answer is `no-store`). Every other file is the same 404. **`Athena.base.vrm` is never imported (`scripts/content/import-athena.ts` copies the three outfits only) and never served.**
 
 ## What is real and what is mock
 
