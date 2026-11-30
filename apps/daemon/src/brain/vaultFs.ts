@@ -5,7 +5,7 @@ import type { BrainCommit, Note, VaultStatus } from '@ai-assistant/shared'
 import { parseNote } from './frontmatter'
 import { actorLabel, VaultHistory, type CommitActor } from './history'
 import { VaultIndex, type IndexedFile } from './indexer'
-import { checkVaultPath, findCaseCollision, resolveInVault, VaultPathError } from './paths'
+import { checkVaultPath, findCaseCollision, resolveCanonical, resolveInVault, VaultPathError } from './paths'
 import { assertAllowed, PolicyError, type ContentSource, type VaultActor } from './policy'
 import { VaultWatcher } from './watcher'
 
@@ -119,6 +119,11 @@ export class VaultFs {
 
   abs(rel: string): Promise<string> {
     return resolveInVault(this.root, rel, this.opts.platform ?? process.platform)
+  }
+
+  /** The path as the filesystem names it (real names and case of the existing part); refuses an 8.3 alias. */
+  async canonical(rel: string): Promise<string> {
+    return (await resolveCanonical(this.root, rel, this.opts.platform ?? process.platform)).rel
   }
 
   async read(rel: string): Promise<FileRead | undefined> {
@@ -356,6 +361,16 @@ export class Vault {
     }
   }
 
+  /**
+   * The canonical form of an already checked path (inside a queued task): the index, git and the policy only ever see
+   * the real names, never an alias or a case variant of an existing folder. The policy runs again on it.
+   */
+  private async canon(p: string, actor: VaultActor, op: Parameters<typeof assertAllowed>[1], source?: ContentSource): Promise<string> {
+    const c = await this.fs.canonical(p)
+    if (c !== p) this.allow(actor, op, c, source)
+    return c
+  }
+
   private run<T>(task: () => Promise<T>): Promise<T> {
     if (this.closed) return Promise.reject(new VaultError('unavailable', 'the vault is closed'))
     return this.queue.run(async () => {
@@ -396,13 +411,14 @@ export class Vault {
     const p = this.check(rel)
     this.allow(actor, 'read', p)
     return this.run(async () => {
-      const f = await this.fs.read(p)
+      const c = await this.canon(p, actor, 'read')
+      const f = await this.fs.read(c)
       if (!f) return undefined
-      if (this.index.hashOf(p) !== f.hash) {
-        this.index.upsert({ rel: p, text: f.text, mtime: f.mtime })
+      if (this.index.hashOf(c) !== f.hash) {
+        this.index.upsert({ rel: c, text: f.text, mtime: f.mtime })
         this.index.resolveLinks()
       }
-      const note = this.index.note(p)
+      const note = this.index.note(c)
       if (!note) return undefined
       return { text: f.text, hash: f.hash, note }
     })
@@ -414,10 +430,11 @@ export class Vault {
     this.allow(meta.actor, 'create', p, meta.source)
     this.checkNoteText(text, meta.actor)
     return this.run(async () => {
-      if (await this.fs.read(p)) throw new VaultError('exists', 'a note already exists at that path')
-      const twin = findCaseCollision(p, this.index.paths())
+      const c = await this.canon(p, meta.actor, 'create', meta.source)
+      if (await this.fs.read(c)) throw new VaultError('exists', 'a note already exists at that path')
+      const twin = findCaseCollision(c, this.index.paths())
       if (twin) throw new VaultError('exists', 'a note with the same name in different case already exists')
-      return this.commitWrite(p, text, meta)
+      return this.commitWrite(c, text, meta)
     })
   }
 
@@ -429,19 +446,22 @@ export class Vault {
     const p = this.check(rel)
     if (Buffer.byteLength(text, 'utf8') > VAULT_LIMITS.writeBytes) return Promise.reject(new VaultError('too_large', 'the text is too long'))
     return this.run(async () => {
-      const f = await this.fs.read(p)
+      const c = await this.fs.canonical(p)
+      const f = await this.fs.read(c)
       if (!f) {
         this.allow(meta.actor, 'create', p, meta.source)
+        this.allow(meta.actor, 'create', c, meta.source)
         this.checkNoteText(text, meta.actor)
-        return this.commitWrite(p, text, meta)
+        return this.commitWrite(c, text, meta)
       }
       this.allow(meta.actor, 'append', p, meta.source)
+      this.allow(meta.actor, 'append', c, meta.source)
       const eol = f.text.includes('\r\n') ? '\r\n' : '\n'
       const add = text.replace(/\r?\n/g, eol)
       const sep = f.text.length === 0 || f.text.endsWith('\n') ? '' : eol
       const next = f.text + sep + add + (add.endsWith(eol) ? '' : eol)
       this.checkNoteText(next, 'user') // the existing frontmatter is not the appender's to judge; size still counts
-      return this.commitWrite(p, next, meta)
+      return this.commitWrite(c, next, meta)
     })
   }
 
@@ -455,7 +475,8 @@ export class Vault {
     if (!oldText) return Promise.reject(new VaultError('no_match', 'the text to replace is empty'))
     if (Buffer.byteLength(newText, 'utf8') > VAULT_LIMITS.writeBytes) return Promise.reject(new VaultError('too_large', 'the text is too long'))
     return this.run(async () => {
-      const f = await this.fs.read(p)
+      const c = await this.canon(p, meta.actor, 'replace', meta.source)
+      const f = await this.fs.read(c)
       if (!f) throw new VaultError('not_found', 'no note at that path')
       if (baseHash !== undefined && baseHash !== f.hash) throw new VaultError('conflict', 'the note changed since it was read')
       const eol = f.text.includes('\r\n') ? '\r\n' : '\n'
@@ -465,7 +486,7 @@ export class Vault {
       if (f.text.indexOf(find, first + 1) >= 0) throw new VaultError('ambiguous_match', 'the text to replace occurs more than once')
       const next = f.text.slice(0, first) + newText.replace(/\r?\n/g, eol) + f.text.slice(first + find.length)
       this.checkNoteText(next, meta.actor)
-      return this.commitWrite(p, next, meta)
+      return this.commitWrite(c, next, meta)
     })
   }
 
@@ -475,10 +496,11 @@ export class Vault {
     this.allow(meta.actor, 'overwrite', p, meta.source)
     this.checkNoteText(text, meta.actor)
     return this.run(async () => {
-      const f = await this.fs.read(p)
+      const c = await this.canon(p, meta.actor, 'overwrite', meta.source)
+      const f = await this.fs.read(c)
       if (!f) throw new VaultError('not_found', 'no note at that path')
       if (f.hash !== baseHash) throw new VaultError('conflict', 'the note changed since it was opened')
-      return this.commitWrite(p, text, meta)
+      return this.commitWrite(c, text, meta)
     })
   }
 
@@ -486,8 +508,9 @@ export class Vault {
     const p = this.check(rel)
     this.allow(meta.actor, 'delete', p, meta.source)
     return this.run(async () => {
-      if (!(await this.fs.read(p))) throw new VaultError('not_found', 'no note at that path')
-      return this.commitWrite(p, undefined, meta)
+      const c = await this.canon(p, meta.actor, 'delete', meta.source)
+      if (!(await this.fs.read(c))) throw new VaultError('not_found', 'no note at that path')
+      return this.commitWrite(c, undefined, meta)
     })
   }
 

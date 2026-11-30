@@ -149,6 +149,8 @@ export function createBrainTools(access: BrainToolAccess): ToolBinding[] {
       const r = await vault.read(path, 'assistant')
       const pending = access.proposals.list(vault.index).filter((p) => p.status === 'pending').length
       if (!r) return ok(`No journal note yet for today (${path}). ${pending} proposals are waiting for review.`)
+      // The same rule as brain_read: a sensitive note's text is never hers, today's journal included.
+      if (r.note.sensitivity === 'sensitive') return ok(`Today's journal (${path}) is marked sensitive and is not available to me. ${pending} proposals are waiting for review.`)
       const loops = r.note.body.split('\n').filter((l) => /^\s*- \[ \]/.test(l)).map((l) => l.trim())
       return ok([`Today's journal: ${path}`, clip(r.note.body, 2_500), loops.length ? `Open loops (${loops.length}):\n${loops.join('\n')}` : 'Open loops: none.', `${pending} proposals are waiting for review.`].join('\n'))
     }),

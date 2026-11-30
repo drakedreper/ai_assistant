@@ -21,6 +21,7 @@ export type VaultPathErrorCode =
   | 'not_markdown'
   | 'symlink' // a symlink or junction anywhere on the way
   | 'outside' // resolves outside the vault
+  | 'alias' // a Windows 8.3 short name (_QUARA~1) or any other name that is not the entry's real name
 
 export class VaultPathError extends Error {
   readonly code: VaultPathErrorCode
@@ -40,6 +41,8 @@ const SUPERSCRIPT_DIGITS = String.fromCharCode(0xb9, 0xb2, 0xb3)
 const DEVICE = new RegExp('^(con|prn|aux|nul|conin[$]|conout[$]|clock[$]|(com|lpt)[0-9' + SUPERSCRIPT_DIGITS + '])$', 'i')
 /** Characters Windows refuses in a file name (the colon has its own code). */
 const FORBIDDEN = /[<>"|?*]/
+/** The shape of a Windows 8.3 short name ("_QUARA~1", "2026-1~1.MD"): a tilde, digits, then a dot or the end. */
+const SHORT_NAME = /~[0-9]+(\.|$)/
 
 const fail = (code: VaultPathErrorCode, message: string): never => {
   throw new VaultPathError(code, message)
@@ -74,6 +77,8 @@ export function checkVaultPath(raw: unknown, opts: { markdownOnly?: boolean } = 
     if (s.endsWith('.') || s.endsWith(' ') || s.startsWith(' ')) return fail('trailing', 'a path segment must not start with a space or end with a dot or space')
     const stem = s.split('.')[0] ?? s
     if (DEVICE.test(stem.trimEnd())) return fail('device', 'path names a reserved device')
+    // A short name opens the same file as its long name but would be classified (layer, quarantine) by its own text.
+    if (SHORT_NAME.test(s)) return fail('alias', 'path must not use a short (8.3) file name')
   }
   if ((opts.markdownOnly ?? true) && !p.endsWith('.md')) return fail('not_markdown', 'only .md notes are allowed')
   if ((opts.markdownOnly ?? true) && segments[segments.length - 1] === '.md') return fail('not_markdown', 'a note needs a name')
@@ -140,8 +145,22 @@ function insideRoot(root: string, target: string, platform: NodeJS.Platform): bo
  * `rootReal` must be the vault folder's realpath (Vault.open takes it once).
  */
 export async function resolveInVault(rootReal: string, rel: string, platform: NodeJS.Platform = process.platform): Promise<string> {
-  const canonical = checkVaultPath(rel, { markdownOnly: false })
-  const segments = canonical.split('/')
+  return (await resolveCanonical(rootReal, rel, platform)).abs
+}
+
+/**
+ * resolveInVault plus the path as the filesystem names it: the existing part of the path is taken from the realpath (the
+ * real names and their real case, never an 8.3 alias), the missing part as given. The index and the policy use this one.
+ */
+export async function resolveCanonical(rootReal: string, rel: string, platform: NodeJS.Platform = process.platform): Promise<{ abs: string; rel: string }> {
+  return resolveSegments(rootReal, checkVaultPath(rel, { markdownOnly: false }).split('/'), platform)
+}
+
+/**
+ * The filesystem half of the jail, on segments checkVaultPath already accepted. Exported for tests (to reach the alias
+ * check behind the syntax rule).
+ */
+export async function resolveSegments(rootReal: string, segments: readonly string[], platform: NodeJS.Platform = process.platform): Promise<{ abs: string; rel: string }> {
   let current = rootReal
   let existingDepth = 0
   for (const seg of segments) {
@@ -157,11 +176,23 @@ export async function resolveInVault(rootReal: string, rel: string, platform: No
     current = next
     existingDepth++
   }
+  const relParts = [...segments]
   if (existingDepth > 0) {
     const real = await realpath(current)
     if (!insideRoot(rootReal, real, platform)) return fail('outside', 'path resolves outside the vault')
+    // realpath gives the real (long) names. Anything but a case difference means the caller used another name for the
+    // entry (an 8.3 alias): refused, since layer and quarantine are decided on the path text.
+    // Both come from this machine's realpath, so the native path module (not the injected platform's) splits them.
+    const rootCanon = await realpath(rootReal)
+    const realParts = nodePath.relative(rootCanon, real).split(nodePath.sep).filter((x) => x.length > 0)
+    const given = segments.slice(0, existingDepth)
+    const fold = (s: string): string => s.normalize('NFC').toLowerCase()
+    if (realParts.length !== given.length || realParts.some((r, i) => fold(r) !== fold(given[i] ?? ''))) {
+      return fail('alias', 'path must use the real names of its folders and file')
+    }
+    for (let i = 0; i < existingDepth; i++) relParts[i] = (realParts[i] ?? '').normalize('NFC')
   }
   const full = nodePath.join(rootReal, ...segments)
   if (!insideRoot(rootReal, full, platform)) return fail('outside', 'path resolves outside the vault')
-  return full
+  return { abs: full, rel: relParts.join('/') }
 }
