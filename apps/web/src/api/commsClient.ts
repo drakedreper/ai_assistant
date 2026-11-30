@@ -30,7 +30,8 @@ export async function markCommsVisited(): Promise<void> {
   await apiCall('POST', DaemonRoutes.commsVisited, {})
 }
 
-export async function saveCommsSettings(patch: { vips?: string[]; quickLinks?: QuickLink[] }): Promise<void> {
+/** `claudeReads`: the one switch that lets Claude read mail and calendar (live tools and the Reader lane); off by default. */
+export async function saveCommsSettings(patch: { vips?: string[]; quickLinks?: QuickLink[]; claudeReads?: boolean }): Promise<void> {
   await apiCall('PUT', DaemonRoutes.commsSettings, CommsSettingsPatch.parse(patch))
 }
 

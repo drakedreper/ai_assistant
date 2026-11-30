@@ -76,7 +76,8 @@ describe('money feature: a no-op, off by default', () => {
     const d = await daemon()
     const m = d.daemon.features.money
     expect(m.id).toBe('money')
-    expect(d.daemon.features.all.at(-1)).toBe(m)
+    // Wave 1 added the live-tools feature after money, so money is no longer last; it must still be listed once.
+    expect(d.daemon.features.all.filter((f) => f === m)).toHaveLength(1)
     expect(m.enabled()).toBe(false)
     const snap = d.daemon.ctx.snapshots.build()
     expect(snap.mockSections).toContain('money')
@@ -85,7 +86,8 @@ describe('money feature: a no-op, off by default', () => {
     expect(snap.settings.integrations.find((i) => i.id === 'int-atlas')?.state).toBe('mock')
     expect(snap.settings.money).toEqual({ enabled: false, state: 'off', atlasHomeOk: false })
     expect(m.tools).toBeUndefined()
-    expect(d.laneExtras.featureTools).toEqual([])
+    // Only the (off) live-tools feature lists bindings now; money offers none.
+    expect(d.laneExtras.featureTools.filter((t) => t.feature === 'money')).toEqual([])
   })
 
   it('no money route is reachable: each answers exactly like a route that does not exist, signed in or not', async () => {

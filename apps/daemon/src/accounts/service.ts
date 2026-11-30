@@ -31,6 +31,8 @@ interface CommsSettings {
   vips: string[]
   quickLinks: QuickLink[]
   lastVisitAt?: string
+  /** Claude may read mail and calendar (live tools and the Reader lane). Only `true` counts: absent or anything else is off. */
+  claudeReads?: boolean
 }
 
 interface ProviderCache {
@@ -84,7 +86,12 @@ export class CommsService {
   // ---------------------------------------------------------------- settings and cache
   settings(): CommsSettings {
     const s = this.d.store.kvGet<Partial<CommsSettings>>(COMMS_KV.settings) ?? {}
-    return { vips: Array.isArray(s.vips) ? s.vips : [], quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks : DEFAULT_QUICK_LINKS, ...(s.lastVisitAt ? { lastVisitAt: s.lastVisitAt } : {}) }
+    return { vips: Array.isArray(s.vips) ? s.vips : [], quickLinks: Array.isArray(s.quickLinks) ? s.quickLinks : DEFAULT_QUICK_LINKS, ...(s.lastVisitAt ? { lastVisitAt: s.lastVisitAt } : {}), ...(s.claudeReads === true ? { claudeReads: true } : {}) }
+  }
+
+  /** The switch for the live tools and the Reader lane (CommsSettingsPatch.claudeReads). Off unless the owner turned it on. */
+  claudeReads(): boolean {
+    return this.settings().claudeReads === true
   }
 
   private saveSettings(s: CommsSettings): void {
@@ -92,9 +99,14 @@ export class CommsService {
   }
 
   /** VIPs are addresses or "@domain"; quick links are plain https only. Returns what changed (for the audit log). */
-  updateSettings(patch: { vips?: string[]; quickLinks?: QuickLink[] }): string[] {
+  updateSettings(patch: { vips?: string[]; quickLinks?: QuickLink[]; claudeReads?: boolean }): string[] {
     const s = this.settings()
     const changes: string[] = []
+    if (patch.claudeReads !== undefined) {
+      if (patch.claudeReads) s.claudeReads = true
+      else delete s.claudeReads
+      changes.push(`Claude reads mail and calendar: ${patch.claudeReads ? 'on' : 'off'}`)
+    }
     if (patch.vips) {
       const clean = [...new Set(patch.vips.map((v) => v.trim().toLowerCase()).filter((v) => /^([A-Za-z0-9._%+'-]+)?@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/.test(v)))]
       if (clean.length !== patch.vips.length) throw new ProviderError('A VIP must be an address (name@example.com) or a whole domain (@example.com).', 400)
@@ -342,6 +354,7 @@ export class CommsService {
         unread: threads.filter((t) => t.unread && attention(t)).length,
       },
       ...(s.lastVisitAt ? { lastVisitAt: s.lastVisitAt } : {}),
+      ...(s.claudeReads === true ? { claudeReads: true } : {}),
       vips: s.vips,
       quickLinks: s.quickLinks,
       live: mail !== null,

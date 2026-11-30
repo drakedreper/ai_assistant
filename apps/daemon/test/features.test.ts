@@ -67,12 +67,16 @@ describe('features: off by default', () => {
       ['brain', false],
       ['jobs', false],
       ['money', false],
+      ['live-tools', false],
     ])
     const snap = d.daemon.ctx.snapshots.build()
     expect(snap.mockSections).toEqual(['briefing', 'brain', 'life', 'money', 'world'])
     for (const k of ['brain', 'notifications', 'voice'] as const) expect(k in snap).toBe(false)
     for (const k of ['voice', 'brain', 'jobs', 'notifications', 'vault'] as const) expect(k in snap.settings).toBe(false)
-    expect(d.laneExtras.featureTools).toEqual([])
+    // The live-tools feature (Wave 1) offers bindings even while off: each replaces a sample tool of the same name and
+    // hands the call to it while off. So: every feature tool is off, and none adds a new tool to the lane.
+    expect(d.laneExtras.featureTools.every((t) => t.feature === 'live-tools' && !t.enabled())).toBe(true)
+    expect(mergeToolBindings([], d.laneExtras.featureTools)).toEqual([])
     expect(d.laneExtras.situation?.()).toBeUndefined()
   })
 
@@ -312,7 +316,8 @@ describe('features: tools', () => {
   it('the lane factory receives the tools of a feature that is on (and none from one that is off)', async () => {
     const newSpec: ToolSpec = { ...brainSearch, name: 'voice_say' }
     const on = await daemon({ featureFactories: voice({ on: true }, { tools: () => [{ spec: newSpec, handler: answer('spoken') }], situation: () => 'Voice is on: keep replies short.' }) })
-    expect(on.laneExtras.featureTools.map((t) => [t.spec.name, t.feature, t.enabled()])).toEqual([['voice_say', 'voice', true]])
+    // live-tools bindings are always listed (off by default, they defer to the sample tools); leave them out here.
+    expect(on.laneExtras.featureTools.filter((t) => t.feature !== 'live-tools').map((t) => [t.spec.name, t.feature, t.enabled()])).toEqual([['voice_say', 'voice', true]])
     expect(on.laneExtras.situation?.()).toBe('Voice is on: keep replies short.')
     const off = await daemon({ featureFactories: voice({ on: false }, { tools: () => [{ spec: newSpec, handler: answer('spoken') }] }) })
     expect(mergeToolBindings([], off.laneExtras.featureTools)).toEqual([])

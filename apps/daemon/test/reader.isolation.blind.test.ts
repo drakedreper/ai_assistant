@@ -153,6 +153,13 @@ async function rig(o: RigOptions = {}) {
   const t = await makeDaemon({ accountsFetch: net.fn, secrets, ...(o.backend === false ? {} : { backend: rec.backend }), ...(o.readerBudget !== undefined ? { budget: createTestBudget({ reader: o.readerBudget }) } : {}) })
   td = t
   await t.call('/api/accounts/google/client', { method: 'PUT', json: { clientId: '1234567890-abc.apps.googleusercontent.com', clientSecret: 'GOCSPX-test-secret' } })
+  // Integrator (Wave 1): this file was written assuming makeDaemon gives live tools and a working Reader by default. The
+  // owner's decision is the opposite: the live tools and the Reader lane stay OFF until the owner flips ONE switch,
+  // "Claude reads mail and calendar" (CommsSettingsPatch.claudeReads, default false), so no Claude call carries mail text
+  // without consent. The rig flips it through the real Settings route; the default-off behaviour is covered by
+  // test/liveTools.switch.test.ts.
+  const sw = await t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: true } })
+  expect(sw.status).toBe(200)
   if (o.connect !== false) {
     const authUrl = new URL((await json<{ authUrl: string }>(await t.call('/api/accounts/google/connect', { method: 'POST', json: {} }))).authUrl)
     const state = authUrl.searchParams.get('state')!

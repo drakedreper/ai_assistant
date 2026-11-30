@@ -39,6 +39,7 @@ import { createVoiceFeature, type VoiceFeature, type VoiceFeatureOptions } from 
 import { createBrainFeature, type BrainFeature, type BrainFeatureOptions } from './brain/feature'
 import { createJobsFeature, type JobsFeature, type JobsFeatureOptions } from './jobs/feature'
 import { createMoneyFeature, type MoneyFeature, type MoneyFeatureOptions } from './money/feature'
+import { createDaemonReader, createLiveToolsFeature, type LiveToolsFeature } from './tools/live'
 
 /** What a lane needs from the daemon: LaneDeps minus the parts the composition root chooses (backend, tools). */
 export type LaneContext = Omit<LaneDeps, 'backend' | 'tools'>
@@ -82,6 +83,11 @@ export interface DaemonFeatures {
   readonly jobs: JobsFeature
   /** Money from Atlas (plan phase 3, off by default; a Wave 0b no-op). */
   readonly money: MoneyFeature
+  /**
+   * Live mail, calendar, contacts and news tools plus the tool-less Reader (plan phase 6). Off until the owner switches
+   * on "Claude reads mail and calendar" (CommsSettingsPatch.claudeReads); while off the guarded sample tools answer.
+   */
+  readonly liveTools: LiveToolsFeature
   /** Every feature, in lifecycle order. */
   readonly all: readonly DaemonFeature[]
   /** The feature WebSocket doors (claimed only while their feature is on). */
@@ -252,7 +258,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   const featureError = (featureId: string, where: string, err: unknown): void =>
     log.warn('feature callback failed', { feature: featureId, where, error: err instanceof Error ? err.message.slice(0, 200) : 'unknown' })
 
-  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, features: () => featureList, onFeatureError: featureError, comms: () => (accounts ? { mail: () => accounts!.service.mail(), calendar: () => accounts!.service.calendar(), snapshot: () => accounts!.service.snapshot((p) => accounts!.oauth.redirectUri(p)) } : undefined), auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
+  const snapshots = new SnapshotBuilder({ config, store, bus, budget, lane: () => lane, now, terminals: () => terminals, stage: () => stage, world: () => world?.service, claude, connectors: () => connectors, features: () => featureList, onFeatureError: featureError, claudeReads: () => accounts?.service.claudeReads() ?? false, comms: () => (accounts ? { mail: () => accounts!.service.mail(), calendar: () => accounts!.service.calendar(), snapshot: () => accounts!.service.snapshot((p) => accounts!.oauth.redirectUri(p)) } : undefined), auth: () => ({ passwordSet: Boolean(security.passwordHash()), passkeys: security.passkeys().map((k) => ({ id: k.id, label: k.label, createdAt: new Date(k.createdAt).toISOString(), ...(k.lastUsedAt ? { lastUsedAt: new Date(k.lastUsedAt).toISOString() } : {}) })), passkeyOrigin: `http://localhost:${security.getPort()}` }) })
 
   const announceReset = (): void => {
     bus.publishLazy((seq) => ({ type: 'snapshot.reset', snapshot: { ...snapshots.build(), seq } }))
@@ -360,14 +366,28 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     ...(opts.backend ? { backend: opts.backend } : {}),
   }
   const factories = opts.featureFactories ?? {}
+  // Phase 6: ONE switch (Communication settings, claudeReads, default off) turns on both the live tools and the Reader.
+  // While it is off the Reader lane is disabled (snapshots.claude()), so no Claude call ever carries mail or calendar text.
+  const claudeReads = (): boolean => theAccounts.service.claudeReads()
+  const liveReader = createDaemonReader(featureDeps, {
+    getClaude: () => snapshots.claude(),
+    cwd: join(config.dataDir, 'reader'),
+    env: {
+      get apiKey() {
+        return claude.apiKey()
+      },
+      ...(config.claudeExecutable ? { claudeExecutable: config.claudeExecutable } : {}),
+    },
+  })
   const features: Omit<DaemonFeatures, 'upgrades' | 'all'> = {
     voice: (factories.voice ?? createVoiceFeature)(featureDeps, opts.voice ?? {}),
     brain: (factories.brain ?? createBrainFeature)(featureDeps, opts.brain ?? {}),
     jobs: (factories.jobs ?? createJobsFeature)(featureDeps, opts.jobs ?? {}),
     money: (factories.money ?? createMoneyFeature)(featureDeps, opts.money ?? {}),
+    liveTools: createLiveToolsFeature(featureDeps, { comms: () => theAccounts.service, world: () => world?.service, reader: () => liveReader, enabled: claudeReads }),
   }
   money = features.money
-  featureList = [features.voice, features.brain, features.jobs, features.money]
+  featureList = [features.voice, features.brain, features.jobs, features.money, features.liveTools]
   // Their WebSocket doors: validated now, attached when the server listens, claimed only while their feature is on.
   const featureUpgrades = createFeatureUpgrades({ security, log, features: featureList, containerMode: config.containerMode })
 

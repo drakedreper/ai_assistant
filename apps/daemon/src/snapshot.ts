@@ -104,6 +104,11 @@ export interface SnapshotDeps {
   /** Google and Microsoft accounts: live mail and calendars (null while nothing is connected) and the Communication tab. */
   comms?: () => { mail(): MailThread[] | null; calendar(): CalendarEvent[] | null; snapshot(): CommsSnapshot } | undefined
   /**
+   * The owner's switch for Claude reading mail and calendar (CommsSettingsPatch.claudeReads). It turns on the tool-less
+   * Reader lane (claude().lanes) and the live tools. Absent or false: the reader lane stays at its default, off.
+   */
+  claudeReads?: () => boolean
+  /**
    * The features (src/features.ts: voice, brain, jobs, ...). Their snapshot fragments, Integrations rows and live sections
    * are read only while they are on; their Settings fragments always. Absent or empty: nothing changes.
    */
@@ -211,6 +216,15 @@ export class SnapshotBuilder {
     return this.deps.lane()?.status() ?? { state: 'starting', backend: this.backend() }
   }
 
+  /** The owner let Claude read mail and calendar. A throwing switch counts as off. */
+  private claudeReads(): boolean {
+    try {
+      return this.deps.claudeReads?.() === true
+    } catch {
+      return false
+    }
+  }
+
   /** The real Claude connection: mode, lane health and budgets. */
   claude(): ClaudeConnection {
     const { config } = this.deps
@@ -226,7 +240,7 @@ export class SnapshotBuilder {
         id,
         model: d.model,
         effort: d.effort,
-        enabled: d.enabled,
+        enabled: id === 'reader' ? d.enabled || this.claudeReads() : d.enabled,
         dailyBudgetUsd: b?.dailyBudgetUsd ?? 0,
         spentTodayUsd: Math.round((b?.spentTodayUsd ?? 0) * 1e6) / 1e6,
       }
@@ -319,7 +333,9 @@ export class SnapshotBuilder {
     const who = connected.map((a) => a.email ?? (a.provider === 'google' ? 'Google' : 'Microsoft')).join(', ')
     const state: IntegrationStatus['state'] = connected.length ? 'connected' : ready ? 'needs_auth' : 'off'
     const problem = connected.find((a) => a.error)?.error
-    const leaves = 'Nothing to the cloud: mail and events are fetched from Google and Microsoft to this PC. Nothing goes to Claude: she cannot read your mail or calendar in this version'
+    const leaves = this.claudeReads()
+      ? 'Mail and events are fetched from Google and Microsoft to this PC. Claude reads mail and calendar (you switched it on): the tool-less Reader gets subjects and snippets to write short gists, and a full body only when you ask about that thread; the Secretary sees senders, dates, triage and those gists, never raw mail'
+      : 'Nothing to the cloud: mail and events are fetched from Google and Microsoft to this PC. Nothing goes to Claude: she cannot read your mail or calendar until you switch it on in Communication settings'
     return list.map((i) => {
       if (i.id === 'int-mail') return { ...i, name: 'Mail (Gmail, Outlook.com)', state, detail: connected.length ? (problem ? `${who}. Last sync failed: ${problem}` : `${who}; prioritised in Communication; drafts only, never sent`) : 'Connect Gmail or Outlook.com below.', dataLeaves: leaves }
       if (i.id === 'int-cal') return { ...i, name: 'Calendar (Google, Outlook)', state, detail: connected.length ? `${who}; shown in Life and Today` : 'Connect Google or Microsoft below.', dataLeaves: leaves }

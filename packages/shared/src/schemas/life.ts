@@ -113,6 +113,8 @@ export const CommsSnapshot = z.object({
   quickLinks: z.array(QuickLink).max(20),
   /** Mail and calendar are live (at least one account connected). */
   live: z.boolean(),
+  /** The owner let Claude read mail and calendar (live tools and the Reader lane). Absent: off. */
+  claudeReads: z.boolean().optional(),
 })
 export type CommsSnapshot = z.infer<typeof CommsSnapshot>
 

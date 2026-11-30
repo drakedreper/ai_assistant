@@ -224,6 +224,11 @@ export const CommsSettingsPatch = z
   .object({
     vips: z.array(z.string().min(3).max(120)).max(100).optional(),
     quickLinks: z.array(z.object({ id: z.string().min(1).max(40), label: z.string().min(1).max(40), url: z.string().max(500) })).max(20).optional(),
+    /**
+     * The one switch for Claude reading mail and calendar (plan phase 6): the live mail, calendar, contacts and news tools
+     * and the tool-less Reader lane. Off by default: while it is off no Claude call ever carries mail or calendar text.
+     */
+    claudeReads: z.boolean().optional(),
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, { message: 'send at least one field' })
