@@ -29,24 +29,28 @@ const write = (dir: string, rel: string, text: string): void => {
 }
 
 describe('vault history (isomorphic-git)', () => {
-  it('init: a repository with .gitignore (.brain/) and one first commit; idempotent', async () => {
+  it('init: a repository with .brain/ in .git/info/exclude and one first commit; idempotent; no file in the vault root', async () => {
     const { dir, h } = await fresh()
     expect(fs.existsSync(nodePath.join(dir, '.git'))).toBe(true)
-    expect(fs.readFileSync(nodePath.join(dir, '.gitignore'), 'utf8')).toMatch(/^\.brain\/$/m)
+    expect(fs.readFileSync(nodePath.join(dir, '.git', 'info', 'exclude'), 'utf8')).toMatch(/^\.brain\/$/m)
+    // Wave 2: the app adds no file of its own to the user's vault folder (an Obsidian vault shows every root file).
+    expect(fs.readdirSync(dir).filter((n) => n !== '.git')).toEqual([])
     expect(h.commits).toBe(1)
     const again = new VaultHistory({ dir, now })
     await again.init()
     expect(again.commits).toBe(1)
+    expect(fs.readFileSync(nodePath.join(dir, '.git', 'info', 'exclude'), 'utf8').match(/^\.brain\/$/gm)?.length).toBe(1)
   })
 
-  it('init keeps an existing .gitignore and adds the .brain/ line once', async () => {
+  it('init leaves an existing .gitignore untouched, and .brain/ is still ignored', async () => {
     const dir = tempDir()
     dirs.push(dir)
     fs.writeFileSync(nodePath.join(dir, '.gitignore'), 'node_modules/')
     const h = new VaultHistory({ dir, now })
     await h.init()
-    const text = fs.readFileSync(nodePath.join(dir, '.gitignore'), 'utf8')
-    expect(text).toBe('node_modules/\n# Derived files the app rebuilds (index, caches): never versioned.\n.brain/\n')
+    expect(fs.readFileSync(nodePath.join(dir, '.gitignore'), 'utf8')).toBe('node_modules/')
+    write(dir, '.brain/x.md', 'derived')
+    expect(await git.status({ fs, dir, filepath: '.brain/x.md' })).toBe('ignored')
   })
 
   it('one commit per write, none when nothing changed; log per path with the actor', async () => {

@@ -45,7 +45,7 @@ const VAULT: VaultStatus = { enabled: true, path: 'D:\\vault', state: 'ready', n
  * A feature's own Settings route answers while the feature is off, so the owner can switch it back on (integrator
  * decision, Wave 1: registerRoutes 'always' for settings only). Every other reserved route stays 404 while off.
  */
-const ALWAYS_SETTINGS_ROUTES: readonly string[] = [VoiceRoutes.voiceSettings, JobsRoutes.jobsSettings, JobsRoutes.notificationsSettings]
+const ALWAYS_SETTINGS_ROUTES: readonly string[] = [VoiceRoutes.voiceSettings, BrainRoutes.brainSettings, JobsRoutes.jobsSettings, JobsRoutes.notificationsSettings]
 
 function reservedRoutes(): string[] {
   const out: string[] = []
@@ -80,12 +80,15 @@ describe('features: off by default', () => {
     for (const k of ['brain', 'notifications', 'voice'] as const) expect(k in snap).toBe(false)
     // jobs and notifications show their switches in Settings while off (integrator decision, Wave 1): without them the
     // owner could never switch either on from Settings. Both must say they are off.
-    for (const k of ['voice', 'brain', 'vault'] as const) expect(k in snap.settings).toBe(false)
+    for (const k of ['voice', 'vault'] as const) expect(k in snap.settings).toBe(false)
+    // The vault switch shows while off too (Wave 2, like jobs): the owner picks the folder and switches it on there.
+    expect(snap.settings.brain).toMatchObject({ enabled: false, folder: null })
     expect(snap.settings.jobs?.enabled).toBe(false)
     expect(snap.settings.notifications?.enabled).toBe(false)
     // The live-tools feature (Wave 1) offers bindings even while off: each replaces a sample tool of the same name and
     // hands the call to it while off. So: every feature tool is off, and none adds a new tool to the lane.
-    expect(d.laneExtras.featureTools.every((t) => t.feature === 'live-tools' && !t.enabled())).toBe(true)
+    // The brain feature (Wave 2) likewise lists its brain_* bindings while off; they replace the sample tools only while on.
+    expect(d.laneExtras.featureTools.every((t) => (t.feature === 'live-tools' || t.feature === 'brain') && !t.enabled())).toBe(true)
     expect(mergeToolBindings([], d.laneExtras.featureTools)).toEqual([])
     expect(d.laneExtras.situation?.()).toBeUndefined()
   })
@@ -112,8 +115,8 @@ describe('features: off by default', () => {
   it('no reserved feature route is reachable: each answers exactly like a route that does not exist', async () => {
     const d = await daemon()
     const routes = reservedRoutes()
-    // 20 reserved /api routes minus the 3 Settings routes that answer while off (ALWAYS_SETTINGS_ROUTES).
-    expect(routes.length).toBeGreaterThanOrEqual(17)
+    // 20 reserved /api routes minus the 4 Settings routes that answer while off (ALWAYS_SETTINGS_ROUTES).
+    expect(routes.length).toBeGreaterThanOrEqual(16)
     for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
       const init = method === 'GET' ? { method } : { method, json: {} }
       const nope = await d.call('/api/no-such-route-at-all', init)
@@ -333,8 +336,8 @@ describe('features: tools', () => {
   it('the lane factory receives the tools of a feature that is on (and none from one that is off)', async () => {
     const newSpec: ToolSpec = { ...brainSearch, name: 'voice_say' }
     const on = await daemon({ featureFactories: voice({ on: true }, { tools: () => [{ spec: newSpec, handler: answer('spoken') }], situation: () => 'Voice is on: keep replies short.' }) })
-    // live-tools bindings are always listed (off by default, they defer to the sample tools); leave them out here.
-    expect(on.laneExtras.featureTools.filter((t) => t.feature !== 'live-tools').map((t) => [t.spec.name, t.feature, t.enabled()])).toEqual([['voice_say', 'voice', true]])
+    // live-tools and brain bindings are always listed (off by default, they defer to the sample tools); leave them out here.
+    expect(on.laneExtras.featureTools.filter((t) => t.feature !== 'live-tools' && t.feature !== 'brain').map((t) => [t.spec.name, t.feature, t.enabled()])).toEqual([['voice_say', 'voice', true]])
     expect(on.laneExtras.situation?.()).toBe('Voice is on: keep replies short.')
     const off = await daemon({ featureFactories: voice({ on: false }, { tools: () => [{ spec: newSpec, handler: answer('spoken') }] }) })
     expect(mergeToolBindings([], off.laneExtras.featureTools)).toEqual([])

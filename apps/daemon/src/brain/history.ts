@@ -57,34 +57,27 @@ export class VaultHistory {
     this.now = opts.now
   }
 
-  /** Create the repository if needed (.gitignore with .brain/ and a first commit). Idempotent. */
+  /** Create the repository if needed (.brain/ in .git/info/exclude and a first, empty commit). Idempotent. */
   async init(): Promise<void> {
     const gitDir = nodePath.join(this.dir, '.git')
     if (!fs.existsSync(gitDir)) {
       await git.init({ fs, dir: this.dir, defaultBranch: 'main' })
     }
-    const ignorePath = nodePath.join(this.dir, '.gitignore')
-    let ignore = ''
+    // The derived .brain/ folder is excluded through .git/info/exclude, never a .gitignore: the app adds no file of its own
+    // to the user's vault folder (an Obsidian vault shows every root file). A .gitignore the user has stays untouched.
+    const infoDir = nodePath.join(gitDir, 'info')
+    const excludePath = nodePath.join(infoDir, 'exclude')
+    let exclude = ''
     try {
-      ignore = await readFile(ignorePath, 'utf8')
+      exclude = await readFile(excludePath, 'utf8')
     } catch {
       /* none yet */
     }
-    if (!/^\.brain\/?\s*$/m.test(ignore)) {
-      await writeFile(ignorePath, (ignore && !ignore.endsWith('\n') ? ignore + '\n' : ignore) + GITIGNORE, 'utf8')
+    if (!/^\.brain\/?\s*$/m.test(exclude)) {
+      fs.mkdirSync(infoDir, { recursive: true })
+      await writeFile(excludePath, (exclude && !exclude.endsWith('\n') ? exclude + '\n' : exclude) + GITIGNORE, 'utf8')
     }
-    const head = await this.head()
-    if (!head) {
-      await git.add({ fs, dir: this.dir, filepath: '.gitignore' })
-      await this.rawCommit(commitMessage('init', 'you'))
-    } else {
-      // Stage a changed .gitignore together with the next commit only if we just changed it.
-      const st = await git.status({ fs, dir: this.dir, filepath: '.gitignore' })
-      if (st !== 'unmodified') {
-        await git.add({ fs, dir: this.dir, filepath: '.gitignore' })
-        await this.rawCommit(commitMessage('gitignore', 'you'))
-      }
-    }
+    if (!(await this.head())) await this.rawCommit(commitMessage('init', 'you'))
     const all = await git.log({ fs, dir: this.dir, depth: 100_000 })
     this.commitCount = all.length
     this.lastAt = all[0] ? new Date(all[0].commit.author.timestamp * 1000).toISOString() : null

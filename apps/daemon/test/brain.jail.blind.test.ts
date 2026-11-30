@@ -106,8 +106,7 @@ describe('the shared first filter (VaultPath)', () => {
 })
 
 describe('reading a note: the jail', () => {
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('reads an ordinary note (control case, so the refusals below mean something)', async () => {
+  it('reads an ordinary note (control case, so the refusals below mean something)', async () => {
     const d = await daemon()
     const { res } = await getNote(d, '30-knowledge/alpha.md')
     expect(NoteDetail.safeParse(await res.json()).success).toBe(true)
@@ -199,8 +198,7 @@ describe('writing a note: the jail', () => {
     expect(res.status).toBeLessThan(500)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('a stale baseHash is a 409 and the file keeps its content', async () => {
+  it('a stale baseHash is a 409 and the file keeps its content', async () => {
     const d = await daemon()
     const { hash } = await getNote(d, '30-knowledge/alpha.md')
     writeFileSync(join(d.vaultDir, '30-knowledge', 'alpha.md'), 'edited outside the app\n')
@@ -209,8 +207,7 @@ describe('writing a note: the jail', () => {
     expect(readFileSync(join(d.vaultDir, '30-knowledge', 'alpha.md'), 'utf8')).toBe('edited outside the app\n')
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('a save with the right baseHash works and leaves no temp file behind', async () => {
+  it('a save with the right baseHash works and leaves no temp file behind', async () => {
     const d = await daemon()
     const { hash } = await getNote(d, '30-knowledge/alpha.md')
     const res = await d.call(BrainRoutes.brainNote, { method: 'PUT', json: { path: '30-knowledge/alpha.md', body: 'new body\n', baseHash: hash } })
@@ -219,8 +216,7 @@ describe('writing a note: the jail', () => {
     expect(Object.keys(tree(d.vaultDir)).sort()).toEqual(Object.keys(BASE_VAULT).sort())
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('refuses an unknown field in the body (strict schema)', async () => {
+  it('refuses an unknown field in the body (strict schema)', async () => {
     const d = await daemon()
     const { hash } = await getNote(d, '30-knowledge/alpha.md')
     const res = await d.call(BrainRoutes.brainNote, { method: 'PUT', json: { path: '30-knowledge/alpha.md', body: 'x', baseHash: hash, commit: false, actor: 'job' } })
@@ -374,8 +370,7 @@ describe('the other routes jail their paths too', () => {
     for (const f of Object.keys(tree(d.vaultDir))) expect(f.startsWith('..')).toBe(false)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('a capture file name is not built from the capture text', async () => {
+  it('a capture file name is not built from the capture text', async () => {
     const d = await daemon()
     const res = await d.call(BrainRoutes.brainCapture, { method: 'POST', json: { text: '../../../../evil/name\nsecond line', source: 'hotkey' } })
     expect(res.status).toBe(200)
@@ -387,8 +382,7 @@ describe('the other routes jail their paths too', () => {
 })
 
 describe('size caps', () => {
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('the contract caps a saved note at 1,000,000 characters', async () => {
+  it('the contract caps a saved note at 1,000,000 characters', async () => {
     const d = await daemon()
     const { hash } = await getNote(d, '30-knowledge/alpha.md')
     const before = tree(d.vaultDir)
@@ -397,8 +391,7 @@ describe('size caps', () => {
     expect(tree(d.vaultDir)).toEqual(before)
   })
 
-  // Wave 2 (p5-tools-proposals-capture-wiring): enable when the brain routes and tools exist
-  it.skip('a request body of several megabytes is refused and nothing is written', async () => {
+  it('a request body of several megabytes is refused and nothing is written', async () => {
     const d = await daemon()
     const { hash } = await getNote(d, '30-knowledge/alpha.md')
     const before = tree(d.vaultDir)

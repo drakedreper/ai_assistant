@@ -218,7 +218,7 @@ export function registerRoutes(app: Hono, ctx: DaemonContext, commands: Commands
   })
   app.post('/api/proposals/:id/decision', async (c) => {
     const { decision } = await parseBody(c, DecisionRequest)
-    return c.json(commands.decideProposal(c.req.param('id'), decision))
+    return c.json(await commands.decideProposal(c.req.param('id'), decision))
   })
 
   // ---------------------------------------------------------------- tasks
