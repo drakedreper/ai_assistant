@@ -72,6 +72,19 @@ else
   row "migrate" "SKIP (no pwsh: the migration script test did not run)"
 fi
 
+# the autostart script (scripts/autostart.ps1): reads its dry-run output only, registers nothing; needs powershell.exe or pwsh
+AUTO_PS=""
+for c in pwsh powershell.exe; do if command -v "$c" > /dev/null 2>&1; then AUTO_PS="$c"; break; fi; done
+if [ -n "$AUTO_PS" ]; then
+  AUT="$(mktemp)"
+  step autostart
+  if POWERSHELL_TELEMETRY_OPTOUT=1 "$AUTO_PS" -NoProfile -ExecutionPolicy Bypass -File scripts/test-autostart.ps1 > "$AUT" 2>&1; then if grep -q '^SKIP' "$AUT"; then row autostart "SKIP (not Windows)"; else row autostart "PASS ($(grep -c '^PASS' "$AUT") checks)"; fi; else row autostart "FAIL (see .verify.log)"; FAIL=1; fi
+  cat "$AUT" >> "$LOG"
+  rm -f "$AUT"
+else
+  row "autostart" "SKIP (no PowerShell: the autostart script test did not run)"
+fi
+
 if [ "$MODE" != "quick" ]; then
   run build pnpm --filter @ai-assistant/web build
 
