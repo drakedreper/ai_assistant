@@ -30,7 +30,7 @@ function ProvChip({ value }: { value: Proposal['provenance'] }) {
 
 function Explainer() {
   const items = [
-    { icon: ShieldCheck, tone: 'text-money', title: 'Why proposals', body: 'Core and strategy notes shape everything Mira does. She can suggest edits to them, but only you can apply one.' },
+    { icon: ShieldCheck, tone: 'text-money', title: 'Why proposals', body: 'Core and strategy notes shape everything Athena does. She can suggest edits to them, but only you can apply one.' },
     { icon: GitCommitHorizontal, tone: 'text-brain', title: 'Every approval is a commit', body: 'An approved change is written as one git commit with the diff you saw, so you can undo it from the Memory tab.' },
     { icon: Inbox, tone: 'text-mira', title: 'One decision, two places', body: 'Approving here also resolves the matching item in the Needs you queue on Today. It is the same decision.' },
   ]
@@ -102,7 +102,7 @@ function PendingCard({ p, approval, flash, busy, onDecide, now }: { p: Proposal;
       </div>
       <DiffViewer diff={p.diff} path={p.targetPath} />
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ok" size="md" disabled={busy || p.stale === true} title={p.stale ? 'The note changed after this was written. Reject it and ask Mira to write it again.' : undefined} onClick={() => onDecide('approved')} aria-label={`Approve: ${p.title}`}>
+        <Button variant="ok" size="md" disabled={busy || p.stale === true} title={p.stale ? 'The note changed after this was written. Reject it and ask Athena to write it again.' : undefined} onClick={() => onDecide('approved')} aria-label={`Approve: ${p.title}`}>
           <Check className="size-4" aria-hidden /> Approve
         </Button>
         <Button variant="danger" size="md" disabled={busy} onClick={() => onDecide('rejected')} aria-label={`Reject: ${p.title}`}>
@@ -206,7 +206,7 @@ export function ProposalsTab({ proposals, approvals, now }: { proposals: Proposa
             {banner.status === 'approved' ? 'Approved and committed: ' : 'Rejected: '}
             <span className="text-muted">{banner.title}.</span>{' '}
             <span className="text-muted">
-              {banner.status === 'approved' ? 'The note now shows the change.' : 'Mira will not bring that wording back unless you ask.'}
+              {banner.status === 'approved' ? 'The note now shows the change.' : 'Athena will not bring that wording back unless you ask.'}
               {banner.alsoToday && ' It is also resolved in Needs you on Today.'}
             </span>
           </p>
@@ -228,11 +228,11 @@ export function ProposalsTab({ proposals, approvals, now }: { proposals: Proposa
             <Badge tone={pending.length ? 'warn' : 'neutral'} className="tabular-nums">
               {pending.length}
             </Badge>
-            <span className="text-[12px] text-faint">Core and strategy edits Mira cannot make on her own.</span>
+            <span className="text-[12px] text-faint">Core and strategy edits Athena cannot make on her own.</span>
           </div>
           {pending.length === 0 ? (
             <section className="glass">
-              <EmptyState title="Nothing waiting" hint="Mira only proposes a change when she has evidence from your own notes." />
+              <EmptyState title="Nothing waiting" hint="Athena only proposes a change when she has evidence from your own notes." />
             </section>
           ) : (
             pending.map((p) => (

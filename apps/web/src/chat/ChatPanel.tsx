@@ -26,7 +26,7 @@ function Header({ showTags, onToggleTags, asleep }: { showTags: boolean; onToggl
   return (
     <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
       <MiraDisc size={22} />
-      <h2 className="text-[13px] font-semibold text-fg">Mira</h2>
+      <h2 className="text-[13px] font-semibold text-fg">Athena</h2>
       <span className="inline-flex items-center gap-1.5 text-[11px] text-muted">
         <span className={cn('size-1.5 rounded-full', asleep ? 'bg-brain' : 'bg-ok pulse-dot')} />
         {asleep ? 'asleep, wakes when you write' : 'online'}
@@ -64,7 +64,7 @@ function Dock() {
   // Starter prompts only while the thread is short and there is room for them.
   const showChips = messages.length <= SHORT_THREAD && !streaming && !micOn && height >= 300
   return (
-    <section ref={box} aria-label="Chat with Mira" className="glass flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden">
+    <section ref={box} aria-label="Chat with Athena" className="glass flex min-h-[280px] min-w-0 flex-1 flex-col overflow-hidden">
       <Header showTags={showTags} onToggleTags={() => setShowTags((v) => !v)} asleep={asleep} />
       <MessageList messages={messages} now={now} streaming={streaming} thinking={thinking} showTags={showTags} />
       <div className="shrink-0 space-y-2 px-3 pt-1 pb-3">
@@ -80,7 +80,7 @@ function Overlay() {
   const { messages, now, streaming, thinking, micOn } = useChatState()
   const showChips = messages.length <= SHORT_THREAD && !streaming && !micOn
   return (
-    <section aria-label="Chat with Mira" className="glass flex max-h-[40vh] min-h-0 flex-col overflow-hidden bg-surface/60 backdrop-blur-xl">
+    <section aria-label="Chat with Athena" className="glass flex max-h-[40vh] min-h-0 flex-col overflow-hidden bg-surface/60 backdrop-blur-xl">
       <MessageList messages={messages} now={now} streaming={streaming} thinking={thinking} showTags={false} compact limit={4} maxHeight="calc(40vh - 112px)" />
       <div className="shrink-0 space-y-1.5 px-2.5 pt-0.5 pb-2.5">
         {showChips && <SuggestionChips />}
@@ -107,9 +107,9 @@ function Mini() {
     .trim()
   const lastIsUser = messages[messages.length - 1]?.role === 'user'
   const tool = latest?.parts.find((p) => p.type === 'tool')
-  const line = thinking && lastIsUser ? 'Thinking…' : text || (tool && tool.type === 'tool' ? `${tool.summary}…` : 'Say something to Mira')
+  const line = thinking && lastIsUser ? 'Thinking…' : text || (tool && tool.type === 'tool' ? `${tool.summary}…` : 'Say something to Athena')
   return (
-    <section aria-label="Chat with Mira" className="glass flex flex-col gap-2 p-2.5">
+    <section aria-label="Chat with Athena" className="glass flex flex-col gap-2 p-2.5">
       <div className="flex items-start gap-2">
         <MiraDisc size={20} className="mt-0.5" />
         <p

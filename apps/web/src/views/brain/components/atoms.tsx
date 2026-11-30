@@ -36,7 +36,7 @@ export function ImportanceDots({ value, className }: { value: number; className?
 
 export const PROVENANCE: Record<Note['provenance'], { label: string; tone: Tone; icon: LucideIcon; hint: string }> = {
   user: { label: 'You', tone: 'neutral', icon: User, hint: 'Written by you' },
-  assistant: { label: 'Mira', tone: 'mira', icon: Sparkles, hint: 'Written by Mira from your conversations' },
+  assistant: { label: 'Athena', tone: 'mira', icon: Sparkles, hint: 'Written by Athena from your conversations' },
   dream: { label: 'Nightly dream', tone: 'brain', icon: Moon, hint: 'Consolidated by the nightly dream' },
   import: { label: 'Imported', tone: 'info', icon: Download, hint: 'Imported from a clip or file' },
   federated: { label: 'Secondbrain', tone: 'neutral', icon: Link2, hint: 'From the federated Secondbrain app, read-only' },

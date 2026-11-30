@@ -74,6 +74,8 @@ export const TOOL_SURFACE: ToolSpec[] = [
   { name: 'worklog_create_task', server: 'worklog', description: 'Add a kanban card.', lanes: ['secretary'], tier: 'T2', readOnly: false, input: z.object({ title: z.string(), projectId: z.string().optional() }) },
   // --- news ---
   { name: 'news_briefing', server: 'news', description: 'Latest stored briefing items, re-ranked for you.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ topic: z.string().optional() }) },
+  // --- world (the dashboard's weather and markets cards) ---
+  { name: 'world_today', server: 'news', description: "Today's weather and the market tiles shown on the dashboard, each marked live or sample.", lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({}) },
 ]
 
 /**

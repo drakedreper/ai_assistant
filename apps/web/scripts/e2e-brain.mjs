@@ -524,7 +524,7 @@ try {
   log('\n-- a proposal is approved, another rejected')
   const pendingIds = async () => (await snapshot()).proposals.filter((p) => p.status === 'pending').map((p) => p.id)
   const knownBefore = new Set((await snapshot()).proposals.map((p) => p.id))
-  const composer = () => page.locator('aside[aria-label="Mira\'s room and chat"] textarea').first()
+  const composer = () => page.locator('aside[aria-label="Athena\'s room and chat"] textarea').first()
   const ask = async (text) => {
     await composer().fill(text)
     await composer().press('Enter')

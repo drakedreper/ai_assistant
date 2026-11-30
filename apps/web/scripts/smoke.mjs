@@ -75,7 +75,7 @@ for (const [w, h] of [[1920, 1080], [1366, 768]]) {
 
   // 2. the Room column is about a quarter of the window (quarter mode)
   await nav(page, 'Today')
-  const box = await page.locator('aside[aria-label="Mira\'s room and chat"]').boundingBox()
+  const box = await page.locator('aside[aria-label="Athena\'s room and chat"]').boundingBox()
   const share = box ? box.width / w : 0
   check(`[${w}] her-space column is ~25% wide`, share > 0.2 && share < 0.32, `${(share * 100).toFixed(1)}%`)
 
@@ -104,7 +104,7 @@ for (const [w, h] of [[1920, 1080], [1366, 768]]) {
 
   // room size modes
   await palette(page, 'Room size: Half')
-  const half = await page.locator('aside[aria-label="Mira\'s room and chat"]').boundingBox()
+  const half = await page.locator('aside[aria-label="Athena\'s room and chat"]').boundingBox()
   check('half mode widens her space to ~50%', !!half && half.width / 1920 > 0.42 && half.width / 1920 < 0.56, half ? `${((half.width / 1920) * 100).toFixed(1)}%` : 'missing')
   await page.screenshot({ path: `${SHOTS}/1920-room-half.png` })
   await palette(page, 'Room size: Full')

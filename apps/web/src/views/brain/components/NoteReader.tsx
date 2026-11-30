@@ -305,7 +305,7 @@ export function NoteReader({
 
           {federated && (
             <Banner tone="neutral" dashed icon={<Link2 className="size-4" aria-hidden />}>
-              <strong className="font-semibold text-fg">From Secondbrain, read-only.</strong> Mira can read and cite this note, but never edit it. Change it in the Secondbrain app and it will sync here.
+              <strong className="font-semibold text-fg">From Secondbrain, read-only.</strong> Athena can read and cite this note, but never edit it. Change it in the Secondbrain app and it will sync here.
             </Banner>
           )}
           {isProtected(note) && !federated && note.status !== 'superseded' && (
@@ -322,10 +322,10 @@ export function NoteReader({
             >
               {pending.length > 0 ? (
                 <>
-                  <strong className="font-semibold text-fg">{pending.length === 1 ? 'Mira proposed a change to this note.' : `Mira proposed ${pending.length} changes to this note.`}</strong> Nothing is edited until you approve.
+                  <strong className="font-semibold text-fg">{pending.length === 1 ? 'Athena proposed a change to this note.' : `Athena proposed ${pending.length} changes to this note.`}</strong> Nothing is edited until you approve.
                 </>
               ) : lk === 'core' ? (
-                'Core note, loaded in every conversation. Mira can only propose edits, and you approve them.'
+                'Core note, loaded in every conversation. Athena can only propose edits, and you approve them.'
               ) : (
                 'Protected note. Changes arrive as proposals you approve, each one a git commit.'
               )}
@@ -333,13 +333,13 @@ export function NoteReader({
           )}
           {note.quarantined && (
             <Banner tone="money" icon={<ShieldCheck className="size-4" aria-hidden />}>
-              <strong className="font-semibold text-fg">Quarantined.</strong> Written from mail, so Mira cannot read it until you file it into the vault (see Quarantine above the notes).
+              <strong className="font-semibold text-fg">Quarantined.</strong> Written from mail, so Athena cannot read it until you file it into the vault (see Quarantine above the notes).
             </Banner>
           )}
           <NoteLoadState state={liveNote.state} error={liveNote.error} onRetry={liveNote.reload} />
           {note.status === 'superseded' && (
             <Banner tone="neutral" icon={<ArrowRight className="size-4" aria-hidden />} action={superseder ? <Button size="xs" variant="outline" onClick={() => open(superseder.path)}>Open the new note</Button> : undefined}>
-              <strong className="font-semibold text-fg">Superseded.</strong> Kept for history. It no longer shapes what Mira suggests.
+              <strong className="font-semibold text-fg">Superseded.</strong> Kept for history. It no longer shapes what Athena suggests.
               {superseder && <> Replaced by <span className="text-fg">{superseder.title}</span>.</>}
             </Banner>
           )}

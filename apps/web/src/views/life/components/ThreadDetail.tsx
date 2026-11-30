@@ -53,7 +53,7 @@ export function ThreadDetail({ thread }: { thread: MailThread }) {
           <FileLock2 className="mt-0.5 size-4 shrink-0 text-faint" aria-hidden />
           <div className="min-w-0 flex-1">
             <p className="text-[12px] leading-snug text-muted">
-              <span className="font-medium text-fg">Full body fetched on demand.</span> Mira has read this snippet only. Opening the whole message is logged in your privacy audit.
+              <span className="font-medium text-fg">Full body fetched on demand.</span> Athena has read this snippet only. Opening the whole message is logged in your privacy audit.
             </p>
             <div className="mt-2 flex flex-col gap-1.5" aria-hidden>
               <span className="h-1.5 w-11/12 rounded-full bg-tint/6" />
@@ -65,7 +65,7 @@ export function ThreadDetail({ thread }: { thread: MailThread }) {
       </section>
 
       {thread.miraNote && (
-        <section aria-label="Why Mira triaged it this way" className="rounded-xl border border-mira/20 bg-mira/[0.06] p-3">
+        <section aria-label="Why Athena triaged it this way" className="rounded-xl border border-mira/20 bg-mira/[0.06] p-3">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-mira uppercase">
             <Sparkles className="size-3" aria-hidden /> Why I put it here
           </div>
@@ -111,7 +111,7 @@ function DraftCard({ thread, approval, state }: { thread: MailThread; approval: 
 
   return (
     <section
-      aria-label="Mira's suggested reply"
+      aria-label="Athena's suggested reply"
       className={cn(
         'rounded-xl border p-3',
         pending ? 'border-mira/35 bg-mira/[0.05]' : sent ? 'border-ok/30 bg-ok/[0.05]' : 'border-line bg-tint/[0.02]',
@@ -119,7 +119,7 @@ function DraftCard({ thread, approval, state }: { thread: MailThread; approval: 
     >
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
         <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-fg">
-          <Sparkles className="size-3.5 text-mira" aria-hidden /> Mira's suggested reply
+          <Sparkles className="size-3.5 text-mira" aria-hidden /> Athena's suggested reply
         </span>
         <Badge title={`Autonomy tier T4: ${TIER_LABEL.T4}. Sending needs your approval.`}>T4 · {TIER_LABEL.T4}</Badge>
         {approval && pending && <Badge tone={RISK_TONE[approval.risk]}>{approval.risk} risk</Badge>}

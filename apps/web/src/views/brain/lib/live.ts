@@ -100,7 +100,7 @@ export function useLiveNote(note: Note, live: boolean): LiveNote {
 /** Who made a commit, in words. */
 export const ACTOR_LABEL: Record<BrainCommit['actor'], string> = {
   you: 'You',
-  mira: 'Mira (approved)',
+  mira: 'Athena (approved)',
   job: 'A background job',
   external: 'Edited outside the app',
 }

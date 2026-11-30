@@ -13,7 +13,7 @@ const TIERS: Array<{ tier: 'T1' | 'T2' | 'T3' | 'T4'; icon: ReactNode; title: st
     tier: 'T1',
     icon: <NotebookPen className="size-3.5" aria-hidden />,
     title: 'Journal and inbox',
-    body: 'Append-only and fully reversible. Mira can do it herself once you trust it.',
+    body: 'Append-only and fully reversible. Athena can do it herself once you trust it.',
     examples: 'Log a line in today\'s journal, file a captured idea.',
   },
   {
@@ -79,7 +79,7 @@ function Item({ a, highlighted }: { a: Approval; highlighted: boolean }) {
 
 function TierPanel({ pendingByTier, rules }: { pendingByTier: Record<string, number>; rules: TrustRule[] }) {
   return (
-    <Panel title="Autonomy tiers" subtitle="what Mira may do alone, and what always asks" area="work" className="@4xl:sticky @4xl:top-0">
+    <Panel title="Autonomy tiers" subtitle="what Athena may do alone, and what always asks" area="work" className="@4xl:sticky @4xl:top-0">
       <ol className="flex flex-col gap-2.5">
         {TIERS.map((t) => {
           const rule = rules.find((r) => r.tier === t.tier && !r.locked) ?? rules.find((r) => r.tier === t.tier)
@@ -97,7 +97,7 @@ function TierPanel({ pendingByTier, rules }: { pendingByTier: Record<string, num
               {rule && (
                 <p className="mt-1.5 text-[11px] text-faint tabular-nums">
                   {rule.action}: {rule.approvals} approved, {rule.rejections} rejected
-                  {rule.promotionSuggested && <span className="text-mira"> · Mira suggests letting her do this alone</span>}
+                  {rule.promotionSuggested && <span className="text-mira"> · Athena suggests letting her do this alone</span>}
                 </p>
               )}
             </li>

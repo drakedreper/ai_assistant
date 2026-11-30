@@ -25,7 +25,7 @@ if errorlevel 1 goto failed
 echo Building the app...
 call pnpm --filter @ai-assistant/web build
 if errorlevel 1 goto failed
-echo Starting Mira. Close this window to stop her.
+echo Starting Athena. Close this window to stop her.
 if not defined OPEN_BROWSER set OPEN_BROWSER=1
 call pnpm --filter @ai-assistant/daemon start
 pause

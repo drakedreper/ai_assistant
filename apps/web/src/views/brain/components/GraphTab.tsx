@@ -385,7 +385,7 @@ export function GraphTab({ index }: { index: VaultIndex }) {
             </ul>
           </div>
           <p className="text-[12px] leading-relaxed text-faint">
-            The graph is built from your own [[wikilinks]]. Clusters form where you think about the same things, which is exactly what Mira walks when she looks for context.
+            The graph is built from your own [[wikilinks]]. Clusters form where you think about the same things, which is exactly what Athena walks when she looks for context.
           </p>
         </Panel>
       )}

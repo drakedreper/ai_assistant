@@ -23,7 +23,7 @@ function dividerLabel(iso: string, now: Date): string {
 
 function TypingBubble() {
   return (
-    <div className="mt-3 flex gap-2" role="status" aria-label="Mira is thinking">
+    <div className="mt-3 flex gap-2" role="status" aria-label="Athena is thinking">
       <MiraDisc size={24} className="mt-0.5" />
       <div className="flex items-center gap-1 rounded-2xl rounded-bl-md border border-line bg-tint/[0.045] px-3.5 py-3">
         {[0, 1, 2].map((i) => (
@@ -108,7 +108,7 @@ export function MessageList({
         ref={ref}
         onScroll={onScroll}
         role="log"
-        aria-label="Conversation with Mira"
+        aria-label="Conversation with Athena"
         aria-relevant="additions text"
         tabIndex={0}
         className={cn('overflow-y-auto px-3 py-3', maxHeight ? '' : 'absolute inset-0')}

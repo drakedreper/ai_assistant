@@ -4,9 +4,10 @@ import * as THREE from 'three'
 import type { RoomMode } from '../state/store'
 import { isNightNow, useStore } from '../state/store'
 import { AvatarCharacter, useAvatarEnabled } from './vrm/LazyCharacter'
-import { DIORAMA_VIEW, clampToLimits, dioramaNeeds, frameDistance, frameRate, orbitPosition, roomFov, roomNeeds, type RoomLayout } from './glb/roomLayout'
+import { DEFAULT_ROOM_ZOOM, DIORAMA_VIEW, dioramaNeeds, fitToLimits, fovForDistance, frameDistance, frameRate, orbitPosition, roomFov, roomNeeds, zoomAfterWheel, zoomFraming, type RoomLayout } from './glb/roomLayout'
+import { headSpot } from './vrm/headSpot'
 import { useRoomModelUrl } from './glb/roomSource'
-import { DT_MAX, IS_STATIC, PAL, ROOM, prefersReducedMotion } from './constants'
+import { DT_MAX, IS_STATIC, PAL, ROOM, prefersReducedMotion, type V3 } from './constants'
 import { Bed, Bookshelf, Cushion, Desk, FairyLights, FloorLamp, Pinboard, Plant, Rug, SideTable, WallCalendar } from './Furniture'
 import { AtmoContext, Box, type Atmosphere } from './primitives'
 import { useEffState, useIsNight, useWeather } from './signals'
@@ -32,6 +33,26 @@ class RoomBoundary extends Component<{ children: ReactNode; onError: () => void 
   }
 }
 
+/** The room zoom (0 face close-up, 1 whole room), kept across remounts and page loads. `now` follows `want` smoothly. */
+const ZOOM_KEY = 'athena.roomZoom'
+const roomZoom = (() => {
+  let want = DEFAULT_ROOM_ZOOM
+  try {
+    const v = Number(localStorage.getItem(ZOOM_KEY))
+    if (localStorage.getItem(ZOOM_KEY) !== null && Number.isFinite(v)) want = Math.min(1, Math.max(0, v))
+  } catch {
+    // no storage (private mode): the default
+  }
+  return { want, now: want }
+})()
+function saveRoomZoom(): void {
+  try {
+    localStorage.setItem(ZOOM_KEY, roomZoom.want.toFixed(3))
+  } catch {
+    // ignore
+  }
+}
+
 /** Camera distance so the whole diorama fits whatever shape the panel is, plus gentle pointer parallax. */
 function CameraRig({ mode, room }: { mode: RoomMode; room: RoomLayout | undefined }) {
   const camera = useThree((s) => s.camera)
@@ -47,24 +68,47 @@ function CameraRig({ mode, room }: { mode: RoomMode; room: RoomLayout | undefine
     cam.updateProjectionMatrix()
   }, [camera, size, mode])
 
+  // The mouse wheel over the room zooms between her face (default) and the whole room; kept for the page (roomZoom).
+  const gl = useThree((s) => s.gl)
+  useEffect(() => {
+    if (!room) return
+    const el = gl.domElement
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      roomZoom.want = zoomAfterWheel(roomZoom.want, e.deltaY, e.deltaMode)
+      saveRoomZoom()
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, [gl, room])
+
   useFrame((st, dt) => {
     const cam = camera as THREE.PerspectiveCamera
     const aspect = size.width / Math.max(1, size.height)
     // half extents the picture needs (diorama: tuned by eye); narrow panels crop a little instead of shrinking her
-    const { needH, needW } = room ? roomNeeds(mode, aspect) : dioramaNeeds(mode, aspect)
-    const fov = room?.fov !== undefined ? roomFov(room.fov, mode, aspect) : FOV
-    if (cam.fov !== fov) {
-      cam.fov = fov
-      cam.updateProjectionMatrix()
-    }
-    const d = frameDistance(needH, needW, aspect, fov)
-    const target = room ? room.target : ([TARGET.x, TARGET.y, TARGET.z] as const)
+    const wideNeeds = room ? roomNeeds(mode, aspect) : dioramaNeeds(mode, aspect)
+    const baseFov = room?.fov !== undefined ? roomFov(room.fov, mode, aspect) : FOV
+    const wideTarget: V3 = room ? room.target : [TARGET.x, TARGET.y, TARGET.z]
     const base = room?.view ?? DIORAMA_VIEW
+    // in the room: blend from the face close-up to the whole figure by the zoom (smoothed)
+    roomZoom.now = reduced ? roomZoom.want : THREE.MathUtils.damp(roomZoom.now, roomZoom.want, 6, Math.min(dt, DT_MAX))
+    const framing = room ? zoomFraming(roomZoom.now, { ...wideNeeds, target: wideTarget, el: base.el }, headSpot()) : { ...wideNeeds, target: wideTarget, el: base.el }
+    const { needH, needW, target } = framing
+    const d = frameDistance(needH, needW, aspect, baseFov)
     par.current.x = THREE.MathUtils.damp(par.current.x, reduced ? 0 : st.pointer.x, 2.5, dt)
     par.current.y = THREE.MathUtils.damp(par.current.y, reduced ? 0 : st.pointer.y, 2.5, dt)
     const az = base.az + par.current.x * 0.07
-    const el = base.el + par.current.y * 0.03
-    const p = clampToLimits(orbitPosition([target[0], target[1], target[2]], d, az, el), room?.limits)
+    const el = framing.el + par.current.y * 0.03
+    // in the room the camera only ever comes closer along its own line (never into a wall or the wardrobe), and opens its
+    // field of view to keep her framed when it does
+    const p = fitToLimits(target, orbitPosition(target, d, az, el), room?.limits)
+    const fov = room ? fovForDistance(baseFov, needH, needW, aspect, Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2])) : baseFov
+    const near = room ? 0.05 : 0.1
+    if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
+      cam.fov = fov
+      cam.near = near
+      cam.updateProjectionMatrix()
+    }
     cam.position.set(p[0], p[1], p[2])
     cam.lookAt(target[0], target[1], target[2])
   })

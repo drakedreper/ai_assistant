@@ -345,6 +345,41 @@ export function usePushToTalkKey(): void {
   useEffect(() => installPushToTalkKey(), [])
 }
 
+/**
+ * Her voice out, without pressing Talk: while voice is on, the first click or key press on the page opens the voice
+ * connection and starts the audio (browsers only allow sound after a gesture). Before this, the connection opened on the
+ * first Talk press only, so replies to typed messages were spoken to nobody. Later gestures reconnect a dropped socket.
+ */
+export async function connectVoiceOutput(): Promise<boolean> {
+  if (!liveVoiceOn(useStore.getState())) return false
+  try {
+    const v = await ensureVoice()
+    if (v.audio.ctx.state === 'suspended') await v.audio.ctx.resume()
+    return true
+  } catch {
+    return false // the Talk button shows the reason when pressed
+  }
+}
+
+export function installVoiceOutputOnGesture(target: Pick<Window, 'addEventListener' | 'removeEventListener'> = window): () => void {
+  const onGesture = (): void => {
+    const s = useStore.getState()
+    if (!liveVoiceOn(s)) return
+    if (current && current.client.state === 'ready' && current.audio.ctx.state === 'running') return
+    void connectVoiceOutput()
+  }
+  target.addEventListener('pointerdown', onGesture, true)
+  target.addEventListener('keydown', onGesture, true)
+  return () => {
+    target.removeEventListener('pointerdown', onGesture, true)
+    target.removeEventListener('keydown', onGesture, true)
+  }
+}
+
+export function useVoiceOutputOnGesture(): void {
+  useEffect(() => installVoiceOutputOnGesture(), [])
+}
+
 /** What the mic controls show: held, transcribing, or the last error line. */
 export type TalkPhase = { kind: 'idle' } | { kind: 'listening' } | { kind: 'transcribing' } | { kind: 'error'; detail: string }
 

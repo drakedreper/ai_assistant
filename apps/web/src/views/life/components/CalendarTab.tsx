@@ -174,7 +174,7 @@ export function CalendarTab() {
           >
             <Sparkles className="size-4 shrink-0 text-brain" aria-hidden />
             <span className="min-w-0 flex-1 text-fg">
-              <b className="font-semibold">Mira proposed</b> {x.event.title} on {fmtWeekday(new Date(x.event.start), 'long')} {fmtDayMonth(new Date(x.event.start))}, {fmtRange(x.event)}.
+              <b className="font-semibold">Athena proposed</b> {x.event.title} on {fmtWeekday(new Date(x.event.start), 'long')} {fmtDayMonth(new Date(x.event.start))}, {fmtRange(x.event)}.
             </span>
             <Button size="xs" variant="ghost" onClick={() => jumpTo(x.event)}>
               Show in calendar

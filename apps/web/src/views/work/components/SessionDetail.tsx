@@ -101,7 +101,7 @@ export function SessionDetail({ session }: { session: Session }) {
     : session.source === 'sdk'
       ? 'Nothing is running right now'
       : session.source === 'hook'
-        ? 'Observed via hooks: only sessions launched by Mira can be interrupted'
+        ? 'Observed via hooks: only sessions launched by Athena can be interrupted'
         : 'Imported history cannot be controlled'
 
   return (
@@ -162,7 +162,7 @@ export function SessionDetail({ session }: { session: Session }) {
         )}
 
         {(session.relatedNotes?.length ?? 0) > 0 && (
-          <Section title="Touches your notes" hint="Why Mira cares about this one">
+          <Section title="Touches your notes" hint="Why Athena cares about this one">
             <div className="flex flex-wrap gap-1.5">
               {session.relatedNotes?.map((p) => <NoteChip key={p} path={p} title={notes.find((n) => n.path === p)?.title} />)}
             </div>

@@ -15,6 +15,7 @@ import type { ClaudeConnection, ReaderLane, ToolBinding, ToolResult } from '@ai-
 import { guardSampleAccountTools } from '../accounts/toolGuard'
 import type { DaemonFeature, FeatureDeps } from '../features'
 import { ReaderGistCache } from '../reader/cache'
+import { ensurePrivateDir } from '../security'
 import { createCalendarHandlers, type LiveCalendarSource } from './calendar'
 import { createContactsHandlers, type LiveContactsSource } from './contacts'
 import { createMailHandlers, type LiveMailSource } from './mail'
@@ -58,6 +59,13 @@ export interface LiveToolsFeature extends DaemonFeature {
  */
 export function createDaemonReader(deps: FeatureDeps, opts: { getClaude: () => ClaudeConnection; cwd: string; env: { apiKey?: string; claudeExecutable?: string } }): ReaderLane | undefined {
   if (!deps.backend) return undefined
+  // The Reader runs Claude in this empty scratch folder; a folder that does not exist makes every Reader session fail at
+  // start (seen on the owner's PC: every mail summary blocked as "backend"). Create it, private, before the first task.
+  try {
+    ensurePrivateDir(opts.cwd)
+  } catch (err) {
+    deps.log.warn('the Reader scratch folder could not be created', { error: err instanceof Error ? err.message.slice(0, 120) : 'unknown' })
+  }
   return createReaderLane({
     backend: deps.backend,
     budget: deps.budget,

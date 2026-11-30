@@ -406,8 +406,8 @@ try {
     const r = await postHook(event, payload)
     if (r.status !== 200) throw new Error(`hook ${event} answered ${r.status}`)
   }
-  const composer = () => page.locator('aside[aria-label="Mira\'s room and chat"] textarea').first()
-  const chatText = () => page.locator('aside[aria-label="Mira\'s room and chat"]').innerText()
+  const composer = () => page.locator('aside[aria-label="Athena\'s room and chat"] textarea').first()
+  const chatText = () => page.locator('aside[aria-label="Athena\'s room and chat"]').innerText()
 
   // ---------------------------------------------------------------- 1. sign in, Live mode
   log('\n-- sign in')
@@ -550,7 +550,7 @@ try {
     const note = card().locator('[data-testid="terminal-only-note"]')
     await until('note', async () => (await note.count()) === 1)
     const text = (await note.innerText()).trim()
-    if (text !== 'Answer this in your terminal. Mira can only watch hook sessions.') throw new Error(`copy: ${text}`)
+    if (text !== 'Answer this in your terminal. Athena can only watch hook sessions.') throw new Error(`copy: ${text}`)
     const buttons = await card().getByRole('button', { name: /^(approve|deny|reply)$/i }).count()
     const inputs = await card().locator('input').count()
     if (buttons !== 0 || inputs !== 0) throw new Error(`${buttons} approve/deny/reply buttons, ${inputs} inputs on the card`)

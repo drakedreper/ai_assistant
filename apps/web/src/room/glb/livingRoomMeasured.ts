@@ -21,10 +21,26 @@ export const LIVING_ROOM = {
   tolerance: 0.4,
   /** Open floor of the living room: the camera never leaves this box (x and z, GLB frame). */
   interior: { minX: -1.5, maxX: 4.2, minZ: -6.9, maxZ: -0.2 },
-  /** Where she stands (GLB frame): open floor in front of the sofa and table, facing south. */
-  athena: { x: 0.9, z: -2.9 },
-  /** Camera: a slight view from the south-east, a little above eye level, looking at her. */
-  camera: { az: 0.3, el: 0.2, fov: 50, targetY: 0.95 },
+  /**
+   * What the camera must never be inside (GLB frame, x and z), measured 2026-11-30: the wardrobe on the south wall
+   * (Wardrobe01_4 x -1.41..2.09, z -0.75..0) with its open doors (DoorR1/R2 to z -0.76, DoorL2 to z -0.97, DoorL1 at
+   * x 1.9..2.0 down to z -1.52), the kitchen units on the east wall (x 4.39..5.15), the coffee table and the sofa.
+   */
+  blocked: [
+    { minX: -1.5, maxX: 2.1, minZ: -1.0, maxZ: 0.5 },
+    { minX: 1.85, maxX: 2.05, minZ: -1.55, maxZ: -0.7 },
+    { minX: 4.35, maxX: 5.3, minZ: -5.1, maxZ: 0.5 },
+    { minX: 0.34, maxX: 1.36, minZ: -6.15, maxZ: -4.35 },
+    { minX: -1.57, maxX: -0.44, minZ: -6.4, maxZ: -4.1 },
+  ],
+  /**
+   * Where she stands (GLB frame): just south of the coffee table, facing south-east. Chosen 2026-11-30 by searching the
+   * open floor for the spot whose camera line stays longest clear of the wardrobe at every panel size (worst case 71% of
+   * the framing distance; the old spot x 0.9, z -2.9 managed 29%, so the camera sat in the wardrobe).
+   */
+  athena: { x: 1.0, z: -3.8 },
+  /** Camera: from the south-east, a little above eye level, looking at her, towards the open floor between wardrobe and kitchen. */
+  camera: { az: 0.75, el: 0.2, fov: 50, targetY: 0.95 },
 } as const
 
 /** True when the measured bounds of a loaded room are the ones the numbers above were taken from. */

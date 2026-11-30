@@ -215,7 +215,7 @@ export function VaultTree({ index, activePath, pendingPaths, onOpen }: { index: 
               <span className="min-w-0 flex-1 text-[12px] leading-tight font-medium text-muted">Federated: Secondbrain</span>
               <span className="text-[11px] text-faint tabular-nums">{countNotes(fed)}</span>
             </button>
-            <p className="mx-2 mb-1 text-[11px] text-faint">Read-only. Mira cannot write here.</p>
+            <p className="mx-2 mb-1 text-[11px] text-faint">Read-only. Athena cannot write here.</p>
             {!collapsed.secondbrain && <Items items={fed} depth={1} activePath={activePath} pending={pendingPaths} onOpen={onOpen} />}
           </section>
         )}

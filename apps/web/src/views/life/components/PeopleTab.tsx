@@ -53,7 +53,7 @@ export function PeopleTab() {
     <div className="flex flex-col gap-3">
       <Panel title="Coming up" subtitle="Birthdays and the next time you see people" icon={CalendarClock} area="life">
         {coming.length === 0 ? (
-          <EmptyState title="Nothing coming up." hint="Mira will tell you when something does." />
+          <EmptyState title="Nothing coming up." hint="Athena will tell you when something does." />
         ) : (
           <ul className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1" aria-label="Coming up">
             {coming.map((c) => (
@@ -81,7 +81,7 @@ export function PeopleTab() {
       </Panel>
 
       <Panel
-        title="Mira's gentle nudges"
+        title="Athena's gentle nudges"
         subtitle="Based on how often you usually talk. Never more than a nudge."
         icon={HeartHandshake}
         area="life"

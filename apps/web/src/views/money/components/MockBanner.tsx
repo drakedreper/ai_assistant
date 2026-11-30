@@ -75,9 +75,9 @@ export function MoneyStatusBanner({
             <Lock className="size-3" aria-hidden /> v{contractVersion}, read-only
           </Badge>
         </Tip>
-        <Tip focusable text="Mira reads totals and category sums. Raw transactions stay hidden until you reveal them, and every reveal is logged." align="end">
+        <Tip focusable text="Athena reads totals and category sums. Raw transactions stay hidden until you reveal them, and every reveal is logged." align="end">
           <Badge tone="neutral" className="cursor-help">
-            <EyeOff className="size-3" aria-hidden /> Mira sees aggregates only
+            <EyeOff className="size-3" aria-hidden /> Athena sees aggregates only
           </Badge>
         </Tip>
       </div>

@@ -9,7 +9,7 @@ export function MiraTake({ insight, className }: { insight: FinanceInsight; clas
   const send = useStore((s) => s.send)
   return (
     <Panel
-      title="Mira's take"
+      title="Athena's take"
       subtitle="Reads aggregates, cites your notes"
       icon={Sparkles}
       area="money"

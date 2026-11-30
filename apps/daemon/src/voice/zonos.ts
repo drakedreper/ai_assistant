@@ -135,11 +135,33 @@ export class ZonosTtsProvider implements TtsProvider {
     return this.lastHealth
   }
 
+  /** The voices on the server (ids and labels), fresh: Settings shows them, including voices made in ZONOS3's own panel. */
+  async listSpeakers(signal?: AbortSignal): Promise<Speaker[]> {
+    return this.fetchSpeakers(signal)
+  }
+
+  /** The speaker the current setting resolves to (undefined when the server has none or does not answer). */
+  async currentSpeaker(signal?: AbortSignal): Promise<Speaker | undefined> {
+    try {
+      return findVoice(await this.fetchSpeakers(signal), (this.o.voice?.() ?? '').trim())
+    } catch {
+      return undefined
+    }
+  }
+
   /** Resolve the voice to a speaker id (cached per wanted name). Throws an Error with a short message. */
   async speakerId(signal?: AbortSignal): Promise<string> {
     const wanted = (this.o.voice?.() ?? '').trim()
     if (this.speakerCache && this.speakerCache.wanted === wanted) return this.speakerCache.id
     this.stats.speakerLookups++
+    const list = await this.fetchSpeakers(signal)
+    const match = findVoice(list, wanted)
+    if (!match) throw new Error(list.length === 0 ? 'the speech server has no voices' : 'the chosen voice is not on the speech server')
+    this.speakerCache = { wanted, id: match.id }
+    return match.id
+  }
+
+  private async fetchSpeakers(signal?: AbortSignal): Promise<Speaker[]> {
     const r = await loopbackRequest(this.o.baseUrl, { method: 'GET', path: '/v2/speakers', timeoutMs: Math.min(5000, this.o.timeoutMs ?? 15_000), maxBytes: MAX_SPEAKERS_BYTES, ...(signal ? { signal } : {}) }, this.client())
     if (r.status !== 200) throw new Error(`the speech server could not list its voices (HTTP ${r.status})`)
     let list: Speaker[] = []
@@ -153,10 +175,7 @@ export class ZonosTtsProvider implements TtsProvider {
     } catch {
       throw new Error('the speech server sent an unreadable voice list')
     }
-    const match = findVoice(list, wanted)
-    if (!match) throw new Error(list.length === 0 ? 'the speech server has no voices' : 'the chosen voice is not on the speech server')
-    this.speakerCache = { wanted, id: match.id }
-    return match.id
+    return list
   }
 
   async synthesize(req: TtsRequest): Promise<TtsResult> {

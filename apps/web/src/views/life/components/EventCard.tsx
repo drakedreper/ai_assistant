@@ -52,7 +52,7 @@ export function EventCard({
               </span>
               {proposed && (
                 <Badge tone="brain">
-                  <Sparkles className="size-3" aria-hidden /> Proposed by Mira
+                  <Sparkles className="size-3" aria-hidden /> Proposed by Athena
                 </Badge>
               )}
               {state === 'approved' && (
@@ -108,7 +108,7 @@ export function EventCard({
 
         <div className="rounded-xl border border-mira/20 bg-mira/[0.06] p-3">
           <div className="mb-1 flex items-center gap-1.5 text-[11px] font-medium tracking-wide text-mira uppercase">
-            <Sparkles className="size-3" aria-hidden /> Mira's prep
+            <Sparkles className="size-3" aria-hidden /> Athena's prep
           </div>
           <p className="text-[13px] leading-snug text-fg/90">
             {event.prep ?? 'Nothing to prepare. I will nudge you ten minutes before.'}

@@ -51,7 +51,7 @@ export function TopBar() {
         aria-label="Open command palette"
       >
         <Command className="size-3.5" />
-        <span className="flex-1 truncate">Ask Mira or jump to anything…</span>
+        <span className="flex-1 truncate">Ask Athena or jump to anything…</span>
         <Kbd>Ctrl</Kbd>
         <Kbd>K</Kbd>
       </button>

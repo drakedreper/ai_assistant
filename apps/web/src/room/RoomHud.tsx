@@ -127,7 +127,7 @@ function StateChip({ compact }: { compact: boolean }) {
     <div className={cn(CHIP, 'flex h-9 min-w-0 items-center gap-2 px-3 text-xs')} role="status" aria-live="polite">
       <span className={cn('size-2 shrink-0 rounded-full', PULSE.has(state) && 'pulse-dot')} style={{ background: STATE_DOT[state] }} />
       <span className="truncate">
-        <span className="font-semibold text-fg">Mira</span>
+        <span className="font-semibold text-fg">Athena</span>
         <span className="text-muted"> · {compact ? short : full}</span>
       </span>
     </div>
@@ -216,7 +216,7 @@ function PresenceBar({ compact }: { compact: boolean }) {
     <div className={cn(CHIP, 'flex items-center gap-0.5 p-1')} role="toolbar" aria-label="Presence and room shortcuts">
       <PresenceBtn
         icon={Mic}
-        label={live ? 'Hold to talk to Mira' : 'Talk to Mira (push to talk)'}
+        label={live ? 'Hold to talk to Athena' : 'Talk to Athena (push to talk)'}
         text="Talk"
         pressed={micOn}
         handlers={pushToTalkHandlers(live)}

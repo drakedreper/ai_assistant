@@ -136,7 +136,7 @@ describe('the mic button', () => {
     useStore.setState({ micOn: true })
     const held = renderToStaticMarkup(<MicButton />)
     const name = (h: string): string | undefined => /aria-label="([^"]*)"/.exec(h)?.[1]
-    expect(name(idle)).toBe('Hold to talk to Mira')
+    expect(name(idle)).toBe('Hold to talk to Athena')
     expect(name(held)).toBe(name(idle))
     expect(idle).toContain('aria-pressed="false"')
     expect(held).toContain('aria-pressed="true"')

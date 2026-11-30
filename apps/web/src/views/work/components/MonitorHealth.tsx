@@ -91,7 +91,7 @@ export function MonitorHealth() {
             </dd>
             <dt className="text-faint">Sessions seen</dt>
             <dd className="text-fg tabular-nums">
-              {bySource('hook')} via hooks · {bySource('sdk')} launched by Mira · {bySource('import')} imported
+              {bySource('hook')} via hooks · {bySource('sdk')} launched by Athena · {bySource('import')} imported
             </dd>
           </dl>
           <div className={cn('mt-3 rounded-lg border border-line bg-tint/[0.03] p-2.5 text-[12px] leading-relaxed text-muted')}>

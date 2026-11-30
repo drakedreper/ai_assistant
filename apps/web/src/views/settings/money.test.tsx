@@ -33,7 +33,7 @@ describe('Settings, Money', () => {
 
   it('shows what the daemon reports, and the switch works once it does', () => {
     const reported = renderToStaticMarkup(<MoneySectionView settings={{ enabled: false, state: 'atlas_open', atlasHomeOk: false, lastError: 'ATLAS_HOME must be an absolute folder path' }} onToggle={() => undefined} />)
-    expect(reported).toContain('Atlas.exe is open: close it to let Mira read Atlas')
+    expect(reported).toContain('Atlas.exe is open: close it to let Athena read Atlas')
     expect(reported).toContain('Not set up (ATLAS_HOME)')
     expect(reported).toContain('ATLAS_HOME must be an absolute folder path')
     expect(reported).toContain('Samples')

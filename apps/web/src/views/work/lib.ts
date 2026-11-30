@@ -55,12 +55,12 @@ export const SOURCE_INFO: Record<Session['source'], { label: string; icon: Lucid
   hook: {
     label: 'hook',
     icon: Webhook,
-    tip: 'Observed through Claude Code hooks. You started it in your own terminal; Mira only listens, so she cannot interrupt it.',
+    tip: 'Observed through Claude Code hooks. You started it in your own terminal; Athena only listens, so she cannot interrupt it.',
   },
   sdk: {
     label: 'sdk',
     icon: Rocket,
-    tip: 'Launched by the Mira daemon through the Agent SDK. Mira can start, steer and interrupt it.',
+    tip: 'Launched by the Athena daemon through the Agent SDK. Athena can start, steer and interrupt it.',
   },
   import: {
     label: 'import',
@@ -71,7 +71,7 @@ export const SOURCE_INFO: Record<Session['source'], { label: string; icon: Lucid
 
 export const TASK_SOURCE_INFO: Record<Task['source'], { label: string; icon: LucideIcon; tip: string }> = {
   manual: { label: 'manual', icon: PencilLine, tip: 'Added by hand.' },
-  assistant: { label: 'Mira', icon: Sparkles, tip: 'Proposed or added by Mira.' },
+  assistant: { label: 'Athena', icon: Sparkles, tip: 'Proposed or added by Athena.' },
   claude_task: { label: 'claude task', icon: SquareTerminal, tip: 'Created from a Claude Code task list.' },
   federated: { label: 'Secondbrain', icon: Link2, tip: 'Federated: comes from your Secondbrain app (read-only source).' },
 }

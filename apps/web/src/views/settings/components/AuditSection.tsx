@@ -8,7 +8,7 @@ import { SectionHeader } from './Atoms'
 
 const ACTOR: Record<AuditEntry['actor'], { label: string; icon: LucideIcon }> = {
   you: { label: 'You', icon: User },
-  mira: { label: 'Mira', icon: Sparkles },
+  mira: { label: 'Athena', icon: Sparkles },
   agent: { label: 'Agent', icon: Bot },
   job: { label: 'Night job', icon: Moon },
 }

@@ -49,7 +49,7 @@ export function RoomFallback() {
   const alert = level === 2 ? '#f87171' : level === 1 ? '#fbbf24' : PAL.teal
 
   return (
-    <svg viewBox="0 0 400 290" className="absolute inset-0 h-full w-full" role="img" aria-label="Illustration of Mira's room" preserveAspectRatio="xMidYMid meet">
+    <svg viewBox="0 0 400 290" className="absolute inset-0 h-full w-full" role="img" aria-label="Illustration of Athena's room" preserveAspectRatio="xMidYMid meet">
       <defs>
         <linearGradient id="rf-sky" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor={night ? '#0a0e2c' : '#79b6ff'} />
@@ -153,7 +153,7 @@ export function RoomFallback() {
       <polygon points="368,150 390,150 384,130 374,130" fill="#ffdcae" opacity={sleeping ? 0.5 : 1} />
       <ellipse cx="379" cy="241" rx="9" ry="3" fill="#4a2f6b" />
 
-      {/* Mira */}
+      {/* Athena */}
       <g style={{ transform: `translate(${pos[0]}px, ${pos[1]}px) rotate(${pos[2]}deg) scale(${pos[3]})`, transition: 'transform 0.9s ease' }}>
         <ellipse cx="0" cy="0" rx="20" ry="5" fill="#000" opacity="0.25" />
         <rect x="-8" y="-22" width="5" height="22" rx="2" fill={PAL.skin} />

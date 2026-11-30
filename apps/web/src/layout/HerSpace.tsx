@@ -9,7 +9,7 @@ const RoomWindow = lazy(() => import('../room/RoomWindow').then((m) => ({ defaul
 function RoomFallback() {
   return (
     <div className="grid h-full w-full place-items-center bg-gradient-to-b from-brain/15 to-mira/10 text-xs text-muted">
-      Waking Mira up…
+      Waking Athena up…
     </div>
   )
 }
@@ -23,7 +23,7 @@ export function HerSpace({ mode }: { mode: Exclude<RoomMode, 'mini'> }) {
   const style =
     mode === 'quarter' ? { flex: '0 0 clamp(340px, 25vw, 540px)' } : mode === 'half' ? { flex: '0 0 50%' } : { flex: '1 1 0%' }
   return (
-    <aside aria-label="Mira's room and chat" style={style} className="relative flex min-h-0 min-w-0 flex-col gap-3">
+    <aside aria-label="Athena's room and chat" style={style} className="relative flex min-h-0 min-w-0 flex-col gap-3">
       {mode === 'full' ? (
         <>
           <div className="glass relative min-h-0 flex-1 overflow-hidden">

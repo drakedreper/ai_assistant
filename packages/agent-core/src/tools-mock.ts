@@ -24,12 +24,27 @@ export interface MockToolOptions {
    * throws: the snapshot's own finance (the samples). The finance tools keep ONE binding each; only their data changes.
    */
   finance?: () => FinanceSnapshot | undefined
+  /**
+   * The live dashboard (the daemon's own snapshot), read on every call by the tools that show what the dashboard shows:
+   * worklog_status (sessions) and world_today (weather, markets). Undefined, or a source that throws: the samples.
+   */
+  live?: () => Snapshot | undefined
 }
 
 interface Env {
   snap: Snapshot
   now: () => Date
   finance?: () => FinanceSnapshot | undefined
+  live?: () => Snapshot | undefined
+}
+
+/** The dashboard the tools read: the live snapshot when there is one, else the samples. */
+function dashOf(env: Env): Snapshot {
+  try {
+    return env.live?.() ?? env.snap
+  } catch {
+    return env.snap
+  }
 }
 
 const ok = (text: string): ToolResult => ({ text })
@@ -429,7 +444,8 @@ const HANDLERS: Record<string, Handler> = {
   // --- end finance (P3) ---
 
   // ---------------------------------------------------------------- worklog
-  worklog_status({ projectId }: { projectId?: string }, { snap }) {
+  worklog_status({ projectId }: { projectId?: string }, env) {
+    const snap = dashOf(env)
     const sessions = snap.sessions.filter((s) => (projectId ? s.projectId === projectId : true))
     if (sessions.length === 0) return ok(projectId ? `No sessions for project "${truncate(projectId, 40)}".` : 'No Claude sessions are known right now.')
     const project = new Map(snap.projects.map((p) => [p.id, p.name]))
@@ -454,6 +470,25 @@ const HANDLERS: Record<string, Handler> = {
   worklog_create_task({ title, projectId }: { title: string; projectId?: string }, { snap }) {
     if (projectId && !snap.projects.some((p) => p.id === projectId)) return fail(`Unknown project "${truncate(projectId, 40)}".`)
     return ok(`${MOCK_NOTE} The card "${truncate(stripEmotionTags(title), 100)}" was not added to the board.`)
+  },
+
+  // ---------------------------------------------------------------- world
+  world_today(_input: Record<string, never>, env) {
+    const w = dashOf(env).world
+    const live = (part: 'weather' | 'markets'): boolean => w.sources?.[part]?.state === 'live'
+    const wx = w.weather
+    const weather = `Weather (${live('weather') ? 'live' : 'SAMPLE, not real'}): ${wx.location}, ${Math.round(wx.tempC)}°C ${wx.condition}${wx.feelsLikeC !== undefined ? `, feels like ${Math.round(wx.feelsLikeC)}°C` : ''}, high ${Math.round(wx.highC)}°C / low ${Math.round(wx.lowC)}°C${wx.precipPct !== undefined ? `, ${Math.round(wx.precipPct)}% chance of rain` : ''}, sunrise ${wx.sunrise}, sunset ${wx.sunset}.`
+    const quotes = w.markets.slice(0, 12)
+    const mLive = live('markets') && quotes.some((q) => q.source === 'atlas')
+    const markets = quotes.length
+      ? [
+          mLive
+            ? "Market tiles (live, the user's own positions from Atlas; end of day):"
+            : 'Market tiles: SAMPLE quotes, not real market data. Do not present them as the markets today; for real prices use a connected broker tool if one is available, or say you have no live market feed.',
+          ...quotes.map((q) => `- ${truncate(q.symbol, 20)} (${truncate(q.label, 40)}): ${q.price} | ${q.changePct >= 0 ? '+' : ''}${q.changePct.toFixed(2)}% ${q.changeBasis === 'cost' ? 'vs cost' : 'on the day'}${q.asOf ? ` | as of ${q.asOf}` : ''}`),
+        ].join('\n')
+      : 'No market tiles on the dashboard.'
+    return ok([weather, markets].join('\n'))
   },
 
   // ---------------------------------------------------------------- news
@@ -500,7 +535,7 @@ function bind(spec: ToolSpec, run: Handler, env: Env): ToolBinding {
 /** One binding per TOOL_SURFACE entry. Throws at construction if the surface and the handlers drift apart. */
 export function createMockToolBindings(opts: MockToolOptions = {}): ToolBinding[] {
   const now = opts.now ?? (() => new Date())
-  const env: Env = { snap: opts.snapshot ?? buildSnapshot(now()), now, ...(opts.finance ? { finance: opts.finance } : {}) }
+  const env: Env = { snap: opts.snapshot ?? buildSnapshot(now()), now, ...(opts.finance ? { finance: opts.finance } : {}), ...(opts.live ? { live: opts.live } : {}) }
   return TOOL_SURFACE.map((spec) => {
     const run = HANDLERS[spec.name]
     if (!run) throw new Error(`tools-mock: no mock handler for tool "${spec.name}"`)

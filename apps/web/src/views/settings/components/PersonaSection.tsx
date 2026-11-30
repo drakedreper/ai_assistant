@@ -86,7 +86,7 @@ function Vibes() {
 
 function Preview({ className }: { className?: string }) {
   const persona = useSnap((d) => d.settings.persona)
-  const lines = previewLines(persona.vibe, persona.name || 'Mira')
+  const lines = previewLines(persona.vibe, persona.name || 'Athena')
   return (
     <Panel title="Live preview" subtitle="How she would sound right now" icon={Sparkles} area="brain" className={className}>
       <div className="flex items-center gap-3">

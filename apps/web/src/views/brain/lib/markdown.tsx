@@ -243,7 +243,7 @@ const CALLOUT: Record<string, { icon: LucideIcon; label: string; box: string; he
   warning: { icon: AlertTriangle, label: 'Careful', box: 'border-warn/35 bg-warn/8', head: 'text-warn' },
   decision: { icon: Gavel, label: 'Decision', box: 'border-money/35 bg-money/8', head: 'text-money' },
   quote: { icon: Quote, label: 'Quote', box: 'border-line-strong bg-tint/4', head: 'text-muted' },
-  mira: { icon: Sparkles, label: 'Mira', box: 'border-mira/30 bg-mira/8', head: 'text-mira' },
+  mira: { icon: Sparkles, label: 'Athena', box: 'border-mira/30 bg-mira/8', head: 'text-mira' },
 }
 
 /* ------------------------------------------------------------------- renderer */

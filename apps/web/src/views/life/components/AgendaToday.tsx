@@ -24,7 +24,7 @@ export function AgendaToday({
   return (
     <Panel title="Agenda today" subtitle={`${events.length} ${events.length === 1 ? 'event' : 'events'}, with prep`} icon={CalendarDays} area="life">
       {events.length === 0 ? (
-        <EmptyState title="A clear day." hint="Mira kept it that way on purpose." />
+        <EmptyState title="A clear day." hint="Athena kept it that way on purpose." />
       ) : (
         <ol className="flex flex-col gap-1">
           {allDay.map((e) => (

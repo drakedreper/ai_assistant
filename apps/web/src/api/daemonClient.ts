@@ -41,7 +41,7 @@ import {
  */
 
 /** What the Work screen says about a permission or question raised inside a terminal Claude Code session. */
-export const TERMINAL_ONLY_COPY = 'Answer this in your terminal. Mira can only watch hook sessions.'
+export const TERMINAL_ONLY_COPY = 'Answer this in your terminal. Athena can only watch hook sessions.'
 
 const SIGN_IN_NOTE =
   'This browser is not signed in to the daemon. Open the sign-in link it printed when it started, or restart the daemon for a new one.'

@@ -80,7 +80,7 @@ export function InboxTab() {
       </div>
 
       <div className="grid items-start gap-3 @3xl/life:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-        <Panel flush className="overflow-hidden" title="Threads" subtitle="Triaged by Mira, newest first" icon={Inbox} area="life">
+        <Panel flush className="overflow-hidden" title="Threads" subtitle="Triaged by Athena, newest first" icon={Inbox} area="life">
           {visible.length === 0 ? (
             <EmptyState title="Nothing here." hint="Try another filter." />
           ) : (

@@ -52,7 +52,7 @@ export function MoneyPulse() {
           <span className="tabular-nums" data-sensitive>{Math.round(stats.pct)}% used</span>
         </div>
         <Gauge pct={stats.pct} color="var(--color-money)" label="Budget used" />
-        <p className="mt-1.5 text-[11px] text-faint">Mira sees aggregates only; raw transactions stay hidden.</p>
+        <p className="mt-1.5 text-[11px] text-faint">Athena sees aggregates only; raw transactions stay hidden.</p>
       </div>
     </Panel>
   )

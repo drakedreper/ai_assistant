@@ -19,7 +19,7 @@ export function SearchResults({ hits, query, onClear, onOpen }: { hits: SearchHi
         </Button>
       </div>
       <p className="border-b border-line px-4 py-2 text-[12px] leading-snug text-faint">
-        This is a stand-in for Mira&rsquo;s real retrieval, which blends full-text search with meaning (vectors). Both run locally on the vault.
+        This is a stand-in for Athena&rsquo;s real retrieval, which blends full-text search with meaning (vectors). Both run locally on the vault.
       </p>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {hits.length === 0 ? (

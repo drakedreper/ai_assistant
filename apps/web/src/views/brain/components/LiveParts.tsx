@@ -576,7 +576,7 @@ export function QuarantineListView({ notes, busy, error, onFile, onDiscard }: { 
       <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-fg">
         <ShieldAlert className="size-4 text-warn" aria-hidden /> Quarantine <Badge tone="warn">{notes.length}</Badge>
       </h2>
-      <p className="mt-0.5 text-[12px] text-muted">Written from mail. Mira cannot read these until you file them into the vault.</p>
+      <p className="mt-0.5 text-[12px] text-muted">Written from mail. Athena cannot read these until you file them into the vault.</p>
       <ul className="mt-2 flex flex-col divide-y divide-line">
         {notes.map((n) => (
           <li key={n.path} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">

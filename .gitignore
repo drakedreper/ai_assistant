@@ -48,3 +48,6 @@ dist-single/
 
 # Wave builders: git worktrees (one per stream), never committed
 .worktrees/
+
+# Local copy of the Atlas app (its own git repo, never committed here)
+/atlas/

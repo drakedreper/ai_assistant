@@ -37,7 +37,7 @@ const MODES: Array<{ id: Mode; title: string; icon: LucideIcon; badge: { tone: '
     title: 'API key',
     icon: KeyRound,
     badge: { tone: 'ok', text: 'Terms-safe default' },
-    body: 'Mira calls Claude with an API key from your own Anthropic account.',
+    body: 'Athena calls Claude with an API key from your own Anthropic account.',
     bullets: ['The option Anthropic allows for third-party apps', 'Billed per token to your API account', 'She uses her own tools; no claude.ai connectors'],
   },
   {
@@ -90,7 +90,7 @@ function Connection() {
   const claude = useSnap((d) => d.settings.claude)
   const statusColor = claude.status === 'connected' ? 'var(--color-ok)' : claude.status === 'degraded' ? 'var(--color-warn)' : 'var(--color-bad)'
   return (
-    <Panel title="Connection" subtitle="How Mira reaches Claude" icon={Cpu}>
+    <Panel title="Connection" subtitle="How Athena reaches Claude" icon={Cpu}>
       <div className="grid grid-cols-2 gap-x-4 gap-y-3 @2xl:grid-cols-4">
         <div>
           <div className="text-[11px] tracking-wide text-faint uppercase">Status</div>
@@ -325,7 +325,7 @@ export function ClaudeSection() {
   return (
     <div className="@container flex flex-col gap-3">
       <SectionHeader icon={Cpu} title="Claude connection">
-        How Mira talks to Claude, which lanes she runs, and the full list of tools she is allowed to touch.
+        How Athena talks to Claude, which lanes she runs, and the full list of tools she is allowed to touch.
       </SectionHeader>
       <BackendPanel />
       <Connection />

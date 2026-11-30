@@ -123,7 +123,7 @@ export function BrainSectionView({ settings, status, canEdit = false, now = new 
                 onChange={(e) => setFolder(e.target.value)}
                 disabled={!usable || busy !== null}
                 aria-label="Vault folder"
-                placeholder="C:\Users\you\Mira\brain"
+                placeholder="C:\Users\you\Athena\brain"
                 data-sensitive
               />
               <Button type="submit" size="sm" disabled={!usable || busy !== null || draft.trim() === '' || draft.trim() === (settings?.folder ?? '')}>

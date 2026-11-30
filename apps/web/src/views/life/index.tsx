@@ -76,7 +76,7 @@ export function LifeView() {
         </div>
         <span
           className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-line bg-tint/[0.04] px-3 py-1 text-[11px] leading-4 text-muted"
-          title="Mira reads snippets by default. Opening a whole message is on demand and appears in your privacy audit."
+          title="Athena reads snippets by default. Opening a whole message is on demand and appears in your privacy audit."
         >
           <Lock className="size-3 shrink-0 text-life" aria-hidden />
           Snippets only. Full email bodies are fetched on demand and logged
@@ -96,7 +96,7 @@ export function LifeView() {
                 <CalendarDays className="size-3.5" aria-hidden />
                 Calendar
                 {proposals > 0 && (
-                  <Badge tone="brain" className="px-1.5 py-0 tabular-nums" title="Proposed by Mira, waiting for you">
+                  <Badge tone="brain" className="px-1.5 py-0 tabular-nums" title="Proposed by Athena, waiting for you">
                     {proposals}
                   </Badge>
                 )}

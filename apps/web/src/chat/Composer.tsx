@@ -23,7 +23,7 @@ export function MicButton({ className, size = 'md' }: { className?: string; size
       aria-pressed={micOn}
       data-ptt="true"
       aria-keyshortcuts={live ? 'Space' : undefined}
-      aria-label={live ? 'Hold to talk to Mira' : 'Talk to Mira (voice demo)'}
+      aria-label={live ? 'Hold to talk to Athena' : 'Talk to Athena (voice demo)'}
       title={
         live
           ? micOn
@@ -140,8 +140,8 @@ export function Composer({ compact, className }: { compact?: boolean; className?
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder="Message Mira…"
-          aria-label="Message Mira"
+          placeholder="Message Athena…"
+          aria-label="Message Athena"
           style={{ outline: 'none' }}
           className="max-h-28 min-h-8 min-w-0 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-[13px] leading-5 text-fg placeholder:text-faint"
         />
@@ -181,8 +181,8 @@ export function MiniInput() {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Message Mira…"
-          aria-label="Message Mira"
+          placeholder="Message Athena…"
+          aria-label="Message Athena"
           style={{ outline: 'none' }}
           className="h-7 min-w-0 flex-1 bg-transparent px-1.5 text-[13px] text-fg placeholder:text-faint"
         />

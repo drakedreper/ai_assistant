@@ -220,7 +220,7 @@ function NewsRow({ n, now }: { n: NewsItem; now: Date }) {
             </p>
           ) : (
             <p className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-muted">
-              <Sparkles className="mt-0.5 size-3.5 shrink-0 text-mira" aria-label="Summary by Mira" />
+              <Sparkles className="mt-0.5 size-3.5 shrink-0 text-mira" aria-label="Summary by Athena" />
               {n.summary}
             </p>
           ))}

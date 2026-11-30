@@ -1,7 +1,7 @@
-import { VoiceRoutes, VoiceSettings as VoiceSettingsSchema, type Persona, type SttProviderId, type TtsProviderId, type VoiceServiceHealth, type VoiceSettings, type VoiceSettingsPatch, type VoiceStatus } from '@ai-assistant/shared'
+import { VoiceRoutes, VoiceSettings as VoiceSettingsSchema, type Persona, type SttProviderId, type TtsProviderId, type VoiceServiceHealth, type VoiceSettings, type VoiceSettingsPatch, type VoiceStatus, VoiceSpeakersResponse } from '@ai-assistant/shared'
 import { AudioLines, Mic } from 'lucide-react'
-import { useState } from 'react'
-import { useApiMode } from '../../../api'
+import { useEffect, useState } from 'react'
+import { api, useApiMode } from '../../../api'
 import { apiCall, describeApiError } from '../../../api/http'
 import { Badge, Panel, type Tone } from '../../../components/ui'
 import { useSnap } from '../../../state/store'
@@ -44,6 +44,97 @@ function Health({ h }: { h: (VoiceServiceHealth & { provider: string }) | undefi
       <Badge tone={l.tone}>{l.text}</Badge>
       {h.detail && <span className="text-faint">{h.detail}</span>}
     </span>
+  )
+}
+
+/** GET /api/voice/speakers: the ZONOS3 voices (including ones made in ZONOS3's own panel) and the one she uses. */
+export async function loadVoiceSpeakers(): Promise<VoiceSpeakersResponse> {
+  return VoiceSpeakersResponse.parse(await apiCall('GET', VoiceRoutes.voiceSpeakers))
+}
+
+/** Save her ZONOS3 voice in the persona (the whole voice object: the persona patch replaces it). */
+export async function saveZonosVoice(voice: Persona['voice'], id: string): Promise<void> {
+  await api.updatePersona({ voice: { ...voice, zonosVoice: id } })
+}
+
+/**
+ * A male voice by its ZONOS3 name: "AmericanMale" (not "...Female"), or the "Name lang M 1" style. Voices whose names say
+ * nothing (ones made in the panel) are kept.
+ */
+export function isMaleVoice(label: string | undefined): boolean {
+  const l = (label ?? '').trim()
+  return /(?<!fe)male$/i.test(l) || /\sM(\s+\d+)?$/.test(l)
+}
+
+/** The voices she may have: the female and unmarked ones, plus her current voice so the choice always shows. */
+export function herVoices(list: VoiceSpeakersResponse): VoiceSpeakersResponse['speakers'] {
+  return list.speakers.filter((s) => !isMaleVoice(s.label ?? s.id) || s.id === list.current)
+}
+
+export interface VoicePickerData {
+  persona: Persona['voice']
+  load?: () => Promise<VoiceSpeakersResponse>
+  choose?: (voice: Persona['voice'], id: string) => Promise<void>
+  /** Tests: start with this list instead of loading. */
+  initial?: VoiceSpeakersResponse
+}
+
+/** Her ZONOS3 voice: a list of the server's voices; Refresh picks up voices just made in the ZONOS3 panel. */
+export function VoicePicker({ persona, load = loadVoiceSpeakers, choose = saveZonosVoice, initial }: VoicePickerData) {
+  const [list, setList] = useState<VoiceSpeakersResponse | undefined>(initial)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const refresh = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      setList(await load())
+    } catch (err) {
+      setError(describeApiError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  useEffect(() => {
+    if (!initial) void refresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const pick = async (id: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await choose(persona, id)
+      setList((l) => (l ? { ...l, current: id } : l))
+    } catch (err) {
+      setError(describeApiError(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const current = list?.current ?? ''
+  return (
+    <SettingRow className="py-0" label="Her voice in ZONOS3" hint={error ?? 'Make or clone voices in the ZONOS3 panel, then press Refresh and pick one here.'}>
+      <span className="inline-flex items-center gap-2">
+        <select
+          aria-label="Her ZONOS3 voice"
+          value={current}
+          disabled={busy || !list}
+          onChange={(e) => void pick(e.target.value)}
+          className="h-9 max-w-[240px] rounded-lg border border-line-strong bg-sink/25 px-2 text-[13px] text-fg disabled:opacity-50"
+        >
+          {!list && <option value="">Loading voices…</option>}
+          {list && !current && <option value="">Choose a voice</option>}
+          {list && herVoices(list).map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label || s.id}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={() => void refresh()} disabled={busy} className="h-9 rounded-lg border border-line-strong px-2.5 text-[12.5px] text-fg hover:bg-sink/30 disabled:opacity-50">
+          Refresh
+        </button>
+      </span>
+    </SettingRow>
   )
 }
 
@@ -124,6 +215,14 @@ export function VoiceSectionView({ settings, persona, status, canEdit = false, s
           <ReadoutRow label="Speech server">
             <Health h={on ? status?.tts : undefined} />
           </ReadoutRow>
+          {on && canEdit && settings?.tts === 'zonos' && <VoicePicker persona={persona} />}
+          {on && status?.tts.panel === true && (
+            <ReadoutRow label="Voice panel" hint="ZONOS3's own panel: pick or tune her voice there.">
+              <a href={VoiceRoutes.voicePanel} target="_blank" rel="noopener noreferrer" className="font-medium text-mira underline-offset-2 hover:underline">
+                Open the ZONOS3 voice panel
+              </a>
+            </ReadoutRow>
+          )}
           <ReadoutRow label="How you talk" hint="Hands-free listening is off; it is not offered yet.">
             {persona.handsFree === true ? 'Push-to-talk (hands-free is saved but not used)' : 'Push-to-talk: hold the mic button, or Space while not typing'}
           </ReadoutRow>

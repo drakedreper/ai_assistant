@@ -93,217 +93,215 @@
   while working, calibrated on the real pace (Phase 1 took about 1.3 h, Phase 2 about 1.8 h); waiting for you is not
   counted. "pct" is the share of a phase's work that is done.
 -->
-<script type="application/json" id="progress-data">
-{
-  "updated": "2026-11-30T12:58:17+01:00",
-  "updateEveryMin": 30,
-  "now": {
-    "phase": 7,
-    "title": "All 7 phases built, reviewed and pushed",
-    "steps": [
-      {
-        "t": "Installed as an app on your PC (30 Nov); all 7 phases built, reviewed and pushed",
-        "s": "done"
-      },
-      {
-        "t": "Turn on Athena and voice in Settings (both are off by default)",
-        "s": "todo"
-      },
-      {
-        "t": "Autostart at logon needs migrate.cmd (the common folder) or the store/ACL fix; it refuses folders other accounts can write",
-        "s": "todo"
-      },
-      {
-        "t": "Money on the real atlas.db once Atlas holds accounts and an IBKR connection",
-        "s": "todo"
-      }
-    ]
-  },
-  "phases": [
-    {
-      "n": 1,
-      "name": "Foundation",
-      "c": "--work",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        1.3,
-        1.3
-      ],
-      "spent": 1.3,
-      "what": "Light theme, app login (password and Windows Hello), API key in Windows Credential Manager, the real-Claude switch, the IBKR connector, a turn cap per message.",
-      "left": [],
-      "you": [
-        "Try a Windows Hello passkey once at the PC (optional)"
-      ]
-    },
-    {
-      "n": 2,
-      "name": "Email, calendar and the Communication tab",
-      "c": "--comms",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        1.8,
-        2.2
-      ],
-      "spent": 2.6,
-      "what": "Gmail and Google Calendar live on your PC; Communication tab; inbox on Life; replies saved as drafts (never sent). Outlook.com later.",
-      "left": [],
-      "you": [
-        "Later, when you want it: the Azure registration for Outlook.com (about 20 min)"
-      ]
-    },
-    {
-      "n": 3,
-      "name": "Money: Atlas sidecar and IBKR",
-      "c": "--money",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        4,
-        6.5
-      ],
-      "what": "Back in (29 Nov): Atlas sidecar started by the app (read only), Money tab and World markets with your real numbers and IBKR positions. Its own track beside waves 1 to 3; contracts in Wave 0b.",
-      "left": [
-        "The run on your REAL atlas.db and the IBKR Flex check wait until Atlas holds accounts and an IBKR connection (the copy checked on 2026-11-30 held none: only categories, rules and one budget)"
-      ],
-      "you": [
-        "Before Wave 3: IBKR Flex query includes Open Positions, auto sync on",
-        "Close Atlas.exe when asked (rebuild after the patch; the app runs Atlas)"
-      ],
-      "spent": 0.4
-    },
-    {
-      "n": "A",
-      "name": "Atlas app: check, fix and refine (side track)",
-      "c": "--money",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        1.5,
-        2.5
-      ],
-      "spent": 1.2,
-      "what": "Atlas fixed, rebuilt and running; repo made private and pushed (2124dd0).",
-      "left": [
-        "Small rough spots later: \"—\" for a file that filled two accounts, the \"Del\" label"
-      ],
-      "you": []
-    },
-    {
-      "n": 4,
-      "name": "Athena in the living room, voice",
-      "c": "--mira",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        4,
-        6
-      ],
-      "what": "Built in parallel with 5 and 6 (waves 0 to 3): voice daemon, content and room export, web avatar with lip sync, speech-to-text and mic.",
-      "left": [
-        "Not verified: hands-free voice and the frame rate at the PC (needs a person at the PC)"
-      ],
-      "you": [
-        "Keep Docker Desktop running (voice and speech-to-text)",
-        "Unity installed for the room export",
-        "Try the voice and the frame rate at the PC"
-      ],
-      "spent": 0.5
-    },
-    {
-      "n": 5,
-      "name": "Independent second brain",
-      "c": "--brain",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        2.5,
-        3.5
-      ],
-      "what": "Built in parallel with 4 and 6: vault core (notes, links, history, search, path jail), real brain tools, proposals, capture, consolidation.",
-      "left": [
-        "Not verified: the Brain with real Claude reading the vault"
-      ],
-      "you": [
-        "Pick the vault folder (default D:\\Mira\\brain)"
-      ],
-      "spent": 0.5
-    },
-    {
-      "n": 6,
-      "name": "One brain, continuous assistant",
-      "c": "--world",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        2.5,
-        3.5
-      ],
-      "what": "Built in parallel with 4 and 5: Reader lane and live tools, jobs, notifications, situation block, briefing wired to the real brain.",
-      "left": [
-        "Not verified: real Claude reading mail through the Reader lane, and background jobs with Claude"
-      ],
-      "you": [
-        "Decide on background jobs under the subscription login (off by default)"
-      ],
-      "spent": 0.5
-    },
-    {
-      "n": 7,
-      "name": "Polish, install, final review",
-      "c": "--life",
-      "status": "done",
-      "pct": 100,
-      "est": [
-        0.7,
-        1
-      ],
-      "what": "Minimal for now (Wave 4): states on the new parts, lazy 3D chunk, honest labels, hold-to-talk. The rest later.",
-      "left": [
-        "Not verified: a real autostart logon"
-      ],
-      "you": [],
-      "spent": 3.5
-    }
-  ],
-  "log": [
-    {
-      "at": "2026-11-30T12:58:17+01:00",
-      "text": "Plan closed out: all 7 phases built, reviewed and pushed; Money on the real atlas.db waits for Atlas data."
-    },
-    {
-      "at": "2026-11-30T01:48:03+01:00",
-      "text": "Merge batch 1 done: 6 branches in, no conflicts, all packages typecheck. Batch 2 running."
-    },
-    {
-      "at": "2026-11-30T01:39:54+01:00",
-      "text": "Wave 1: all 14 agents done (about 175 mutation checks caught). Merge batch 1 running; batch 2 (Atlas sidecar, room export, Brain screens) next."
-    },
-    {
-      "at": "2026-11-30T01:28:03+01:00",
-      "text": "Wave 1: 11 of 14 agents done; merging the first 6 branches now (integrator agent, fresh context)."
-    },
-    {
-      "at": "2026-11-30T01:24:13+01:00",
-      "text": "Wave 1 finished so far: blind:p4v-blind (sonnet), blind:p6r-blind (sonnet), blind:p5-blind (sonnet), blind:p3d-blind (sonnet), build:p6r, build:p5, build:p6j (sonnet), build:p4v, build:p4w (sonnet)."
-    },
-    {
-      "at": "2026-11-30T00:53:49+01:00",
-      "text": "Wave 0b committed (e946895, fixed a hidden 2,403-deep loop in the Claude chooser). Wave 1 launched: 10 builders + 4 blind test writers."
-    },
-    {
-      "at": "2026-11-30T00:37:26+01:00",
-      "text": "Wave 0b (Phase 3 contracts) built and reviewed; small fixes running on a cheaper model (Sonnet)."
-    },
-    {
-      "at": "2026-11-30T00:23:34+01:00",
-      "text": "Atlas.exe rebuilt with the one-time-link patch and restarted for you."
-    }
+<script type="application/json" id="progress-data">{
+ "updated": "2026-11-30T15:23:40+01:00",
+ "updateEveryMin": 30,
+ "now": {
+  "phase": 7,
+  "title": "All 7 phases built, reviewed and pushed",
+  "steps": [
+   {
+    "t": "Installed as an app on your PC (30 Nov); all 7 phases built, reviewed and pushed",
+    "s": "done"
+   },
+   {
+    "t": "Turn on Athena and voice in Settings (both are off by default)",
+    "s": "todo"
+   },
+   {
+    "t": "Autostart at logon needs migrate.cmd (the common folder) or the store/ACL fix; it refuses folders other accounts can write",
+    "s": "todo"
+   },
+   {
+    "t": "Money on the real atlas.db once Atlas holds accounts and an IBKR connection",
+    "s": "todo"
+   }
   ]
-}
-</script>
+ },
+ "phases": [
+  {
+   "n": 1,
+   "name": "Foundation",
+   "c": "--work",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    1.3,
+    1.3
+   ],
+   "spent": 1.3,
+   "what": "Light theme, app login (password and Windows Hello), API key in Windows Credential Manager, the real-Claude switch, the IBKR connector, a turn cap per message.",
+   "left": [],
+   "you": [
+    "Try a Windows Hello passkey once at the PC (optional)"
+   ]
+  },
+  {
+   "n": 2,
+   "name": "Email, calendar and the Communication tab",
+   "c": "--comms",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    1.8,
+    2.2
+   ],
+   "spent": 2.6,
+   "what": "Gmail and Google Calendar live on your PC; Communication tab; inbox on Life; replies saved as drafts (never sent). Outlook.com later.",
+   "left": [],
+   "you": [
+    "Later, when you want it: the Azure registration for Outlook.com (about 20 min)"
+   ]
+  },
+  {
+   "n": 3,
+   "name": "Money: Atlas sidecar and IBKR",
+   "c": "--money",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    4,
+    6.5
+   ],
+   "what": "Back in (29 Nov): Atlas sidecar started by the app (read only), Money tab and World markets with your real numbers and IBKR positions. Its own track beside waves 1 to 3; contracts in Wave 0b.",
+   "left": [
+    "The run on your REAL atlas.db and the IBKR Flex check wait until Atlas holds accounts and an IBKR connection (the copy checked on 2026-11-30 held none: only categories, rules and one budget)"
+   ],
+   "you": [
+    "Before Wave 3: IBKR Flex query includes Open Positions, auto sync on",
+    "Close Atlas.exe when asked (rebuild after the patch; the app runs Atlas)"
+   ],
+   "spent": 0.4
+  },
+  {
+   "n": "A",
+   "name": "Atlas app: check, fix and refine (side track)",
+   "c": "--money",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    1.5,
+    2.5
+   ],
+   "spent": 1.2,
+   "what": "Atlas fixed, rebuilt and running; repo made private and pushed (2124dd0).",
+   "left": [
+    "Small rough spots later: \"—\" for a file that filled two accounts, the \"Del\" label"
+   ],
+   "you": []
+  },
+  {
+   "n": 4,
+   "name": "Athena in the living room, voice",
+   "c": "--mira",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    4,
+    6
+   ],
+   "what": "Built in parallel with 5 and 6 (waves 0 to 3): voice daemon, content and room export, web avatar with lip sync, speech-to-text and mic.",
+   "left": [
+    "Not verified: hands-free voice and the frame rate at the PC (needs a person at the PC)"
+   ],
+   "you": [
+    "Keep Docker Desktop running (voice and speech-to-text)",
+    "Unity installed for the room export",
+    "Try the voice and the frame rate at the PC"
+   ],
+   "spent": 0.5
+  },
+  {
+   "n": 5,
+   "name": "Independent second brain",
+   "c": "--brain",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    2.5,
+    3.5
+   ],
+   "what": "Built in parallel with 4 and 6: vault core (notes, links, history, search, path jail), real brain tools, proposals, capture, consolidation.",
+   "left": [
+    "Not verified: the Brain with real Claude reading the vault"
+   ],
+   "you": [
+    "Pick the vault folder (default D:\\Mira\\brain)"
+   ],
+   "spent": 0.5
+  },
+  {
+   "n": 6,
+   "name": "One brain, continuous assistant",
+   "c": "--world",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    2.5,
+    3.5
+   ],
+   "what": "Built in parallel with 4 and 5: Reader lane and live tools, jobs, notifications, situation block, briefing wired to the real brain.",
+   "left": [
+    "Not verified: real Claude reading mail through the Reader lane, and background jobs with Claude"
+   ],
+   "you": [
+    "Decide on background jobs under the subscription login (off by default)"
+   ],
+   "spent": 0.5
+  },
+  {
+   "n": 7,
+   "name": "Polish, install, final review",
+   "c": "--life",
+   "status": "done",
+   "pct": 100,
+   "est": [
+    0.7,
+    1
+   ],
+   "what": "Minimal for now (Wave 4): states on the new parts, lazy 3D chunk, honest labels, hold-to-talk. The rest later.",
+   "left": [
+    "Not verified: a real autostart logon"
+   ],
+   "you": [],
+   "spent": 3.5
+  }
+ ],
+ "log": [
+  {
+   "at": "2026-11-30T13:23:30+01:00",
+   "text": "Final polish merged, verified (5,020 unit tests) and pushed (5560f1a); daemon restarted on it."
+  },
+  {
+   "at": "2026-11-30T12:58:17+01:00",
+   "text": "Plan closed out: all 7 phases built, reviewed and pushed; Money on the real atlas.db waits for Atlas data."
+  },
+  {
+   "at": "2026-11-30T01:48:03+01:00",
+   "text": "Merge batch 1 done: 6 branches in, no conflicts, all packages typecheck. Batch 2 running."
+  },
+  {
+   "at": "2026-11-30T01:39:54+01:00",
+   "text": "Wave 1: all 14 agents done (about 175 mutation checks caught). Merge batch 1 running; batch 2 (Atlas sidecar, room export, Brain screens) next."
+  },
+  {
+   "at": "2026-11-30T01:28:03+01:00",
+   "text": "Wave 1: 11 of 14 agents done; merging the first 6 branches now (integrator agent, fresh context)."
+  },
+  {
+   "at": "2026-11-30T01:24:13+01:00",
+   "text": "Wave 1 finished so far: blind:p4v-blind (sonnet), blind:p6r-blind (sonnet), blind:p5-blind (sonnet), blind:p3d-blind (sonnet), build:p6r, build:p5, build:p6j (sonnet), build:p4v, build:p4w (sonnet)."
+  },
+  {
+   "at": "2026-11-30T00:53:49+01:00",
+   "text": "Wave 0b committed (e946895, fixed a hidden 2,403-deep loop in the Claude chooser). Wave 1 launched: 10 builders + 4 blind test writers."
+  },
+  {
+   "at": "2026-11-30T00:37:26+01:00",
+   "text": "Wave 0b (Phase 3 contracts) built and reviewed; small fixes running on a cheaper model (Sonnet)."
+  }
+ ]
+}</script>
 
 <script>
 (function () {

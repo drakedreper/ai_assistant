@@ -337,7 +337,7 @@ export function CostTab() {
         <div className="mt-4 space-y-2 rounded-xl border border-line bg-tint/[0.025] p-3 text-[12.5px] leading-relaxed text-muted @3xl:mt-0">
           <h3 className="text-[12px] font-semibold text-fg">Why every number here is an estimate</h3>
           <p>
-            On a subscription Claude Code never reports dollars, and the plan&apos;s limits are not exposed anywhere. Mira multiplies the tokens she sees in hook
+            On a subscription Claude Code never reports dollars, and the plan&apos;s limits are not exposed anywhere. Athena multiplies the tokens she sees in hook
             payloads and session logs by public API list prices. That gives you the <i>API-equivalent</i> cost: what the same work would cost on pay-as-you-go.
           </p>
           <p>

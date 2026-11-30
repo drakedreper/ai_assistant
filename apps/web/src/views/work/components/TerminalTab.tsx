@@ -242,10 +242,10 @@ export function TerminalTab() {
         <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warn" aria-hidden />
         <p>
           <strong className="font-semibold text-fg">Terminals run commands as you</strong>, on this PC, with your normal permissions. &ldquo;Claude&rdquo; here is your own{' '}
-          <code className="font-mono text-fg">claude</code>: you sign in to it yourself and Mira never touches its login. The daemon only relays the bytes: recent output is kept in memory so a reload can
-          reattach, and neither it nor what you type is written to disk or logs by the daemon or shown to Mira. The programs inside the terminal keep their own records, though: your shell writes a
+          <code className="font-mono text-fg">claude</code>: you sign in to it yourself and Athena never touches its login. The daemon only relays the bytes: recent output is kept in memory so a reload can
+          reattach, and neither it nor what you type is written to disk or logs by the daemon or shown to Athena. The programs inside the terminal keep their own records, though: your shell writes a
           history file (for example <code className="font-mono text-fg">~/.bash_history</code>) and Claude Code keeps its own session transcripts, so do not type secrets you would not want there.
-          Mira cannot open or read a terminal.
+          Athena cannot open or read a terminal.
         </p>
       </div>
 

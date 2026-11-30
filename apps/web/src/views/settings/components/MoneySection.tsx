@@ -14,8 +14,8 @@ import { Switch } from './Switch'
 export const STATE: Record<MoneyState, string> = {
   off: 'Off',
   starting: 'Starting Atlas',
-  running: 'Atlas is running for Mira',
-  atlas_open: 'Atlas.exe is open: close it to let Mira read Atlas',
+  running: 'Atlas is running for Athena',
+  atlas_open: 'Atlas.exe is open: close it to let Athena read Atlas',
   failed: 'Atlas could not start',
 }
 
@@ -42,7 +42,7 @@ export function MoneySectionView({ settings, source, now = new Date(), busy = fa
   return (
     <div className="grid gap-3" data-testid="settings-money">
       <SectionHeader icon={Wallet} title="Money" actions={source ? <MoneySourceBadge state={source.state} updatedAt={source.updatedAt} /> : <Badge tone="neutral">Off</Badge>}>
-        Your real balances, budget and positions from Atlas, read on this PC. Mira only reads Atlas: she never writes to it
+        Your real balances, budget and positions from Atlas, read on this PC. Athena only reads Atlas: she never writes to it
         and never moves money.
       </SectionHeader>
 
@@ -54,7 +54,7 @@ export function MoneySectionView({ settings, source, now = new Date(), busy = fa
 
       <Panel title="Atlas" subtitle={reported ? STATE[settings.state] : 'Not reported'} icon={Landmark} area="money">
         <div className="divide-y divide-line">
-          <SettingRow label="Money from Atlas" hint="Start Atlas for Mira and read your numbers, read-only. Off by default; Atlas.exe must be closed first.">
+          <SettingRow label="Money from Atlas" hint="Start Atlas for Athena and read your numbers, read-only. Off by default; Atlas.exe must be closed first.">
             <Switch checked={on} onChange={(next) => onToggle?.(next)} label="Money from Atlas" disabled={!reported || busy || !onToggle} />
           </SettingRow>
           <ReadoutRow label="Atlas">{reported ? STATE[settings.state] : 'Not reported'}</ReadoutRow>
@@ -73,7 +73,7 @@ export function MoneySectionView({ settings, source, now = new Date(), busy = fa
             )}
           </ReadoutRow>
           {onOpen && (
-            <SettingRow label="Atlas's own screens" hint="Opens Atlas in a new tab, only while Mira is running it.">
+            <SettingRow label="Atlas's own screens" hint="Opens Atlas in a new tab, only while Athena is running it.">
               <Button size="sm" variant="outline" disabled={!running || busy} onClick={onOpen}>
                 <ExternalLink className="size-3.5" aria-hidden /> Open Atlas in a new tab
               </Button>

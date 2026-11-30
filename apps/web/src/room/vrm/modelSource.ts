@@ -20,10 +20,15 @@ export function pickVrmUrl(manifest: unknown): string | undefined {
 }
 
 let cached: Promise<string | undefined> | undefined
+/** The settled answer, once there is one: a remounted room starts from it instead of from "unknown". */
+let settled: { url: string | undefined } | undefined
 
 /** Ask the daemon once per page load (the answer is cached, including "none"). `reset` is for tests. */
 export function loadVrmUrl(fetchFn: typeof fetch = fetch, reset = false): Promise<string | undefined> {
-  if (reset) cached = undefined
+  if (reset) {
+    cached = undefined
+    settled = undefined
+  }
   cached ??= (async () => {
     try {
       const res = await fetchFn(VoiceRoutes.contentManifest, { credentials: 'same-origin', headers: { accept: 'application/json' } })
@@ -32,13 +37,16 @@ export function loadVrmUrl(fetchFn: typeof fetch = fetch, reset = false): Promis
     } catch {
       return undefined
     }
-  })()
+  })().then((url) => {
+    settled = { url }
+    return url
+  })
   return cached
 }
 
 /** The VRM url, or undefined while unknown, absent or when `enabled` is false (then no request is made). */
 export function useVrmModelUrl(enabled: boolean): string | undefined {
-  const [url, setUrl] = useState<string | undefined>(undefined)
+  const [url, setUrl] = useState<string | undefined>(() => (enabled ? settled?.url : undefined))
   useEffect(() => {
     if (!enabled) {
       setUrl(undefined)
@@ -53,4 +61,23 @@ export function useVrmModelUrl(enabled: boolean): string | undefined {
     }
   }, [enabled])
   return url
+}
+
+/** True once the daemon has answered whether there is a .vrm (either way); false while that is unknown or the avatar is off. */
+export function useVrmUrlKnown(enabled: boolean): boolean {
+  const [known, setKnown] = useState(() => enabled && settled !== undefined)
+  useEffect(() => {
+    if (!enabled) {
+      setKnown(false)
+      return
+    }
+    let alive = true
+    void loadVrmUrl().then(() => {
+      if (alive) setKnown(true)
+    })
+    return () => {
+      alive = false
+    }
+  }, [enabled])
+  return known
 }

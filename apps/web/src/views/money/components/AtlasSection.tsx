@@ -28,7 +28,7 @@ export function AtlasSectionView({
   return (
     <Panel
       title="Atlas"
-      subtitle="Your own finance app, read by Mira and never written to"
+      subtitle="Your own finance app, read by Athena and never written to"
       icon={Landmark}
       area="money"
       actions={

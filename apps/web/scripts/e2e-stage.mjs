@@ -361,7 +361,7 @@ try {
       const d = new Date(ms)
       return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
     }
-    const chip = () => page.locator('[role="status"]').filter({ hasText: 'Mira' }).first()
+    const chip = () => page.locator('[role="status"]').filter({ hasText: 'Athena' }).first()
     const now = Date.now()
     // quiet hours that contain "now": the behaviour director goes asleep at once (nobody has written to her yet)
     const put = (from, to) => apiFetch('PUT', '/api/settings/persona', { quietHours: { from, to } })
@@ -436,7 +436,7 @@ try {
   // ---------------------------------------------------------------- 4. a chat message becomes a performance
   log('\n-- a reply is performed on the stage')
   await check('a chat message produces perform.speak, audio frames AND face frames on the simulator', async () => {
-    const composer = page.locator('aside[aria-label="Mira\'s room and chat"] textarea').first()
+    const composer = page.locator('aside[aria-label="Athena\'s room and chat"] textarea').first()
     const moodBefore = await page.locator('[data-testid="stage-mood"]').innerText()
     await composer.fill('Hello, what is on my calendar today?')
     await composer.press('Enter')
@@ -652,7 +652,7 @@ try {
     return !JSON.stringify(rest).includes(REMEMBERED)
   }
   await check('"remember that ..." makes her ask first: the card shows the sentence, marked for Guest mode, and nothing is written before you approve', async () => {
-    const composer = page.locator('aside[aria-label="Mira\'s room and chat"] textarea').first()
+    const composer = page.locator('aside[aria-label="Athena\'s room and chat"] textarea').first()
     await composer.fill(`Please remember that ${REMEMBERED}`)
     await composer.press('Enter')
     await rememberCard().first().waitFor({ timeout: 30_000 })
@@ -685,7 +685,7 @@ try {
   await check('an armed "Forget everything" disarms when the list changes underneath it (she writes something new while you hesitate)', async () => {
     await page.locator('[data-action="forget-all"]').click()
     await page.locator('[data-action="forget-all-confirm"]').waitFor({ timeout: 5000 })
-    const composer = page.locator('aside[aria-label="Mira\'s room and chat"] textarea').first()
+    const composer = page.locator('aside[aria-label="Athena\'s room and chat"] textarea').first()
     await composer.fill('Please remember that I like green tea in the afternoon')
     await composer.press('Enter')
     const pending = page.locator('article[aria-label*="Remember something about you"]', { has: page.getByRole('button', { name: 'Approve' }) })
@@ -758,7 +758,7 @@ try {
       await sleep(1500) // let the switch's own refetches settle
       const quiet = fetches
       const revBefore = (await getJson('/api/stage')).rev
-      const composer = page.locator('aside[aria-label="Mira\'s room and chat"] textarea').first()
+      const composer = page.locator('aside[aria-label="Athena\'s room and chat"] textarea').first()
       await composer.fill('Thanks, that is all for now.')
       await composer.press('Enter')
       await until('the panel fetched again after the reply', async () => fetches > quiet, { timeout: 30_000 })

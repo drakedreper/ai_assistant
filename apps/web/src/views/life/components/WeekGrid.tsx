@@ -185,7 +185,7 @@ function EventBlock({
     width: `calc(${100 / p.cols}% - 4px)`,
   }
   const cal = CAL[e.calendar]
-  const label = `${e.title}, ${fmtRange(e)}, ${cal.label}${state === 'proposed' ? ', proposed by Mira, waiting for your approval' : ''}`
+  const label = `${e.title}, ${fmtRange(e)}, ${cal.label}${state === 'proposed' ? ', proposed by Athena, waiting for your approval' : ''}`
 
   if (state === 'proposed') {
     return (
@@ -198,7 +198,7 @@ function EventBlock({
         data-proposed
       >
         <button type="button" onClick={() => onSelect(e.id)} aria-label={label} className="min-h-0 flex-1 cursor-pointer text-left">
-          <span className="block truncate text-[11px] leading-4 font-medium text-brain">Proposed by Mira</span>
+          <span className="block truncate text-[11px] leading-4 font-medium text-brain">Proposed by Athena</span>
           <span className="mt-0.5 line-clamp-2 text-[12px] leading-tight font-semibold text-fg">{e.title}</span>
         </button>
         <div className="mt-1 flex gap-1">

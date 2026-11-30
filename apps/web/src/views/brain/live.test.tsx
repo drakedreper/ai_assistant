@@ -136,7 +136,7 @@ describe('history', () => {
   it('names who made each commit, including edits made outside the app', () => {
     const html = renderToStaticMarkup(<NoteHistoryView {...base} commits={commits} />)
     expect(html).toContain('Edited outside the app')
-    expect(html).toContain('Mira (approved)')
+    expect(html).toContain('Athena (approved)')
   })
   it('asks before undoing, and explains it adds a commit instead of erasing history', () => {
     const html = renderToStaticMarkup(<NoteHistoryView {...base} commits={commits} confirm="abcdef2" />)

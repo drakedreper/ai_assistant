@@ -70,7 +70,7 @@ const ok = (schema: { safeParse(v: unknown): { success: boolean } }, v: unknown)
 
 /** design.contract_first item 1: the route names Wave 0 reserves, per group, and the schemas each group exports. */
 const RESERVED = {
-  voice: ['content', 'contentFile', 'contentManifest', 'voice', 'voiceTicket', 'voiceSettings', 'voiceWs'],
+  voice: ['content', 'contentFile', 'contentManifest', 'voice', 'voiceTicket', 'voiceSettings', 'voiceWs', 'voicePanel', 'voiceSpeakers'],
   brain: ['brainSettings', 'brainNote', 'brainSearch', 'brainHistory', 'brainDiff', 'brainRevert', 'brainCapture', 'brainReindex', 'brainJobRun', 'brainQuarantine'],
   jobs: ['jobsSettings', 'jobRun', 'notificationsSettings', 'notificationAck'],
 } as const

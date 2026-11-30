@@ -30,7 +30,14 @@ export type VoiceServiceHealth = z.infer<typeof VoiceServiceHealth>
 export const VoiceStatus = z.object({
   enabled: z.boolean(),
   state: VoiceState,
-  tts: VoiceServiceHealth.extend({ provider: TtsProviderId }),
+  tts: VoiceServiceHealth.extend({
+    provider: TtsProviderId,
+    /**
+     * True when ZONOS3's own voice panel can be opened through VoiceRoutes.voicePanel (ZONOS3 is the voice and an address
+     * is set). Never the address itself: no voice status carries a model server's URL or port.
+     */
+    panel: z.boolean().optional(),
+  }),
   stt: VoiceServiceHealth.extend({ provider: SttProviderId }),
   /** Hands-free listening (voice activity detection) is on. Off by default: push-to-talk is the default. */
   handsFree: z.boolean().optional(),

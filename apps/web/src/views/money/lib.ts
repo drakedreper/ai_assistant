@@ -134,30 +134,30 @@ export function bannerModel(
       badge: 'Live (Atlas)',
       tone: 'ok',
       title: 'Live (Atlas)',
-      body: 'Your numbers, read from Atlas on this PC. Mira only reads: she never writes to Atlas and never moves money.',
+      body: 'Your numbers, read from Atlas on this PC. Athena only reads: she never writes to Atlas and never moves money.',
       actions: ['open', 'handback'],
     }
   }
   if (source?.state === 'stale') {
-    const why = atlas === 'atlas_open' ? 'Atlas.exe is open, so Mira cannot read Atlas now.' : atlas === 'running' ? 'The last refresh failed.' : 'Atlas is handed back or stopped.'
+    const why = atlas === 'atlas_open' ? 'Atlas.exe is open, so Athena cannot read Atlas now.' : atlas === 'running' ? 'The last refresh failed.' : 'Atlas is handed back or stopped.'
     return {
       badge: 'Stale',
       tone: 'warn',
-      title: 'Stale: showing the last numbers Mira read',
+      title: 'Stale: showing the last numbers Athena read',
       body: `${why}${problem ? ` ${problem}` : ''} These are the last good numbers, not today's.`,
       actions: atlas === 'running' ? ['open', 'handback'] : ['start'],
     }
   }
   // Sample numbers, with the Atlas side reported.
   if (atlas === 'starting') {
-    return { badge: 'Sample', tone: 'neutral', title: 'Starting Atlas', body: 'Mira is starting Atlas for you. The sample numbers stay until it answers.', actions: ['off'] }
+    return { badge: 'Sample', tone: 'neutral', title: 'Starting Atlas', body: 'Athena is starting Atlas for you. The sample numbers stay until it answers.', actions: ['off'] }
   }
   if (atlas === 'atlas_open') {
     return {
       badge: 'Sample',
       tone: 'warn',
       title: 'Atlas.exe is open',
-      body: 'Only one Atlas can run at a time. Close Atlas.exe, then press Start so Mira can read it. Until then this screen shows sample numbers.',
+      body: 'Only one Atlas can run at a time. Close Atlas.exe, then press Start so Athena can read it. Until then this screen shows sample numbers.',
       actions: ['start', 'off'],
     }
   }
@@ -186,7 +186,7 @@ export function bannerModel(
     badge: 'Sample',
     tone: 'warn',
     title: enabled ? 'Sample data' : 'Sample data. Money from Atlas is off.',
-    body: 'Press Start to let Mira run Atlas and read your real numbers, read-only. Atlas.exe must be closed first.',
+    body: 'Press Start to let Athena run Atlas and read your real numbers, read-only. Atlas.exe must be closed first.',
     actions: ['start'],
   }
 }

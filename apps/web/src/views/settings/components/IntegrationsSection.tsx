@@ -33,7 +33,7 @@ const WHY: Record<string, string> = {
   'int-cal': 'Needs the Google OAuth desktop flow (loopback redirect with PKCE). Read-only scope first; creating events stays an approval.',
   'int-mail': 'Needs the Google OAuth desktop flow. Read and compose-drafts scopes only; sending stays an approval.',
   'int-contacts': 'Needs the Google OAuth desktop flow with a contacts read scope.',
-  'int-atlas': 'Mira will start Atlas on this PC and read it, never write to it (Settings, Money; not built yet). No money movement is possible in v0.x.',
+  'int-atlas': 'Athena will start Atlas on this PC and read it, never write to it (Settings, Money; not built yet). No money movement is possible in v0.x.',
   'int-sb': 'Federation reads your Secondbrain workspace read-only and mirrors notes under secondbrain/. Not built yet.',
   'int-news': 'Feeds are fetched by the daemon and ranked on this PC. The daemon is not built yet.',
   'int-weather': 'The daemon will fetch a forecast for your city. Not built yet.',

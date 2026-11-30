@@ -42,7 +42,7 @@ export function TodayView() {
           <div className="relative flex flex-wrap items-start gap-3">
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[11px] tracking-widest text-faint uppercase">
-                <span>Mira's briefing</span>·<span>prepared {timeAgo(briefing.generatedAt, now)}</span>
+                <span>Athena's briefing</span>·<span>prepared {timeAgo(briefing.generatedAt, now)}</span>
               </div>
               <h1 className="mt-1 text-2xl font-semibold tracking-tight text-fg">{greeting(now)}.</h1>
               <p className="mt-1 max-w-[62ch] text-[14px] leading-relaxed text-muted">{briefing.summary}</p>

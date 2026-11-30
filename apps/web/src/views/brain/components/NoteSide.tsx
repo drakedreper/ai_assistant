@@ -68,9 +68,9 @@ function useTouches(note: Note, proposals: Proposal[], memory: MemoryEntry[]): T
     list.push(...fromJobs)
     for (const p of proposals) {
       if (p.targetPath !== note.path) continue
-      if (p.status === 'pending') list.push({ at: p.createdAt, icon: <GitPullRequest className="size-3" aria-hidden />, actor: 'Mira', text: 'proposed a change, waiting for you', tone: 'mira' })
+      if (p.status === 'pending') list.push({ at: p.createdAt, icon: <GitPullRequest className="size-3" aria-hidden />, actor: 'Athena', text: 'proposed a change, waiting for you', tone: 'mira' })
       else {
-        list.push({ at: p.createdAt, icon: <GitPullRequest className="size-3" aria-hidden />, actor: 'Mira', text: 'proposed a change', tone: 'mira' })
+        list.push({ at: p.createdAt, icon: <GitPullRequest className="size-3" aria-hidden />, actor: 'Athena', text: 'proposed a change', tone: 'mira' })
         list.push({
           at: p.decidedAt ?? (decisions[p.id] ? new Date(decisions[p.id]?.at ?? 0).toISOString() : p.createdAt),
           icon: <User className="size-3" aria-hidden />,

@@ -60,6 +60,17 @@ export interface RoomHotspot {
   size: V3
 }
 
+export interface FloorBox {
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+}
+/** The open floor the camera may be over, minus the boxes (wardrobes, open doors) it must never be inside. */
+export interface CameraLimits extends FloorBox {
+  blocked?: FloorBox[]
+}
+
 export interface RoomLayout {
   /** Added to every GLB coordinate (the room group's position). */
   offset: V3
@@ -69,14 +80,15 @@ export interface RoomLayout {
   view?: { az: number; el: number }
   /** Vertical field of view of the camera in this room (degrees), when the room wants another than the diorama's. */
   fov?: number
-  /** The box the camera must stay in (scene frame, x and z), so it never ends up inside a wall. */
-  limits?: { minX: number; maxX: number; minZ: number; maxZ: number }
+  /** The box the camera must stay in (scene frame, x and z), so it never ends up inside a wall, and the furniture inside it it must not enter. */
+  limits?: CameraLimits
   hotspots: RoomHotspot[]
   lights: V3[]
   /** Half the room's longer side, within bounds: how far the shadow camera must see. */
   shadowExtent: number
 }
 
+const moveBox = (b: FloorBox, o: V3): FloorBox => ({ minX: b.minX + o[0], maxX: b.maxX + o[0], minZ: b.minZ + o[2], maxZ: b.maxZ + o[2] })
 const finite = (v: readonly number[]): boolean => v.every((n) => Number.isFinite(n))
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 export const DEFAULT_HOTSPOT_SIZE: V3 = [0.8, 0.8, 0.8]
@@ -124,7 +136,10 @@ export function buildLayout(bounds: Bounds, found: Found, rug: { x: number; z: n
     target,
     ...(view ? { view } : {}),
     ...(measured
-      ? { fov: LIVING_ROOM.camera.fov, limits: { minX: i.minX + offset[0], maxX: i.maxX + offset[0], minZ: i.minZ + offset[2], maxZ: i.maxZ + offset[2] } }
+      ? {
+          fov: LIVING_ROOM.camera.fov,
+          limits: { ...moveBox(i, offset), blocked: LIVING_ROOM.blocked.map((b) => moveBox(b, offset)) },
+        }
       : {}),
     hotspots,
     lights: found.lights.filter((l) => finite(l)).slice(0, MAX_LIGHTS).map((l) => add(l, offset)),
@@ -152,6 +167,87 @@ export function roomNeeds(mode: RoomMode, aspect: number): { needH: number; need
 /** The real room's vertical field of view: the measured one, narrower on a wide panel so the dark wall edges at the sides stay out of the picture. */
 export function roomFov(base: number, mode: RoomMode, aspect: number): number {
   return mode !== 'mini' && aspect > 1.45 ? base * 0.9 : base
+}
+
+/** How far (metres) the camera keeps from every wall and blocked box: the near plane must never touch a surface. */
+export const CAMERA_MARGIN = 0.35
+
+/** True when a floor point (x, z) is usable for the camera: inside the open floor less the margin, outside every blocked box plus the margin. */
+export function cameraPointOk(x: number, z: number, limits: CameraLimits, margin = CAMERA_MARGIN): boolean {
+  if (x < limits.minX + margin || x > limits.maxX - margin || z < limits.minZ + margin || z > limits.maxZ - margin) return false
+  return !(limits.blocked ?? []).some((b) => x > b.minX - margin && x < b.maxX + margin && z > b.minZ - margin && z < b.maxZ + margin)
+}
+
+/**
+ * Keep the camera in the room: walk from the target towards the wanted position and stop at the last usable point, so the
+ * camera keeps its viewing direction and only comes closer (it is never pushed sideways into a wall or a wardrobe, which is
+ * what clamping x and z did). y moves with it along the same line. Without limits the position is returned as is.
+ */
+export function fitToLimits(target: V3, p: V3, limits: RoomLayout['limits'], margin = CAMERA_MARGIN): V3 {
+  if (!limits || cameraPointOk(p[0], p[2], limits, margin)) return p
+  const STEPS = 96
+  let best = 0
+  for (let k = 1; k <= STEPS; k++) {
+    const t = k / STEPS
+    if (!cameraPointOk(target[0] + (p[0] - target[0]) * t, target[2] + (p[2] - target[2]) * t, limits, margin)) break
+    best = t
+  }
+  // never closer than a metre: a target outside the usable floor (a bad layout) must not put the camera on her face
+  const len = Math.hypot(p[0] - target[0], p[1] - target[1], p[2] - target[2])
+  const t = Math.max(best, len > 0 ? Math.min(1, 1 / len) : 1)
+  return [target[0] + (p[0] - target[0]) * t, target[1] + (p[1] - target[1]) * t, target[2] + (p[2] - target[2]) * t]
+}
+
+/**
+ * Zoom in the room: 0 is a face close-up (head and shoulders, like a video call), 1 the whole figure in the room. The
+ * default is the close-up; the mouse wheel moves between the two.
+ */
+export const DEFAULT_ROOM_ZOOM = 0
+/** Half extents of the close-up: her head and shoulders. */
+export const CLOSEUP_NEED = { needH: 0.42, needW: 0.4 } as const
+/** The close-up looks from about eye height (the full view looks down a little). */
+export const CLOSEUP_EL = 0.04
+/** How much one wheel notch (deltaY 100) moves the zoom. */
+export const WHEEL_STEP = 0.12
+
+/** The zoom after a wheel event: down (positive deltaY) zooms out, up zooms in; lines and pages count as 33 and 400 pixels. */
+export function zoomAfterWheel(zoom: number, deltaY: number, deltaMode = 0): number {
+  const px = deltaY * (deltaMode === 1 ? 33 : deltaMode === 2 ? 400 : 1)
+  if (!Number.isFinite(px)) return zoom
+  return Math.min(1, Math.max(0, zoom + (px / 100) * WHEEL_STEP))
+}
+
+/**
+ * The framing at a zoom: half extents (geometric blend, so each wheel notch feels the same), the target (her head at 0, the
+ * room's target at 1) and the elevation. `head` undefined (no model yet) uses the room target raised to head height.
+ */
+export function zoomFraming(
+  zoom: number,
+  wide: { needH: number; needW: number; target: V3; el: number },
+  head: V3 | undefined,
+): { needH: number; needW: number; target: V3; el: number } {
+  const z = Math.min(1, Math.max(0, Number.isFinite(zoom) ? zoom : DEFAULT_ROOM_ZOOM))
+  const t = z * z * (3 - 2 * z) // eased at both ends
+  const face: V3 = head ?? [wide.target[0], 1.45, wide.target[2]]
+  const geo = (a: number, b: number) => a * Math.pow(b / a, t)
+  const lerp = (a: number, b: number) => a + (b - a) * t
+  return {
+    needH: geo(CLOSEUP_NEED.needH, wide.needH),
+    needW: geo(CLOSEUP_NEED.needW, wide.needW),
+    target: [lerp(face[0], wide.target[0]), lerp(face[1], wide.target[1]), lerp(face[2], wide.target[2])],
+    el: lerp(CLOSEUP_EL, wide.el),
+  }
+}
+
+/** The widest field of view the room camera may open to when it has to come closer than the framing wants. */
+export const MAX_ROOM_FOV = 72
+
+/** The vertical field of view (degrees) that fits a needH x needW half-extent box at distance d: the base one, wider when d is short. */
+export function fovForDistance(baseFov: number, needH: number, needW: number, aspect: number, d: number): number {
+  if (!(d > 0)) return baseFov
+  const a = Math.max(0.05, Number.isFinite(aspect) ? aspect : 1)
+  const want = (2 * Math.atan(Math.max(needH, needW / a) / d) * 180) / Math.PI
+  return Math.min(MAX_ROOM_FOV, Math.max(baseFov, want))
 }
 
 /** Keep a camera position inside the room's floor box (x and z; y untouched). Without limits the position is returned as is. */

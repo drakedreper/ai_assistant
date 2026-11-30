@@ -25,7 +25,7 @@ export function TriageBadge({ triage, draft, className }: { triage: MailThread['
 export function DraftBadge({ draft }: { draft: DraftState }) {
   if (draft === 'pending') {
     return (
-      <Badge tone="mira" title="Mira drafted a reply that waits for your approval">
+      <Badge tone="mira" title="Athena drafted a reply that waits for your approval">
         <Sparkles className="size-3" aria-hidden /> Draft ready
       </Badge>
     )

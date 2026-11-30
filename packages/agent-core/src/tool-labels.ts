@@ -62,6 +62,8 @@ function labels(tool: string, input: unknown): Labels {
       return s(input, 'title') ? [`adding a card: ${s(input, 'title')}`, `added a card: ${s(input, 'title')}`] : ['adding a card', 'added a card']
     case 'news_briefing':
       return ['checking the news', 'checked the news']
+    case 'world_today':
+      return ['checking the weather and markets', 'checked the weather and markets']
     default:
       return [`using ${truncate(tool, 40)}`, `used ${truncate(tool, 40)}`]
   }
@@ -87,6 +89,7 @@ const CLOUD: Record<string, string> = {
   finance_holdings: 'Investment positions: symbol, name, quantity, value and gain against cost (no account numbers)',
   worklog_status: 'Session titles and statuses',
   news_briefing: 'Headlines and short summaries',
+  world_today: 'The weather and the market tiles (symbol, price, change; never quantities or values)',
 }
 
 /** What a tool's result sends to the model, for the audit log. Undefined for tools that return nothing sensitive. */

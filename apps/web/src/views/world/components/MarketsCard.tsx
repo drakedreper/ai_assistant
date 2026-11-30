@@ -13,7 +13,7 @@ export function MarketsCard() {
   const summary = markets.map((m) => `${m.label} ${fmtPrice(m.price)}, ${fmtChange(m.changePct)}`).join('; ')
 
   return (
-    <Panel title="Markets" subtitle={fromAtlas ? 'Your positions from Atlas, end of day prices. Mira only reads, she never trades.' : 'Sample quotes, last 7 sessions. Mira only reads, she never trades.'} icon={LineChart} area="world" actions={<SourceBadge src={src} />}>
+    <Panel title="Markets" subtitle={fromAtlas ? 'Your positions from Atlas, end of day prices. Athena only reads, she never trades.' : 'Sample quotes, last 7 sessions. Athena only reads, she never trades.'} icon={LineChart} area="world" actions={<SourceBadge src={src} />}>
       <ul className="grid grid-cols-2 gap-2 @2xl/world:grid-cols-3 @4xl/world:grid-cols-5" aria-label={`Markets: ${summary}`}>
         {markets.map((m) => {
           const up = isUp(m)

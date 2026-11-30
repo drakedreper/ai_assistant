@@ -41,7 +41,7 @@ export function AgendaCard() {
       }
     >
       {events.length === 0 ? (
-        <EmptyState title="A clear day." hint="Mira kept it that way on purpose." />
+        <EmptyState title="A clear day." hint="Athena kept it that way on purpose." />
       ) : (
         <ol className="relative flex flex-col gap-1">
           {events.map((e) => {

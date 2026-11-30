@@ -23,7 +23,7 @@ function Guards() {
         <SettingRow
           className="py-0"
           label={guest ? 'On: private content is blurred' : 'Off'}
-          hint="Blurs email snippets, finance amounts and intimate memories on screen. Chat and notes stay readable. Nothing is hidden from Mira."
+          hint="Blurs email snippets, finance amounts and intimate memories on screen. Chat and notes stay readable. Nothing is hidden from Athena."
         >
           <Switch checked={guest} onChange={(v) => void api.setGuestMode(v)} label="Guest mode" />
         </SettingRow>
@@ -74,7 +74,7 @@ function Terminals() {
       <SettingRow
         className="py-0"
         label={on ? `On: terminals can be opened${running > 0 ? ` (${running} running)` : ''}` : 'Off: nothing can open a terminal'}
-        hint="A terminal runs commands as you, on this PC, with your normal permissions: it can read, change and delete anything you can. The daemon only relays the bytes. They stay in memory so a reload can reattach, and are never written to disk, logged or shown to Mira. Mira (the chat assistant) has no tool that can open or read a terminal. Claude Code in a terminal is your own claude, which you sign in to yourself. Turning this off ends every running terminal."
+        hint="A terminal runs commands as you, on this PC, with your normal permissions: it can read, change and delete anything you can. The daemon only relays the bytes. They stay in memory so a reload can reattach, and are never written to disk, logged or shown to Athena. Athena (the chat assistant) has no tool that can open or read a terminal. Claude Code in a terminal is your own claude, which you sign in to yourself. Turning this off ends every running terminal."
       >
         <Switch checked={on} onChange={change} label="Embedded terminals" disabled={busy} />
       </SettingRow>

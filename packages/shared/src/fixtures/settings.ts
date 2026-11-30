@@ -5,7 +5,7 @@ import { ago, journalPath } from './time'
 export function buildSettings(now: Date): SettingsSnapshot {
   return {
     persona: {
-      name: 'Mira',
+      name: 'Athena',
       tagline: 'Your secretary, your sounding board, your biggest fan.',
       vibe: { warmth: 80, playfulness: 70, directness: 65, proactivity: 55 },
       boundaries: [

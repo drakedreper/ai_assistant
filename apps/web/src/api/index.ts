@@ -93,9 +93,9 @@ function pushNotice(n: DaemonNotice): void {
 // ------------------------------------------------------------------------------------------------ selection
 
 const FALLBACK_SIGN_IN =
-  'A Mira daemon is running here, but this browser is not signed in, so you are looking at the mockup (sample data). Open the sign-in link the daemon printed when it started, or restart the daemon for a new one.'
+  'A Athena daemon is running here, but this browser is not signed in, so you are looking at the mockup (sample data). Open the sign-in link the daemon printed when it started, or restart the daemon for a new one.'
 const FALLBACK_REFUSED =
-  'A Mira daemon answered but refused this address, so you are looking at the mockup (sample data). Open it exactly as printed (http://127.0.0.1:PORT), or through the Vite dev server.'
+  'A Athena daemon answered but refused this address, so you are looking at the mockup (sample data). Open it exactly as printed (http://127.0.0.1:PORT), or through the Vite dev server.'
 const FALLBACK_UNREACHABLE = 'Could not reach the daemon at this address, so you are looking at the mockup (sample data).'
 
 let backend: ApiClient | undefined

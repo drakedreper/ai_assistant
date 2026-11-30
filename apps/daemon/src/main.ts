@@ -43,6 +43,8 @@ async function main(): Promise<void> {
   // The finance tools read the money feature's live Atlas finance while Money is on (phase 3), else the samples: ONE binding
   // per tool name.
   const tools = createMockToolBindings({
+    // worklog_status and world_today read the live dashboard (sessions, weather, markets), not the samples.
+    live: () => daemonRef?.ctx.snapshots.build(),
     finance: () => {
       const money = daemonRef?.features.money
       return money?.enabled() ? money.finance() : undefined

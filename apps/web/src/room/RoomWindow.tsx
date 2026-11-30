@@ -65,7 +65,7 @@ export function RoomWindow({ mode }: { mode: RoomMode }) {
             gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
             camera={{ fov: 30, near: 0.1, far: 60, position: [6, 4, 8] }}
             role="img"
-            aria-label="Mira's room: a small 3D study with her desk, bookshelf, calendar and bed. Use the shortcut buttons to open each area."
+            aria-label="Athena's room: a small 3D study with her desk, bookshelf, calendar and bed. Use the shortcut buttons to open each area."
             style={{ position: 'absolute', inset: 0, touchAction: 'pan-y' }}
             onCreated={({ gl }) => {
               gl.setClearColor(0x000000, 0)

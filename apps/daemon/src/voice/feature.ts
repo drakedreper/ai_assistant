@@ -1,4 +1,4 @@
-import { VoiceRoutes, VoiceSettingsPatch, type Persona, type VoiceServiceHealth, type VoiceSettings, type VoiceState, type VoiceStatus } from '@ai-assistant/shared'
+import { VoiceRoutes, VoiceSettingsPatch, type Persona, type VoiceServiceHealth, type VoiceSettings, type VoiceState, type VoiceStatus, type VoiceSpeakersResponse } from '@ai-assistant/shared'
 import type { DaemonFeature, FeatureDeps, FeatureSocket } from '../features'
 import { loopbackUrl } from '../net/loopback'
 import type { StageHub } from '../stage/hub'
@@ -29,6 +29,17 @@ import { ZonosTtsProvider } from './zonos'
  */
 
 export const VOICE_KV = { settings: 'settings.voice' } as const
+
+/** The ZONOS3 voice panel for a server address: its origin's home page. Undefined for anything that is not plain http(s). */
+export function zonosPanelUrl(ttsUrl: string): string | undefined {
+  try {
+    const u = new URL(ttsUrl)
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return undefined
+    return `${u.origin}/`
+  } catch {
+    return undefined
+  }
+}
 
 /** What tests (and later the real engines) may set. Everything is optional; nothing happens unless the feature is on. */
 export interface VoiceFeatureOptions {
@@ -145,6 +156,9 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
   const activeStt = (): SttProvider | undefined => (stt && enabled() && settings().stt === 'whisper' ? stt : undefined)
   const onUtterance = opts.onUtterance ?? (stt ? createUtteranceHandler({ stt: activeStt, deliver: () => chat, log }) : undefined)
 
+  /** ZONOS3's voice panel (its home page) while it is the voice: only ever the configured loopback address (VOICE_TTS_URL). */
+  const panelUrl = (): string | undefined => (enabled() && settings().tts === 'zonos' && zonos && config.ttsUrl ? zonosPanelUrl(config.ttsUrl) : undefined)
+
   const closeAll = (code: number, reason: string): void => {
     for (const o of [...open]) o.session.close(code, reason)
   }
@@ -154,7 +168,9 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
     const s = settings()
     const ttsHealth = !on || s.tts === 'off' ? { state: 'off' as const } : zonos ? zonos.cachedHealth() : { state: 'off' as const, detail: 'No speech server is configured (VOICE_TTS_URL).' }
     const sttNow = !on || s.stt === 'off' ? { state: 'off' as const } : stt ? sttHealth : { state: 'off' as const, detail: 'No speech-to-text server is configured (VOICE_STT_URL).' }
-    return { enabled: on, state: on ? voiceState : 'off', tts: { provider: s.tts, ...ttsHealth }, stt: { provider: s.stt, ...sttNow } }
+    // only whether the panel exists: the address stays in the redirect of VoiceRoutes.voicePanel
+    const panel = panelUrl() !== undefined
+    return { enabled: on, state: on ? voiceState : 'off', tts: { provider: s.tts, ...ttsHealth, ...(panel ? { panel } : {}) }, stt: { provider: s.stt, ...sttNow } }
   }
 
   const setState = (s: VoiceState): void => {
@@ -255,6 +271,29 @@ export function createVoiceFeature(deps: FeatureDeps, opts: VoiceFeatureOptions 
         // speech-to-text is probed only here (Settings asks): never in the background, never DELETE /api/ps (the spike)
         if (settings().stt === 'whisper') await probeStt()
         return c.json(status())
+      })
+      // Settings, Voice: the voices to choose her ZONOS3 voice from (ids and names only, never the server's address).
+      whenOn.get(VoiceRoutes.voiceSpeakers, async (c) => {
+        if (!zonos || settings().tts !== 'zonos') return c.json({ error: 'not_found', message: 'ZONOS3 is not her voice' }, 404)
+        try {
+          const list = await zonos.listSpeakers()
+          const current = await zonos.currentSpeaker()
+          const body: VoiceSpeakersResponse = {
+            speakers: list.slice(0, 500).map((s) => ({ id: s.id, ...(s.label ? { label: s.label } : {}) })),
+            ...(current ? { current: current.id } : {}),
+          }
+          return c.json(body)
+        } catch {
+          return c.json({ error: 'unavailable', message: 'The speech server did not list its voices' }, 502)
+        }
+      })
+      // Settings, Voice: "Open the ZONOS3 voice panel". A fixed target (the configured server's home page), never one taken
+      // from the request, so it cannot be turned into an open redirect.
+      whenOn.get(VoiceRoutes.voicePanel, (c) => {
+        const url = panelUrl()
+        if (!url) return c.json({ error: 'not_found', message: 'No ZONOS3 voice panel is configured' }, 404)
+        c.header('cache-control', 'no-store')
+        return c.redirect(url, 302)
       })
       whenOn.post(VoiceRoutes.voiceTicket, (c) => {
         if (!security.isOwnOrigin(c.req.header('origin')) && !deps.config.terminals.allowDevOrigins) return c.json({ error: 'forbidden', message: 'Voice opens only from the daemon page itself' }, 403)

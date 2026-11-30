@@ -17,6 +17,10 @@ export const VoiceRoutes = {
   voice: '/api/voice',
   /** POST: a single-use, short-lived VoiceTicketResponse for /ws/voice. */
   voiceTicket: '/api/voice/ticket',
+  /** GET: VoiceSpeakersResponse, the voices on the ZONOS3 server (ids and names only) and the one she uses. */
+  voiceSpeakers: '/api/voice/speakers',
+  /** GET (a page navigation): redirects to ZONOS3's own voice panel, the configured server's home page. 404 when none. */
+  voicePanel: '/api/voice/panel',
   /** PUT a VoiceSettingsPatch. */
   voiceSettings: '/api/settings/voice',
   /** WebSocket: the browser's voice door. First text frame {type:'auth', ticket}; mic audio as binary frames (VOICE_MIC_FORMAT). */
@@ -97,6 +101,12 @@ export const VoiceSettingsPatch = z
 export type VoiceSettingsPatch = z.infer<typeof VoiceSettingsPatch>
 
 /** POST /api/voice/ticket. */
+/** GET /api/voice/speakers. `current` is the id her setting resolves to (absent when none does). */
+export const VoiceSpeaker = z.object({ id: z.string().min(1).max(200), label: z.string().max(200).optional() })
+export type VoiceSpeaker = z.infer<typeof VoiceSpeaker>
+export const VoiceSpeakersResponse = z.object({ speakers: z.array(VoiceSpeaker).max(500), current: z.string().max(200).optional() })
+export type VoiceSpeakersResponse = z.infer<typeof VoiceSpeakersResponse>
+
 export const VoiceTicketResponse = z.object({ ticket: z.string().min(16).max(256), expiresInSec: z.number().int().positive().max(300) })
 export type VoiceTicketResponse = z.infer<typeof VoiceTicketResponse>
 

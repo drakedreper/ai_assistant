@@ -82,7 +82,7 @@ export function BrainView() {
       <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="mr-auto min-w-0">
           <h1 className="text-[17px] leading-tight font-semibold text-fg">Second brain</h1>
-          <p className="text-[12px] text-faint">Your long-term thinking as plain markdown. Mira reads it all and is its only writer.</p>
+          <p className="text-[12px] text-faint">Your long-term thinking as plain markdown. Athena reads it all and is its only writer.</p>
         </div>
         <div className="relative w-full @2xl:w-[300px]">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-faint" aria-hidden />

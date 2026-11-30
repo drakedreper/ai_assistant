@@ -19,7 +19,7 @@ export function SignalsCard() {
   if (!signals || signals.length === 0) return null
 
   return (
-    <Panel title="Signals" subtitle="Themes Mira noticed across stories" icon={Activity} area="world">
+    <Panel title="Signals" subtitle="Themes Athena noticed across stories" icon={Activity} area="world">
       <ul className="flex flex-col gap-2.5">
         {signals.map((g) => {
           const S = STRENGTH[g.strength]

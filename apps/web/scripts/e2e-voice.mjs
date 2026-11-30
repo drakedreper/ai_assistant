@@ -363,7 +363,7 @@ try {
   page.on('pageerror', (e) => errors.push(`PAGEERROR ${String(e.message).slice(0, 260)}`))
 
   const nav = (label) => page.locator(`nav[aria-label="Main"] button[aria-label="${label}"]`).click()
-  const chatText = () => page.locator('aside[aria-label="Mira\'s room and chat"]').innerText()
+  const chatText = () => page.locator('aside[aria-label="Athena\'s room and chat"]').innerText()
   const cookie = async () => {
     const c = (await context.cookies()).find((x) => x.name.startsWith('aia_sid_'))
     if (!c) throw new Error('no session cookie')
@@ -458,7 +458,7 @@ try {
   log('\n-- push-to-talk through the browser (fake mic WAV)')
   await nav('Today')
   // ASSUMPTION: the mic control is a button whose accessible name says mic, microphone, talk or push-to-talk (RoomHud / Composer).
-  const mic = () => page.locator('aside[aria-label="Mira\'s room and chat"], main').getByRole('button', { name: /push.?to.?talk|hold to talk|microphone|\bmic\b|talk to/i }).first()
+  const mic = () => page.locator('aside[aria-label="Athena\'s room and chat"], main').getByRole('button', { name: /push.?to.?talk|hold to talk|microphone|\bmic\b|talk to/i }).first()
   const hold = async (ms) => {
     const b = await mic().boundingBox()
     if (!b) throw new Error('the mic control has no box')

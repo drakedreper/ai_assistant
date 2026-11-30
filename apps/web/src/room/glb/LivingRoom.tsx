@@ -55,6 +55,39 @@ function inspect(scene: THREE.Object3D): { layout: RoomLayout | undefined; found
   return { layout, found }
 }
 
+/**
+ * The loaded room, kept for the whole page: the room view is remounted when the layout changes (quarter, full, mini), and
+ * parsing the GLB again each time showed the procedural diorama for seconds in between. One entry per url; a file that
+ * fails or is not a believable room is forgotten (and disposed), so the next mount tries again.
+ */
+const roomCache = new Map<string, Promise<{ scene: THREE.Group; layout: RoomLayout } | undefined>>()
+function loadRoomCached(url: string): Promise<{ scene: THREE.Group; layout: RoomLayout } | undefined> {
+  let p = roomCache.get(url)
+  if (!p) {
+    p = new GLTFLoader().loadAsync(url).then((gltf) => {
+      const scene = gltf.scene
+      const { layout } = inspect(scene)
+      if (!layout) {
+        disposeScene(scene)
+        roomCache.delete(url)
+        return undefined
+      }
+      scene.traverse((o) => {
+        const m = o as THREE.Mesh
+        // ceilings would put the whole interior in the sun's shadow: they receive but do not cast
+        if (m.isMesh) {
+          m.castShadow = !/ceiling/i.test(m.name)
+          m.receiveShadow = true
+        }
+      })
+      return { scene, layout }
+    })
+    roomCache.set(url, p)
+    p.catch(() => roomCache.delete(url))
+  }
+  return p
+}
+
 export interface LivingRoomProps {
   url: string
   /** The room is loaded and believable: where it sits, the hotspots, the camera direction. */
@@ -67,36 +100,19 @@ export default function LivingRoom({ url, onReady, onFail }: LivingRoomProps) {
 
   useEffect(() => {
     let alive = true
-    let scene: THREE.Group | undefined
-    new GLTFLoader().load(
-      url,
-      (gltf) => {
-        scene = gltf.scene
-        if (!alive) return disposeScene(scene)
-        const { layout } = inspect(scene)
-        if (!layout) {
-          disposeScene(scene)
-          return onFail()
-        }
-        scene.traverse((o) => {
-          const m = o as THREE.Mesh
-          // ceilings would put the whole interior in the sun's shadow: they receive but do not cast
-          if (m.isMesh) {
-            m.castShadow = !/ceiling/i.test(m.name)
-            m.receiveShadow = true
-          }
-        })
-        setLoaded({ scene, layout })
-        onReady(layout)
+    loadRoomCached(url).then(
+      (r) => {
+        if (!alive) return
+        if (!r) return onFail()
+        setLoaded(r)
+        onReady(r.layout)
       },
-      undefined,
       () => {
         if (alive) onFail()
       },
     )
     return () => {
       alive = false
-      if (scene) disposeScene(scene)
     }
     // onReady and onFail are stable callbacks of the parent for one url
     // eslint-disable-next-line react-hooks/exhaustive-deps

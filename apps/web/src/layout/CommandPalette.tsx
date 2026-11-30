@@ -6,7 +6,7 @@ import { useStore, type Preset, type RoomMode } from '../state/store'
 
 interface Item {
   id: string
-  group: 'Go to' | 'Room' | 'Layout' | 'Ask Mira'
+  group: 'Go to' | 'Room' | 'Layout' | 'Ask Athena'
   label: string
   hint?: string
   run: () => void
@@ -57,7 +57,7 @@ function PaletteDialog() {
     const query = q.trim().toLowerCase()
     const filtered = query ? base.filter((i) => `${i.group} ${i.label} ${i.hint ?? ''}`.toLowerCase().includes(query)) : base
     if (q.trim()) {
-      filtered.push({ id: 'ask', group: 'Ask Mira', label: `Ask Mira: "${q.trim()}"`, run: () => { void send(q.trim()); close() } })
+      filtered.push({ id: 'ask', group: 'Ask Athena', label: `Ask Athena: "${q.trim()}"`, run: () => { void send(q.trim()); close() } })
     }
     return filtered
   }, [q, navigate, setRoomMode, applyPreset, setDayOverride, send, setPalette])
@@ -79,7 +79,7 @@ function PaletteDialog() {
             value={q}
             onChange={(e) => { setQ(e.target.value); setIdx(0) }}
             onKeyDown={onKey}
-            placeholder="Type to jump, change layout, or ask Mira anything…"
+            placeholder="Type to jump, change layout, or ask Athena anything…"
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-faint"
             aria-label="Command"
           />
@@ -97,7 +97,7 @@ function PaletteDialog() {
                   onClick={it.run}
                   className={cn('flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px]', i === idx ? 'bg-tint/10 text-fg' : 'text-muted')}
                 >
-                  {it.group === 'Ask Mira' && <Sparkles className="size-3.5 text-mira" />}
+                  {it.group === 'Ask Athena' && <Sparkles className="size-3.5 text-mira" />}
                   <span className="flex-1 truncate">{it.label}</span>
                   {it.hint && <span className="hidden truncate text-[11px] text-faint sm:block">{it.hint}</span>}
                   {i === idx && <CornerDownLeft className="size-3 text-faint" />}

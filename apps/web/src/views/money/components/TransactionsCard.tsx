@@ -49,7 +49,7 @@ export function TransactionsCard({
           <div className="max-w-[46ch]">
             <p className="text-[13px] font-medium text-fg">Raw transactions are hidden</p>
             <p className="mt-1 text-[12px] leading-snug text-muted">
-              This screen and Mira work from aggregates. Reveal the list when you need to check a charge; it hides again when you leave the screen.
+              This screen and Athena work from aggregates. Reveal the list when you need to check a charge; it hides again when you leave the screen.
             </p>
           </div>
           <Button variant="outline" size="md" onClick={() => setRevealed(true)}>

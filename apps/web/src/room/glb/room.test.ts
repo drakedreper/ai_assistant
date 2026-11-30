@@ -9,7 +9,18 @@ import {
   MIN_ROOM_SIDE,
   buildLayout,
   classifyNode,
+  CAMERA_MARGIN,
+  CLOSEUP_EL,
+  CLOSEUP_NEED,
+  DEFAULT_ROOM_ZOOM,
+  WHEEL_STEP,
+  zoomAfterWheel,
+  zoomFraming,
+  MAX_ROOM_FOV,
+  cameraPointOk,
   clampToLimits,
+  fitToLimits,
+  fovForDistance,
   dioramaNeeds,
   frameDistance,
   frameRate,
@@ -193,20 +204,51 @@ describe('the measured living room (living-room.glb, 2026-11-30)', () => {
     expect(SPOTS.rug.z).toBeGreaterThan(box.minZ)
     expect(SPOTS.rug.z).toBeLessThan(box.maxZ)
   })
-  it('the camera at every size stays inside the floor box and near eye level', () => {
+  it('the camera at every size and pointer stays in the open floor, out of the wardrobe and its doors, and near eye level', () => {
     const l = real()
-    for (const [mode, aspect] of [['mini', 1.33], ['quarter', 0.86], ['half', 1.4], ['full', 1.82]] as const) {
-      const { needH, needW } = roomNeeds(mode, aspect)
-      const d = frameDistance(needH, needW, aspect, roomFov(l.fov!, mode, aspect))
-      const raw = orbitPosition(l.target, d, l.view!.az, l.view!.el)
-      const p = clampToLimits(raw, l.limits)
-      expect(p[0]).toBeGreaterThanOrEqual(l.limits!.minX)
-      expect(p[0]).toBeLessThanOrEqual(l.limits!.maxX)
-      expect(p[2]).toBeGreaterThanOrEqual(l.limits!.minZ)
-      expect(p[2]).toBeLessThanOrEqual(l.limits!.maxZ)
-      expect(p[1]).toBeGreaterThan(1.1)
-      expect(p[1]).toBeLessThan(2.0)
+    // the measured furniture, moved into the scene frame (the GLB numbers, not the layout's own boxes)
+    const wardrobe = { minX: -1.41 + l.offset[0], maxX: 2.09 + l.offset[0], minZ: -0.97 + l.offset[2], maxZ: 0 + l.offset[2] }
+    const door = { minX: 1.9 + l.offset[0], maxX: 2.0 + l.offset[0], minZ: -1.52 + l.offset[2], maxZ: -0.74 + l.offset[2] }
+    const inside = (p: readonly number[], b: typeof wardrobe, m: number) => p[0]! > b.minX - m && p[0]! < b.maxX + m && p[2]! > b.minZ - m && p[2]! < b.maxZ + m
+    const sizes = [['mini', 1.33], ['quarter', 0.86], ['quarter', 0.6], ['half', 1.4], ['full', 1.82], ['full', 2.4]] as const
+    for (const [mode, aspect] of sizes) {
+      for (const px of [-1, 0, 1]) {
+        const { needH, needW } = roomNeeds(mode, aspect)
+        const fov0 = roomFov(l.fov!, mode, aspect)
+        const d = frameDistance(needH, needW, aspect, fov0)
+        const p = fitToLimits(l.target, orbitPosition(l.target, d, l.view!.az + px * 0.07, l.view!.el), l.limits)
+        expect(cameraPointOk(p[0], p[2], l.limits!, CAMERA_MARGIN - 1e-9), `${mode} ${aspect} ${px}`).toBe(true)
+        expect(inside(p, wardrobe, 0.3), `${mode} ${aspect} ${px} wardrobe`).toBe(false)
+        expect(inside(p, door, 0.3), `${mode} ${aspect} ${px} door`).toBe(false)
+        expect(p[1]).toBeGreaterThan(1.1)
+        expect(p[1]).toBeLessThan(2.0)
+        // closer than the framing wanted: the field of view opens so she still fits
+        const dist = Math.hypot(p[0] - l.target[0], p[1] - l.target[1], p[2] - l.target[2])
+        expect(dist).toBeGreaterThan(2)
+        const fov = fovForDistance(fov0, needH, needW, aspect, dist)
+        expect(fov).toBeLessThanOrEqual(MAX_ROOM_FOV)
+        if (fov < MAX_ROOM_FOV) expect(frameDistance(needH, needW, aspect, fov)).toBeLessThanOrEqual(dist + 1e-6)
+      }
     }
+  })
+  it('regression: the old view (az 0.3) with an x/z clamp put the camera inside the wardrobe on half and full', () => {
+    const l = real()
+    const { needH, needW } = roomNeeds('full', 1.82)
+    const raw = orbitPosition(l.target, frameDistance(needH, needW, 1.82, roomFov(50, 'full', 1.82)), 0.3, 0.2)
+    const old = clampToLimits(raw, l.limits)
+    expect(cameraPointOk(old[0], old[2], l.limits!)).toBe(false)
+    const fixed = fitToLimits(l.target, raw, l.limits)
+    expect(cameraPointOk(fixed[0], fixed[2], l.limits!, CAMERA_MARGIN - 1e-9)).toBe(true)
+  })
+  it('fitToLimits keeps the direction and only comes closer; without limits or when already fine it changes nothing', () => {
+    const lim = { minX: -5, maxX: 5, minZ: -5, maxZ: 5, blocked: [{ minX: -1, maxX: 1, minZ: 2, maxZ: 3 }] }
+    expect(fitToLimits([0, 1, 0], [9, 2, 9], undefined)).toEqual([9, 2, 9])
+    expect(fitToLimits([0, 1, 0], [2, 2, -2], lim)).toEqual([2, 2, -2])
+    const p = fitToLimits([0, 1, 0], [0, 2, 8], lim)
+    expect(p[0]).toBeCloseTo(0)
+    expect(p[2]).toBeLessThan(2 - CAMERA_MARGIN + 1e-9)
+    expect(p[2]).toBeGreaterThan(1)
+    expect(p[1]).toBeCloseTo(1 + (p[2] / 8) * 1)
   })
   it('wide panels (half, full) frame tighter than before so the dark wall edges stay out; quarter and mini keep the measured field of view', () => {
     expect(roomNeeds('full', 1.82)).toEqual({ needH: 1.45, needW: 1.9 })
@@ -225,5 +267,45 @@ describe('the measured living room (living-room.glb, 2026-11-30)', () => {
   it('clampToLimits moves only x and z, and does nothing without limits', () => {
     expect(clampToLimits([9, 1.4, -9], { minX: 0, maxX: 2, minZ: -3, maxZ: -1 })).toEqual([2, 1.4, -3])
     expect(clampToLimits([9, 1.4, -9], undefined)).toEqual([9, 1.4, -9])
+  })
+})
+
+describe('room zoom (mouse wheel)', () => {
+  const wide = { needH: 1.4, needW: 1.9, target: [0.3, 0.95, 0.4] as [number, number, number], el: 0.2 }
+  const head: [number, number, number] = [0.3, 1.52, 0.42]
+  it('defaults to the face close-up: head and shoulders around her head, from eye height', () => {
+    expect(DEFAULT_ROOM_ZOOM).toBe(0)
+    const f = zoomFraming(DEFAULT_ROOM_ZOOM, wide, head)
+    expect(f.needH).toBeCloseTo(CLOSEUP_NEED.needH)
+    expect(f.target).toEqual(head)
+    expect(f.el).toBeCloseTo(CLOSEUP_EL)
+    // a close-up is a video-call distance, not the room distance
+    expect(frameDistance(f.needH, f.needW, 1.4, 50)).toBeLessThan(1)
+    expect(frameDistance(wide.needH, wide.needW, 1.4, 50)).toBeGreaterThan(2.5)
+  })
+  it('zoomed fully out is exactly the whole-room framing', () => {
+    const f = zoomFraming(1, wide, head)
+    expect(f.needH).toBeCloseTo(wide.needH)
+    expect(f.needW).toBeCloseTo(wide.needW)
+    expect(f.target[1]).toBeCloseTo(wide.target[1])
+    expect(f.el).toBeCloseTo(wide.el)
+  })
+  it('zooming out moves steadily further away; without a model the close-up aims at head height', () => {
+    let last = 0
+    for (let z = 0; z <= 1.0001; z += 0.1) {
+      const f = zoomFraming(z, wide, head)
+      const d = frameDistance(f.needH, f.needW, 1.4, 50)
+      expect(d).toBeGreaterThanOrEqual(last - 1e-9)
+      last = d
+    }
+    expect(zoomFraming(0, wide, undefined).target).toEqual([0.3, 1.45, 0.4])
+  })
+  it('the wheel: down zooms out, up zooms in, clamped to 0..1, lines count as pixels', () => {
+    expect(zoomAfterWheel(0, 100)).toBeCloseTo(WHEEL_STEP)
+    expect(zoomAfterWheel(0.5, -100)).toBeCloseTo(0.5 - WHEEL_STEP)
+    expect(zoomAfterWheel(0, -500)).toBe(0)
+    expect(zoomAfterWheel(1, 900)).toBe(1)
+    expect(zoomAfterWheel(0, 3, 1)).toBeCloseTo(zoomAfterWheel(0, 99))
+    expect(zoomAfterWheel(0.4, Number.NaN)).toBe(0.4)
   })
 })

@@ -9,6 +9,7 @@ import type { V3 } from '../constants'
 import type { CharacterProps } from '../Character'
 import { avatarBus, busFresh } from './avatarBus'
 import { ExpressionDriver } from './expressionDriver'
+import { herHead } from './headSpot'
 import { GazeController, resolveLookTarget } from './lookTarget'
 import type { Mouth } from './visemes'
 
@@ -39,8 +40,25 @@ const FOREARM_BEND = 0.12
 const FACE_YAW_LIMIT = 0.7
 const MODEL_SCALE = 1
 
+const headPos = new THREE.Vector3()
 const clamp = THREE.MathUtils.clamp
 const damp = THREE.MathUtils.damp
+
+/**
+ * Her model, kept for the whole page: the room is remounted when the layout changes (quarter, full, mini), and loading the
+ * VRM again each time left the rug empty (before: the placeholder) for seconds, so she blinked in and out. One model per
+ * url; a failed load is forgotten so the next mount tries again.
+ */
+const vrmCache = new Map<string, Promise<VRM>>()
+export function loadVrmCached(url: string, load: (url: string) => Promise<VRM> = loadVrm): Promise<VRM> {
+  let p = vrmCache.get(url)
+  if (!p) {
+    p = load(url)
+    vrmCache.set(url, p)
+    p.catch(() => vrmCache.delete(url))
+  }
+  return p
+}
 
 /** Load one VRM; resolves with the model prepared for the Room. Rejects (never hangs) when the file is not a usable VRM. */
 export async function loadVrm(url: string): Promise<VRM> {
@@ -71,16 +89,13 @@ export default function VrmCharacter(p: VrmCharacterProps) {
   const motion = useMemo(() => (prefersReducedMotion() ? 0 : 1), [])
   const clock = useRef({ t: 0, yaw: 0 })
 
-  // load, and dispose on unmount or when the model changes
+  // load (once per page, see vrmCache); on unmount she leaves this scene but is kept for the next mount
   useEffect(() => {
     let alive = true
     let loaded: VRM | null = null
-    loadVrm(p.url).then(
+    loadVrmCached(p.url).then(
       (vrm) => {
-        if (!alive) {
-          VRMUtils.deepDispose(vrm.scene)
-          return
-        }
+        if (!alive) return
         loaded = vrm
         vrm.scene.scale.setScalar(MODEL_SCALE)
         if (vrm.lookAt) vrm.lookAt.target = lookObj
@@ -98,10 +113,7 @@ export default function VrmCharacter(p: VrmCharacterProps) {
       alive = false
       vrmRef.current = null
       driverRef.current = null
-      if (loaded) {
-        loaded.scene.removeFromParent()
-        VRMUtils.deepDispose(loaded.scene)
-      }
+      if (loaded) loaded.scene.removeFromParent()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p.url, lookObj])
@@ -155,6 +167,15 @@ export default function VrmCharacter(p: VrmCharacterProps) {
     }
     driverRef.current?.update(dt, { emotion: pr.emotion, intensity: pr.intensity, mouth, face, eyesClosed: sleeping })
     vrm.update(dt)
+
+    // her head for the camera's face close-up (headSpot.ts); just below the head bone, so the frame holds head and shoulders
+    if (head) {
+      head.getWorldPosition(headPos)
+      herHead.x = headPos.x
+      herHead.y = headPos.y - 0.02
+      herHead.z = headPos.z
+      herHead.at = performance.now()
+    }
   })
 
   return <group ref={group} />
