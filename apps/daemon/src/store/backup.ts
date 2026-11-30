@@ -9,13 +9,15 @@ import Database from 'better-sqlite3'
  * - `stage_memory`: every row. A backup is a copy Forget cannot reach, so the memory never goes into one.
  * - kv `comms.cache` (apps/daemon/src/accounts/service.ts COMMS_KV.cache): mail subjects and snippets. Re-synced from the
  *   account, so nothing is lost by leaving it out.
+ * - kv `money.history.v1` (apps/daemon/src/money/history.ts HISTORY_KV): the daily Money history from Atlas (net worth,
+ *   holdings value, ticker prices). Atlas keeps the real records; the app's backups carry no copy of the owner's finances.
  * - `approvals.preview` of a sensitive approval: a pending card for a private tool input (what she wants to remember) holds
  *   that text until it is decided, and only then drops it. A database from before schema 0004 (no `sensitive` column)
  *   cannot tell those apart, so there every preview is left out.
  */
 export const BACKUP_EXCLUSIONS = {
   tables: ['stage_memory'],
-  kvKeys: ['comms.cache'],
+  kvKeys: ['comms.cache', 'money.history.v1'],
 } as const
 
 /** The suffix of a backup that is still being built. A leftover one (a crash mid-build) is removed by the next backup. */

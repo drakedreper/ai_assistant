@@ -91,6 +91,12 @@ export async function startFakeAtlas(opts: { bodyFor?: (path: string) => string 
       res.end('{"detail":"unauthorized"}')
       return
     }
+    // Integrator (Wave 1, batch 2): Open Atlas mints a one-time sign-in link (POST + cookie + X-Atlas: 1, checked above).
+    if (path === '/__desktop_token' && req.method === 'POST') {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ token: `MINTED-${Math.random().toString(36).slice(2, 14)}${'z'.repeat(24)}`, expires_in: 60 }))
+      return
+    }
     const custom = opts.bodyFor?.(path)
     const body = custom ?? JSON.stringify(JSON_BODIES[path] ?? { detail: 'not found' })
     res.writeHead(path in JSON_BODIES || custom !== undefined ? 200 : 404, { 'Content-Type': 'application/json' })

@@ -221,10 +221,14 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   const claude = new ClaudeSettings({ config, store, secrets, now })
   // `accounts` is created further down; until then it has no tokens to mask.
   let accounts: AccountsFeature | undefined
+  // The money feature is built with the other features further down; World asks it for markets lazily (phase 3 seam).
+  // Declared here, before `literals`, which reads it on every log line (also the first one, before the features exist).
+  let money: MoneyFeature | undefined
   const literals = () => {
     const key = claude.apiKey()
-    // Plus every Google and Microsoft token and the Google client secret this run has handled.
-    return [...security.secretLiterals(), ...(key ? [key] : []), ...(accounts?.oauth.secretLiterals() ?? [])]
+    // Plus every Google and Microsoft token and the Google client secret this run has handled, and the Atlas launch token
+    // and session cookie of the money sidecar (src/money).
+    return [...security.secretLiterals(), ...(key ? [key] : []), ...(accounts?.oauth.secretLiterals() ?? []), ...(money?.secretLiterals() ?? [])]
   }
   const log = opts.log ?? createLogger({ level: config.logLevel, literals })
   // One line naming where secrets are kept (the service name; never a secret).
@@ -250,8 +254,6 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   let world: WorldFeature | undefined
   let connectors: ConnectorsFeature | undefined
   let unsubscribeRevoked: (() => void) | undefined
-  // The money feature is built with the other features further down; World asks it for markets lazily (phase 3 seam).
-  let money: MoneyFeature | undefined
   let exitHook: (() => void) | undefined
   // ---------------------------------------------------------------- features: the list (filled in below, before the lane)
   let featureList: readonly DaemonFeature[] = []

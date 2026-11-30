@@ -89,11 +89,41 @@ describe('the Atlas client is GET-only', () => {
     expect(atlas.requests.filter((r) => r.url.includes('about') || r.url.includes('x=1'))).toEqual([])
   })
 
-  it('hammering every money route with every verb never sends a non-GET to Atlas', async () => {
+  // Integrator (Wave 1, batch 2): this case was written before the one-time-token decision. Open Atlas (POST
+  // /api/money/atlas-open) must mint a sign-in link with POST /__desktop_token + X-Atlas: 1, the ONE write the daemon may send
+  // Atlas. Exactly that request is allowed, once per atlas-open POST and from nothing else; every other non-GET is refused.
+  it('hammering every money route with every verb sends no non-GET to Atlas but the Open Atlas mint', async () => {
     const { d, atlas } = await run()
-    for (const path of Object.values(MoneyRoutes)) for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) await d.call(path, { method, json: method === 'GET' ? undefined : { enabled: true } })
+    let atlasOpenPosts = 0
+    for (const path of Object.values(MoneyRoutes)) {
+      for (const method of ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']) {
+        const res = await d.call(path, { method, json: method === 'GET' ? undefined : { enabled: true } })
+        if (path === MoneyRoutes.atlasOpen && method === 'POST') {
+          expect(res.status).toBe(200)
+          atlasOpenPosts++
+        }
+      }
+    }
     await wait(150)
+    const isMint = (r: (typeof atlas.requests)[number]) => r.method === 'POST' && r.url === '/__desktop_token' && r.headers['x-atlas'] === '1'
+    const writes = atlas.requests.filter((r) => r.method !== 'GET')
+    expect(writes.filter((r) => !isMint(r))).toEqual([])
+    expect(writes.filter(isMint).length).toBe(atlasOpenPosts)
+    // the mint carries X-Atlas; nothing else does
+    expect(atlas.requests.filter((r) => 'x-atlas' in r.headers && !isMint(r))).toEqual([])
+  })
+
+  it('the mint POST happens only for Open Atlas: refreshes, status and settings send none', async () => {
+    const { d, atlas } = await run()
+    await refresh(d)
+    await d.call(MoneyRoutes.moneyStatus)
+    await d.call(MoneyRoutes.moneySettings, { method: 'PUT', json: { enabled: true } })
+    await wait(100)
     expect(atlas.requests.filter((r) => r.method !== 'GET')).toEqual([])
+    const res = await d.call(MoneyRoutes.atlasOpen, { method: 'POST', json: {} })
+    expect(res.status).toBe(200)
+    await wait(50)
+    expect(atlas.requests.filter((r) => r.method !== 'GET').map((r) => [r.method, r.url, r.headers['x-atlas']])).toEqual([['POST', '/__desktop_token', '1']])
   })
 })
 

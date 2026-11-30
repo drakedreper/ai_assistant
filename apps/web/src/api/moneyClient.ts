@@ -24,6 +24,21 @@ export async function refreshMoney(): Promise<MoneyRefreshResponse> {
   return MoneyRefreshResponse.safeParse(data).data ?? { accepted: false, reason: 'The daemon sent an answer this app does not understand.' }
 }
 
+/**
+ * Starts Atlas for Mira again while Money is on (after Atlas.exe was closed, a hand back or a failed start). The daemon
+ * never relaunches by itself after Atlas.exe held the lock; this is the only relaunch. A refusal says why.
+ */
+export async function startMoney(): Promise<MoneyRefreshResponse> {
+  const data = await apiCall('POST', DaemonRoutes.moneyStart, {}, 60_000)
+  return MoneyRefreshResponse.safeParse(data).data ?? { accepted: false, reason: 'The daemon sent an answer this app does not understand.' }
+}
+
+/** Stops Mira's Atlas so the owner can open Atlas.exe; Money stays on and keeps the last numbers, marked stale. */
+export async function handBackToAtlas(): Promise<MoneyRefreshResponse> {
+  const data = await apiCall('POST', DaemonRoutes.moneyHandBack, {})
+  return MoneyRefreshResponse.safeParse(data).data ?? { accepted: false, reason: 'The daemon sent an answer this app does not understand.' }
+}
+
 /** Opens Atlas's own screens in a new tab (plain http on 127.0.0.1 only; noopener so the tab cannot reach this page). */
 export async function openAtlas(): Promise<void> {
   const data = await apiCall('POST', DaemonRoutes.atlasOpen, {})

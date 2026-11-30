@@ -26,8 +26,10 @@ const CANARIES: Record<string, string> = {
   ATLAS_SECRET_IBKR: 'canary-flex-token',
   ATLAS_ANTHROPIC_API_KEY: 'sk-ant-canary-0000000000000000',
   ATLAS_ENABLEBANKING_API: 'http://canary.example/bank',
-  ATLAS_AUTH_DISABLED: '1',
-  ATLAS_HEADLESS: '1',
+  // Integrator (Wave 1, batch 2): these two were '1', which matched the digit in the repo path ('D:\Athena 12') inside the
+  // script argument. Distinctive values keep the leak check meaningful; the key check below still refuses the names.
+  ATLAS_AUTH_DISABLED: 'canary-auth-disabled-q7w3',
+  ATLAS_HEADLESS: 'canary-headless-z5k8',
   PYTHONPATH: 'C:\\canary\\pythonpath',
   ANTHROPIC_API_KEY: 'sk-ant-canary-1111111111111111',
   CLAUDE_CODE_OAUTH_TOKEN: 'canary-oauth-token-2222',

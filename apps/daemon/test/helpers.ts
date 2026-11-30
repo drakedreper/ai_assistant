@@ -191,7 +191,11 @@ export interface TestDaemonOptions {
   /** The World feature's outbound fetch. Default: one that refuses, so no test ever reaches the internet. */
   worldFetch?: FetchLike
   /** Where the API key is kept. Default: a fresh memory store (tests never touch the real Credential Manager). */
-  secrets?: SecretStore
+  /**
+   * null: pass none, so the daemon builds its own store from the environment, exactly as main.ts does. Only with
+   * MIRA_SECRETS=memory set (the test must set it itself), so no test ever reaches the real Credential Manager.
+   */
+  secrets?: SecretStore | null
   /** Google and Microsoft requests. Default: one that refuses (no test ever reaches the network). */
   accountsFetch?: HttpFetch
   /** The connector discovery. Default: one that refuses (no test ever spawns claude). */
@@ -358,6 +362,7 @@ export interface TestDaemon {
 }
 
 export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaemon> {
+  if (opts.secrets === null && process.env.MIRA_SECRETS !== 'memory') throw new Error('makeDaemon({ secrets: null }) needs MIRA_SECRETS=memory (never the real credential store)')
   const tmp = opts.dataDir ? { dir: opts.dataDir, cleanup: () => {} } : makeTmp()
   const clock = opts.clock ?? makeClock()
   const config = testConfig(tmp.dir, { demo: opts.demo ?? false, ...opts.config })
@@ -403,7 +408,7 @@ export async function makeDaemon(opts: TestDaemonOptions = {}): Promise<TestDaem
     ...(opts.scheduler ? { scheduler: opts.scheduler } : {}),
     ...(opts.projection ? { projection: opts.projection } : {}),
     world: { fetch: opts.worldFetch ?? refuseFetch },
-    secrets: opts.secrets ?? createMemorySecretStore(),
+    ...(opts.secrets === null ? {} : { secrets: opts.secrets ?? createMemorySecretStore() }),
     accounts: { fetch: opts.accountsFetch ?? (async (url) => { throw new Error(`network disabled in tests (${url})`) }) },
     connectorsProbe: opts.connectorsProbe ?? (async () => { throw new Error('connector discovery disabled in tests') }),
     ...(voiceOpts ? { voice: voiceOpts } : {}),

@@ -4,6 +4,7 @@ import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Approval } from '@ai-assistant/shared'
 import { BACKUP_EXCLUSIONS, LATEST_VERSION, MIGRATIONS, StageStore, migrate, openStore, writeScrubbedBackup } from '../src/store'
+import { HISTORY_KV } from '../src/money/history'
 import { makeTmp } from './helpers'
 
 // CLAUDE.md invariant: what she writes with character_remember exists nowhere but the memory table. A backup is a copy Forget
@@ -224,5 +225,23 @@ describe('backups never hold her memory, the mail cache or a private preview', (
     }
     // the live database is untouched
     expect(s.getApproval('ap.pending')?.approval.preview).toBe(PRIVATE_PREVIEW)
+  })
+})
+
+describe('backups never hold the Money history (integrator, Wave 1 batch 2)', () => {
+  it('kv money.history.v1 is left out; the live database keeps it', async () => {
+    const MONEY_CANARY = 'money-history-canary-r8k2v5'
+    expect(BACKUP_EXCLUSIONS.kvKeys).toContain(HISTORY_KV)
+    const dir = tmpDir()
+    const s = openStore({ file: join(dir, 'app.db') })
+    cleanups.push(() => s.close())
+    s.kvSet(HISTORY_KV, { points: [{ date: '2026-11-29', net: 123456.78, symbol: MONEY_CANARY }] })
+    s.kvSet('control', CONTROL)
+    const dest = join(dir, 'backups', 'money.db')
+    await s.backup(dest)
+    const bytes = readFileSync(dest)
+    expect(bytes.includes(CONTROL)).toBe(true)
+    expect(bytes.includes(MONEY_CANARY)).toBe(false)
+    expect(JSON.stringify(s.kvGet(HISTORY_KV))).toContain(MONEY_CANARY)
   })
 })

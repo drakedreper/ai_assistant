@@ -1,7 +1,8 @@
 import { AlertTriangle, CheckCircle2, EyeOff, ExternalLink, FlaskConical, Lock, Play, Power, Undo2 } from 'lucide-react'
 import { useState } from 'react'
 import { describeApiError } from '../../../api/http'
-import { openAtlas, saveMoneySettings } from '../../../api/moneyClient'
+import type { MoneyRefreshResponse } from '@ai-assistant/shared'
+import { handBackToAtlas, openAtlas, saveMoneySettings, startMoney } from '../../../api/moneyClient'
 import { Badge, Button } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
 import { useSnap } from '../../../state/store'
@@ -84,7 +85,40 @@ export function MoneyStatusBanner({
   )
 }
 
-/** Where the Money numbers come from, and the controls: Start and Off change the one Money setting, Open goes to Atlas's own screens. */
+export interface BannerApi {
+  openAtlas: () => Promise<void>
+  saveMoneySettings: (enabled: boolean) => Promise<void>
+  startMoney: () => Promise<MoneyRefreshResponse>
+  handBackToAtlas: () => Promise<MoneyRefreshResponse>
+}
+
+/**
+ * What a banner button does (daemon semantics, plan phase 3): Start switches Money on when it is off, and when it is already
+ * on asks the daemon to start Atlas again (the only relaunch after Atlas.exe held it); Hand back stops Mira's Atlas but
+ * leaves Money on with the last numbers; Off switches Money off. Answers the refusal text to show, or null.
+ */
+export async function runBannerAction(a: BannerAction, enabled: boolean, api: BannerApi): Promise<string | null> {
+  if (a === 'open') {
+    await api.openAtlas()
+    return null
+  }
+  if (a === 'off') {
+    await api.saveMoneySettings(false)
+    return null
+  }
+  if (a === 'handback') {
+    const r = await api.handBackToAtlas()
+    return r.accepted ? null : (r.reason ?? 'Atlas could not be handed back.')
+  }
+  if (!enabled) {
+    await api.saveMoneySettings(true)
+    return null
+  }
+  const r = await api.startMoney()
+  return r.accepted ? null : (r.reason ?? 'Atlas did not start.')
+}
+
+/** Where the Money numbers come from, and the controls (runBannerAction): Start, Hand back, Off, and Open for Atlas's own screens. */
 export function MockBanner() {
   const f = useSnap((d) => d.finance)
   const settings = useSnap((d) => d.settings.money)
@@ -96,8 +130,8 @@ export function MockBanner() {
     setBusy(a)
     setError(null)
     try {
-      if (a === 'open') await openAtlas()
-      else await saveMoneySettings(a === 'start') // the daemon answers with a new snapshot over the socket
+      // the daemon answers with a new snapshot over the socket
+      setError(await runBannerAction(a, settings?.enabled ?? false, { openAtlas, saveMoneySettings, startMoney, handBackToAtlas }))
     } catch (err) {
       setError(describeApiError(err))
     } finally {
