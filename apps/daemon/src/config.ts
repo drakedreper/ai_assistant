@@ -4,6 +4,7 @@ import * as nodePath from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_DAEMON_PORT } from '@ai-assistant/shared'
 import { ConfigError } from './configError'
+import { parseLogFormat, type LogFormat } from './log'
 import { parseBrainConfig, type BrainConfig } from './brain/config'
 import { parseJobsConfig, type JobsConfig } from './jobs/config'
 import { parseMoneyConfig, type MoneyConfig } from './money/config'
@@ -131,6 +132,18 @@ export interface DaemonConfig {
   /** Ring buffer size for WebSocket replay. */
   busBufferSize: number
   logLevel: 'debug' | 'info' | 'warn' | 'error' | 'silent'
+  /** LOG_FORMAT: 'text' (default) or 'json' (one object per line). */
+  logFormat: LogFormat
+  /**
+   * LOG_FILE=1: also write the (same, redacted) log lines to DATA_DIR/logs/mira.log, rotated at 2 MiB, 3 older files kept.
+   * Off by default.
+   */
+  logFile: boolean
+  /**
+   * BACKUPS=daily: a scrubbed copy of the database in DATA_DIR/backups once a UTC day (newest 7 kept; never her memory, the
+   * mail cache or money history). Off by default; never for the demo database.
+   */
+  backups: 'off' | 'daily'
   version: string
   terminals: TerminalConfig
   stage: StageConfig
@@ -259,6 +272,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
   const logRaw = (env.LOG_LEVEL ?? 'info').trim().toLowerCase()
   const logLevel = (['debug', 'info', 'warn', 'error', 'silent'] as const).find((l) => l === logRaw)
   if (!logLevel) throw new ConfigError('LOG_LEVEL must be one of debug, info, warn, error, silent')
+  let logFormat: LogFormat
+  try {
+    logFormat = parseLogFormat(env.LOG_FORMAT)
+  } catch {
+    throw new ConfigError('LOG_FORMAT must be text or json')
+  }
+  const logFile = parseBool(env.LOG_FILE)
+  const backupsRaw = (env.BACKUPS ?? '').trim().toLowerCase()
+  if (backupsRaw !== '' && backupsRaw !== 'off' && backupsRaw !== 'daily') throw new ConfigError('BACKUPS must be off or daily')
+  const backups: 'off' | 'daily' = backupsRaw === 'daily' ? 'daily' : 'off'
 
   const dataDir = resolveDataDir(env, c.platform, c.homedir)
   const demo = parseBool(env.DEMO)
@@ -307,6 +330,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, ctx: Partial<Co
     wsMaxBufferedBytes: 4 * 1024 * 1024,
     busBufferSize: 2000,
     logLevel,
+    logFormat,
+    logFile,
+    backups,
     version: readVersion(),
     terminals: {
       maxTerminals: parseInteger('TERMINAL_MAX', env.TERMINAL_MAX, 4, 1, 16),
@@ -361,5 +387,8 @@ export function describeConfig(config: DaemonConfig): Record<string, string | nu
     claudeExecutable: config.claudeExecutable ?? '(SDK bundled)',
     demo: config.demo,
     webDist: config.webDist ?? '(not built)',
+    logFormat: config.logFormat,
+    logFile: config.logFile,
+    backups: config.backups,
   }
 }

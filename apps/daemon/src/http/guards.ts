@@ -88,13 +88,14 @@ export function guards(security: Security, log: Logger): MiddlewareHandler {
 
     const host = security.checkHost(c.req.header('host'))
     if (!host.ok) {
-      log.warn('rejected request: bad host', { path: c.req.path })
+      // The route class, never the concrete path (an id or a name in a URL must not reach a log or the log file).
+      log.warn('rejected request: bad host', { route: cls })
       return reject(c, host)
     }
 
     const origin = security.checkOrigin(c.req.header('origin'), !safe && cls !== 'hook')
     if (!origin.ok) {
-      log.warn('rejected request: bad origin', { path: c.req.path, method })
+      log.warn('rejected request: bad origin', { route: cls, method })
       return reject(c, origin)
     }
 

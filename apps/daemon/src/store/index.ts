@@ -3,6 +3,7 @@ export type { ApprovalOrigin, RawEventInput, RawEventRow, UsageRow, OpenStoreOpt
 export { MIGRATIONS, LATEST_VERSION, migrate, pendingMigrations, MigrationError } from './migrations'
 export type { Migration } from './migrations'
 export { BACKUP_EXCLUSIONS, backupTimestamp, createBackupService, dailyBackupFile, preMigrationBackupFile, pruneDailyBackups, pruneMigrationBackups, restoreBackup, runDailyBackup, writeScrubbedBackup } from './backup'
+export type { BackupService } from './backup'
 export { JobRunStore } from './jobRunStore'
 export type { JobRun, JobRunFinish, JobRunStart } from './jobRunStore'
 export { createLaneStore, createRecordingBudget, hydrateBudget } from './laneStore'

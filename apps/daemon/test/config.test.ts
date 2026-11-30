@@ -56,6 +56,16 @@ describe('loadConfig', () => {
     }
   })
 
+  it('LOG_FORMAT, LOG_FILE and BACKUPS: text, no file and no backups by default; bad values are refused', () => {
+    const c = loadConfig({}, linux)
+    expect([c.logFormat, c.logFile, c.backups]).toEqual(['text', false, 'off'])
+    const on = loadConfig({ LOG_FORMAT: 'JSON', LOG_FILE: '1', BACKUPS: 'daily' }, linux)
+    expect([on.logFormat, on.logFile, on.backups]).toEqual(['json', true, 'daily'])
+    expect(loadConfig({ BACKUPS: 'off' }, linux).backups).toBe('off')
+    expect(() => loadConfig({ LOG_FORMAT: 'xml' }, linux)).toThrow(ConfigError)
+    expect(() => loadConfig({ BACKUPS: 'hourly' }, linux)).toThrow(ConfigError)
+  })
+
   it('DEMO switches to a separate demo database', () => {
     expect(loadConfig({ DEMO: '1' }, linux).demo).toBe(true)
     expect(loadConfig({ DEMO: 'true' }, linux).demo).toBe(true)

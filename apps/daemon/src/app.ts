@@ -14,14 +14,15 @@ import { createProjectResolver, type ProjectResolver } from './hooks/projects'
 import { HookService, type Scheduler } from './hooks/service'
 import { guards, securityHeaders } from './http/guards'
 import { createIdGen, type IdGen } from './ids'
-import { createLogger, type Logger } from './log'
+import { createLogger, createRotatingFileSink, type Logger } from './log'
+import { requestLog } from './http/requestLog'
 import { hideTerminals, registerRoutes } from './routes'
 import { createSecurity, ensurePrivateDir, ensurePrivateFile, hardenDbFiles, type Security } from './security'
 import { LANE_DEFAULTS, SnapshotBuilder } from './snapshot'
 import { createStageFeature, type StageFeature, type StageOverrides } from './stage/feature'
 import { createStaticHandler } from './static'
 import { createTerminalFeature, type TerminalFeature, type TerminalOverrides } from './terminal/mount'
-import { createLaneStore, createRecordingBudget, hydrateBudget, openStore, type Store } from './store'
+import { createBackupService, createLaneStore, createRecordingBudget, hydrateBudget, openStore, type BackupService, type Store } from './store'
 import { attachWebSocket, type WsHub } from './ws'
 import type { FetchLike } from './world/fetch'
 import { probeClaudeConnectors, type DiscoveredConnector } from '@ai-assistant/agent-core'
@@ -180,6 +181,8 @@ export interface Daemon {
   readonly accounts: AccountsFeature
   /** Voice, the live vault and background jobs (src/features.ts), each off by default. */
   readonly features: DaemonFeatures
+  /** The daily backup service, present only with BACKUPS=daily (and never for the demo database). */
+  readonly backups: BackupService | undefined
   /** Listen on 127.0.0.1 (config.port, 0 for an ephemeral port), attach the WebSocket hub, start the lane. */
   start(): Promise<StartInfo>
   /** Graceful shutdown: interrupt and stop the lane, stop timers, close sockets, drain hooks, close the DB. */
@@ -239,7 +242,15 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     // and session cookie of the money sidecar (src/money).
     return [...security.secretLiterals(), ...(key ? [key] : []), ...(accounts?.oauth.secretLiterals() ?? []), ...(money?.secretLiterals() ?? [])]
   }
-  const log = opts.log ?? createLogger({ level: config.logLevel, literals })
+  // LOG_FILE=1 adds DATA_DIR/logs/mira.log (rotated, the SAME redacted line as stderr, so the literals cover it too).
+  const log =
+    opts.log ??
+    createLogger({
+      level: config.logLevel,
+      literals,
+      format: config.logFormat,
+      ...(config.logFile ? { fileSink: createRotatingFileSink({ dir: join(config.dataDir, 'logs') }).write } : {}),
+    })
   // One line naming where secrets are kept (the service name; never a secret).
   if (!opts.secrets) log.info('secret store', { store: secrets.describe() })
 
@@ -534,6 +545,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
 
   // ---------------------------------------------------------------- HTTP
   const app = new Hono()
+  // First, before the guards, so a refused request is logged too: id, method, route template, status, ms (nothing else).
+  app.use('*', requestLog(log))
   app.use('*', securityHeaders())
   app.use('*', guards(security, log))
   registerRoutes(app, ctx, commands)
@@ -559,6 +572,11 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   app.get('*', serveStatic)
 
   let stopped = false
+  // BACKUPS=daily (off by default; never for the demo or a store handed in): a scrubbed copy once a UTC day.
+  const backups: BackupService | undefined =
+    config.backups === 'daily' && !config.demo && ownsStore
+      ? createBackupService({ backup: (file) => store.backup(file), dir: join(config.dataDir, 'backups'), dbFile: config.dbFile, now, log })
+      : undefined
 
   const daemon: Daemon = {
     app,
@@ -575,6 +593,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     claude,
     accounts: theAccounts,
     features: { ...features, all: featureList, upgrades: featureUpgrades },
+    backups,
 
     address: () => (server?.address() as AddressInfo | null) ?? undefined,
 
@@ -641,6 +660,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
         }
       }
       hooks.start()
+      backups?.start()
 
       try {
         await theLane.start()
@@ -696,6 +716,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
         log.warn('lane stop failed', { error: err instanceof Error ? err.message : 'unknown' })
       }
       await hooks.drain()
+      backups?.stop()
       if (ownsStore) store.close()
     },
   }

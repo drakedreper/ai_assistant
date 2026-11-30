@@ -211,10 +211,8 @@ describe('the real daemon behind the request log: nothing private reaches the fi
     const log = createLogger({ level: 'debug', format: 'json', sink: () => {}, fileSink: file.write })
     d = await makeDaemon({ log })
     cleanups.push(() => d.cleanup())
-    // The integrator mounts requestLog first inside app.ts; here the real daemon app is mounted under one that has it.
-    const outer = new Hono()
-    outer.use('*', requestLog(log))
-    outer.route('/', d.daemon.app)
+    // app.ts mounts requestLog first, before the guards, so the daemon's own app is driven here (this proves the wiring).
+    const outer = d.daemon.app
     const p = d.daemon.security.getPort()
     const h = { Host: `127.0.0.1:${p}`, Origin: `http://127.0.0.1:${p}`, Cookie: d.cookie!, 'Content-Type': 'application/json' }
 
@@ -228,6 +226,11 @@ describe('the real daemon behind the request log: nothing private reaches the fi
     })
     await outer.request('/api/snapshot', { headers: { Host: h.Host } }) // no cookie: refused
     await outer.request('/nowhere/' + SECRET_ID + '?code=' + SESSION, { headers: { Host: h.Host, Cookie: h.Cookie } })
+    // The guards turn these away and log why: the route class, never the concrete path.
+    const badHost = await outer.request('/api/tasks/' + SECRET_ID, { headers: { Host: 'evil.example', Cookie: h.Cookie } })
+    expect(badHost.status).toBeGreaterThanOrEqual(400)
+    const badOrigin = await outer.request('/api/tasks/' + SECRET_ID, { method: 'POST', headers: { ...h, Origin: 'http://evil.example' }, body: '{}' })
+    expect(badOrigin.status).toBeGreaterThanOrEqual(400)
 
     const text = read(file.file)
     expect(text.trim().split('\n').length).toBeGreaterThanOrEqual(5)
@@ -235,6 +238,7 @@ describe('the real daemon behind the request log: nothing private reaches the fi
     const http = rows.filter((r) => r.msg === 'http')
     expect(http.map((r) => r.route)).toContain('/api/chat')
     expect(http.some((r) => r.status === 401 || r.status === 403)).toBe(true)
+    expect(rows.filter((r) => typeof r.msg === 'string' && r.msg.startsWith('rejected request')).map((r) => r.msg)).toEqual(['rejected request: bad host', 'rejected request: bad origin'])
     for (const canary of [TRANSCRIPT, NOTE, SECRET_ID, d.cookie!.split('=')[1]!, d.daemon.security.hookToken(), 'transcript_path']) {
       expect(text, `the file log holds ${canary}`).not.toContain(canary)
     }

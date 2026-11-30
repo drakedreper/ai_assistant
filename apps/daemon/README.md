@@ -55,6 +55,9 @@ All read once at startup by `src/config.ts` (a pure function of the environment,
 | `WEB_DIST` | `apps/web/dist` | Static files to serve (used only if `index.html` exists there). |
 | `DEV_ORIGINS` | `http://127.0.0.1:5173,http://localhost:5173` | Extra allowed `Origin`s (the Vite dev server). |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`, `silent`. Every line is secret-masked. |
+| `LOG_FORMAT` | `text` | `text` or `json` (one object per line). Every HTTP request gets one access line (id, method, route template, status, ms; never the query, a header, the body or the concrete path) and an `X-Request-Id` response header. |
+| `LOG_FILE` | off | `1`: also write the same redacted lines to `DATA_DIR/logs/mira.log` (rotated at 2 MiB, 3 older files kept). |
+| `BACKUPS` | `off` | `daily`: a scrubbed copy of the database in `DATA_DIR/backups/app-daily-YYYY-MM-DD.db` once a UTC day, newest 7 kept; pre-migration copies keep the newest 3 plus any within 30 days. Backups never hold her memory, the mail cache, private previews or the money history, so Forget never needs to reach them. Restore with `restoreBackup(backup, newFile)` from `src/store` (integrity check, refuses to overwrite). Never for the demo database. |
 | `BUDGET_SECRETARY_USD`, `BUDGET_READER_USD`, `BUDGET_VOICE_USD`, `BUDGET_GLOBAL_USD` | 4, 1, 1, 10 | Daily budgets (API-equivalent estimates). Spend is persisted, so a restart does not reset the day. |
 | `STALE_RUNNING_MINUTES` | `10` | A `running` hook session with no event for this long becomes `stale`. |
 | `STALE_IDLE_MINUTES` | `360` | Same for `idle`, `waiting_input` and `blocked_permission` sessions. |

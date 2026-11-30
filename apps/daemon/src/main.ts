@@ -30,7 +30,7 @@ async function main(): Promise<void> {
   ensurePrivateDir(config.dataDir)
   // Only the first line is logged before the daemon exists; once it does, ITS logger is used (it masks every secret the
   // daemon holds: the hook and stage tokens, the sign-in code, session tokens, the API key), not this API-key-only one.
-  createLogger({ level: config.logLevel, literals: () => (config.apiKey ? [config.apiKey] : []) }).info('starting', describeConfig(config))
+  createLogger({ level: config.logLevel, format: config.logFormat, literals: () => (config.apiKey ? [config.apiKey] : []) }).info('starting', describeConfig(config))
 
   const backends = { fake: createFakeBackend(), sdk: createSdkBackend() }
   // The ONE Claude backend of this process: the stand-in or real Claude, chosen when each session opens (Settings can switch).
