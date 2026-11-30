@@ -4,6 +4,7 @@ import { ConfigError as ConfigErrorDirect } from '../src/configError'
 import { parseBrainConfig } from '../src/brain/config'
 import { parseJobsConfig } from '../src/jobs/config'
 import { parseVoiceConfig } from '../src/voice/config'
+import { parseAvatarConfig } from '../src/avatar/config'
 import { createVoiceFeature } from '../src/voice/feature'
 import type { FeatureDeps } from '../src/features'
 
@@ -14,6 +15,7 @@ describe('feature config: everything off by default', () => {
     const c = loadConfig({}, ctx)
     expect(c.voice).toEqual({ defaultOn: false, requestTimeoutMs: 15_000 })
     expect(c.brain).toEqual({ defaultOn: false })
+    expect(c.avatar).toEqual({ defaultOn: false })
     expect(c.jobs).toEqual({ defaultOn: false, tickMs: 60_000, maxRunMs: 600_000 })
   })
 
@@ -21,6 +23,7 @@ describe('feature config: everything off by default', () => {
     const env = { MIRA_VOICE: '1', VOICE_TTS_URL: 'http://127.0.0.1:8000', MIRA_BRAIN: 'yes', MIRA_VAULT_DIR: '/v', MIRA_JOBS: 'on', JOBS_TICK_SECONDS: '30' }
     const c = loadConfig(env, ctx)
     expect(c.voice).toEqual(parseVoiceConfig(env, 'linux'))
+    expect(c.avatar).toEqual(parseAvatarConfig(env))
     expect(c.brain).toEqual(parseBrainConfig(env, 'linux'))
     expect(c.jobs).toEqual(parseJobsConfig(env, 'linux'))
   })
@@ -102,5 +105,13 @@ describe('voice feature options: the test overrides obey the loopback rule too',
     expect(f.config).toMatchObject({ ttsUrl: 'http://127.0.0.1:8123', sttUrl: 'http://localhost:9000' })
     expect(createVoiceFeature(deps({ MIRA_CONTAINER: '1' }), { ttsUrl: 'http://host.docker.internal:8000' }).config.ttsUrl).toBe('http://host.docker.internal:8000')
     expect(createVoiceFeature(deps()).config).toEqual(loadConfig({}, ctx).voice)
+  })
+})
+
+describe('parseAvatarConfig', () => {
+  it('is off unless MIRA_AVATAR says on (the room and Athena stay off by default)', () => {
+    expect(parseAvatarConfig({}).defaultOn).toBe(false)
+    expect(parseAvatarConfig({ MIRA_AVATAR: '0' }).defaultOn).toBe(false)
+    for (const v of ['1', 'true', 'yes', 'on']) expect(parseAvatarConfig({ MIRA_AVATAR: v }).defaultOn).toBe(true)
   })
 })

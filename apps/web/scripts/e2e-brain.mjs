@@ -132,7 +132,7 @@ async function startDaemon({ port, dataDir, webDist }) {
   // MIRA_SECRETS=memory and MIRA_ATLAS=off: a throwaway daemon never opens the owner's Credential Manager or an Atlas folder.
   // MIRA_BRAIN and MIRA_VAULT_DIR are removed: the vault must be off until THIS script switches it on in Settings.
   const env = { ...process.env, DAEMON_PORT: String(port), DATA_DIR: dataDir, CLAUDE_BACKEND: 'fake', LOG_LEVEL: 'debug', WEB_DIST: webDist, MIRA_SECRETS: 'memory', MIRA_ATLAS: 'off' }
-  for (const k of ['ANTHROPIC_API_KEY', 'DEMO', 'MIRA_CONTAINER', 'MIRA_VOICE', 'MIRA_BRAIN', 'MIRA_JOBS', 'MIRA_VAULT_DIR', 'VOICE_TTS_URL', 'VOICE_STT_URL']) delete env[k]
+  for (const k of ['ANTHROPIC_API_KEY', 'DEMO', 'MIRA_CONTAINER', 'MIRA_VOICE', 'MIRA_AVATAR', 'MIRA_BRAIN', 'MIRA_JOBS', 'MIRA_VAULT_DIR', 'VOICE_TTS_URL', 'VOICE_STT_URL']) delete env[k]
   const child = spawn(process.execPath, ['--import', 'tsx', 'src/main.ts'], { cwd: daemonDir, env, stdio: ['ignore', 'pipe', 'pipe'] })
   const d = { child, out: '', all: '', exited: false }
   daemons.add(d)
