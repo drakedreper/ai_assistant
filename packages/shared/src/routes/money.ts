@@ -19,6 +19,13 @@ export const MoneyRoutes = {
   moneyRefresh: '/api/money/refresh',
   /** POST: the address that opens Atlas's own screens in a new tab (AtlasOpenResponse). Only the daemon's page gets it. */
   atlasOpen: '/api/money/atlas-open',
+  /**
+   * Phase 3 (additive). POST: start the Atlas sidecar now (MoneyRefreshResponse), e.g. after closing Atlas.exe. It never
+   * starts while Atlas.exe holds Atlas's lock (state atlas_open); it never retries on its own in that state.
+   */
+  moneyStart: '/api/money/start',
+  /** Phase 3 (additive). POST: hand Atlas back to Atlas.exe: stop the sidecar and keep the last numbers, marked stale. */
+  moneyHandBack: '/api/money/hand-back',
 } as const
 
 export const MoneyStatus = z.object({
