@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkVaultPath, resolveSegments, VaultPathError } from '../src/brain/paths'
+import { checkVaultPath, resolveSegments } from '../src/brain/paths'
 import { createBrainFeature } from '../src/brain/feature'
 import { BASE_VAULT, CANARY, notePath, runTool, vaultDaemon, type VaultDaemon } from './brainBlindUtil'
 
@@ -42,26 +42,41 @@ function shortName(dir: string, name: string): string | undefined {
   return undefined
 }
 
-describe('8.3 short names (syntax rule)', () => {
-  it('checkVaultPath refuses a segment shaped like a short name, folder or file', () => {
-    for (const p of ['50-inbox/_QUARA~1/x.md', '50-inbox/_quarantine/2026-1~1.md', '00-core/IDENTI~2.MD', '30-knowledge/ABC~12']) {
-      let code: string | undefined
-      try {
-        checkVaultPath(p, { markdownOnly: false })
-      } catch (e) {
-        code = e instanceof VaultPathError ? e.code : 'other'
-      }
-      expect(code, p).toBe('alias')
+describe('names shaped like a short name', () => {
+  it('checkVaultPath accepts a long name that merely looks like an 8.3 name (the realpath check decides)', () => {
+    for (const p of ['30-knowledge/x~1.md', '30-knowledge/Meeting~2.md', '30-knowledge/release~1.2.md', '30-knowledge/ABC~12', '30-knowledge/notes~draft.md']) {
+      expect(checkVaultPath(p, { markdownOnly: false }), p).toBe(p)
     }
   })
 
-  it('an ordinary tilde in a name is still fine', () => {
-    expect(checkVaultPath('30-knowledge/notes~draft.md')).toBe('30-knowledge/notes~draft.md')
-    expect(checkVaultPath('30-knowledge/v~2a.md')).toBe('30-knowledge/v~2a.md')
+  it('a real note named like a short name stays in the index through rescan, reindex and the watcher, and opens and saves', async () => {
+    const names = ['30-knowledge/x~1.md', '30-knowledge/Meeting~2.md', '30-knowledge/release~1.2.md']
+    const files: Record<string, string> = { ...BASE_VAULT }
+    for (const n of names) files[n] = `---\ntitle: T\n---\nbody of ${n}\n`
+    const d = await daemon(files)
+    const v = await d.daemon.features.brain.vault()
+    for (const n of names) expect(v.index.paths(), n).toContain(n)
+    await v.rescan()
+    for (const n of names) expect(v.index.paths(), `rescan ${n}`).toContain(n)
+    await v.reindex()
+    for (const n of names) expect(v.index.paths(), `reindex ${n}`).toContain(n)
+    writeFileSync(join(d.vaultDir, '30-knowledge', 'x~1.md'), '---\ntitle: T\n---\nedited outside\n')
+    const ext = await v.handleExternal(['30-knowledge/x~1.md'])
+    expect(ext.paths).toEqual(['30-knowledge/x~1.md'])
+    const read = await runTool(d, 'brain_read', { path: '30-knowledge/Meeting~2.md' })
+    expect(read.refused, read.text).toBe(false)
+    expect(read.text).toContain('body of 30-knowledge/Meeting~2.md')
+    const got = await d.call(notePath('30-knowledge/x~1.md'))
+    expect(got.status).toBe(200)
+    expect(await got.text()).toContain('edited outside')
+    const cur = await v.read('30-knowledge/release~1.2.md')
+    expect(cur).toBeDefined()
+    await v.save('30-knowledge/release~1.2.md', '---\ntitle: T\n---\nsaved\n', cur?.hash ?? '', { actor: 'user', tool: 'test' })
+    expect((await v.read('30-knowledge/release~1.2.md'))?.text).toContain('saved')
   })
 })
 
-describe('8.3 short names (filesystem check, behind the syntax rule)', () => {
+describe('8.3 short names (filesystem check, the one guard)', () => {
   const vaultRoot = (): string => {
     const root = realpathSync.native(mkdtempSync(join(tmpdir(), 'w3brain-alias-')))
     tmps.push(root)
@@ -70,7 +85,7 @@ describe('8.3 short names (filesystem check, behind the syntax rule)', () => {
     return root
   }
 
-  it('a real short name for an existing folder or file is refused even when the syntax rule is bypassed', async (ctx) => {
+  it('a real short name for an existing folder or file is refused by the realpath comparison', async (ctx) => {
     const root = vaultRoot()
     const qShort = shortName(join(root, '50-inbox'), '_quarantine')
     const fShort = shortName(join(root, '50-inbox', '_quarantine'), MAIL_FILE)

@@ -41,8 +41,6 @@ const SUPERSCRIPT_DIGITS = String.fromCharCode(0xb9, 0xb2, 0xb3)
 const DEVICE = new RegExp('^(con|prn|aux|nul|conin[$]|conout[$]|clock[$]|(com|lpt)[0-9' + SUPERSCRIPT_DIGITS + '])$', 'i')
 /** Characters Windows refuses in a file name (the colon has its own code). */
 const FORBIDDEN = /[<>"|?*]/
-/** The shape of a Windows 8.3 short name ("_QUARA~1", "2026-1~1.MD"): a tilde, digits, then a dot or the end. */
-const SHORT_NAME = /~[0-9]+(\.|$)/
 
 const fail = (code: VaultPathErrorCode, message: string): never => {
   throw new VaultPathError(code, message)
@@ -77,8 +75,8 @@ export function checkVaultPath(raw: unknown, opts: { markdownOnly?: boolean } = 
     if (s.endsWith('.') || s.endsWith(' ') || s.startsWith(' ')) return fail('trailing', 'a path segment must not start with a space or end with a dot or space')
     const stem = s.split('.')[0] ?? s
     if (DEVICE.test(stem.trimEnd())) return fail('device', 'path names a reserved device')
-    // A short name opens the same file as its long name but would be classified (layer, quarantine) by its own text.
-    if (SHORT_NAME.test(s)) return fail('alias', 'path must not use a short (8.3) file name')
+    // A name shaped like an 8.3 short name ("Meeting~2.md") is allowed here: it may be the file's real long name. An
+    // actual alias of an existing entry is refused by resolveSegments, which compares the given names with the realpath.
   }
   if ((opts.markdownOnly ?? true) && !p.endsWith('.md')) return fail('not_markdown', 'only .md notes are allowed')
   if ((opts.markdownOnly ?? true) && segments[segments.length - 1] === '.md') return fail('not_markdown', 'a note needs a name')
