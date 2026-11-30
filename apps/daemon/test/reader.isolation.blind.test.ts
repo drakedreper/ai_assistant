@@ -10,7 +10,7 @@
  *   - what a Reader returns is bounded and validated, whatever the mail asked for.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import type { AgentBackend, AgentSession, BackendEvent, OpenSessionOptions, ToolBinding, ToolResult, UserTurn } from '@ai-assistant/shared'
+import { JobsRoutes, type AgentBackend, type AgentSession, type BackendEvent, type OpenSessionOptions, type ToolBinding, type ToolResult, type UserTurn } from '@ai-assistant/shared'
 import type { HttpFetch } from '../src/accounts/http'
 import { createMemorySecretStore } from '../src/secrets/store'
 import { createTestBudget, json, makeDaemon, type TestDaemon } from './helpers'
@@ -230,7 +230,20 @@ describe('the Secretary never sees raw mail text (ADR 0005 item 6)', () => {
 
   it('the situation line (added to every Secretary turn) carries no mail subject, snippet or body', async () => {
     const { t } = await rig()
+    // Wave 3: the briefing's situation exists only while jobs are on; without this the check passed on an empty line.
+    expect((await t.call(JobsRoutes.jobsSettings, { method: 'PUT', json: { enabled: true } })).status).toBe(200)
     const sit = (t.laneExtras.situation?.() ?? '') as string
+    expect(sit).toMatch(/mail/i)
+    for (const c of CANARIES) expect(sit).not.toContain(c)
+  })
+
+  it('with "Claude reads mail and calendar" switched off, the situation line carries no calendar or mail fact at all', async () => {
+    const { t } = await rig()
+    expect((await t.call(JobsRoutes.jobsSettings, { method: 'PUT', json: { enabled: true } })).status).toBe(200)
+    expect(t.laneExtras.situation?.() ?? '').toMatch(/mail/i)
+    expect((await t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: false } })).status).toBe(200)
+    const sit = t.laneExtras.situation?.() ?? ''
+    expect(sit).not.toMatch(/mail|event/i)
     for (const c of CANARIES) expect(sit).not.toContain(c)
   })
 

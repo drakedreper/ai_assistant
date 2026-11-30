@@ -197,14 +197,25 @@ function approvalKind(tool: string): Approval['kind'] {
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 
-function describe(spec: ToolSpec, input: unknown, ev: PermissionRequestEvent, who: string): { title: string; detail: string; preview: string; refId?: string } {
+function describe(spec: ToolSpec, input: unknown, request: PermissionRequestEvent, who: string): { title: string; detail: string; preview: string; refId?: string } {
   const i = isRecord(input) ? input : {}
+  // For a tool whose input is personal text (ToolSpec.privateInput) the backend's own title and description are never
+  // used: they are generated from the input and may quote it, and unlike the preview they stay on the stored approval.
+  const ev: { title?: string | undefined; description?: string | undefined } = hasPrivateInput(spec.name) ? {} : request
   const clip = (s: string, n = 600) => truncate(redactSecrets(s), n)
   switch (spec.name) {
     case 'mail_send':
       return { title: ev.title ?? 'Send an email', detail: ev.description ?? `${who} wants to send a drafted email. It goes out only if you approve.`, preview: clip(`Draft ${str(i.draftId) || '(unknown)'}`), ...(str(i.draftId) ? { refId: str(i.draftId) } : {}) }
-    case 'mail_draft_reply':
-      return { title: ev.title ?? 'Draft a reply', detail: ev.description ?? `${who} prepared a draft reply. Sending is a separate approval.`, preview: clip(str(i.body)), ...(str(i.threadId) ? { refId: str(i.threadId) } : {}) }
+    case 'mail_draft_reply': {
+      // The recipient is on the card before anything is saved (the draft tool refuses any other address).
+      const to = oneLine(str(i.to)).slice(0, 320)
+      return {
+        title: ev.title ?? 'Draft a reply',
+        detail: `${who} prepared a draft reply to ${to || 'an address she did not give (it will not be saved)'}. Sending is a separate approval.`,
+        preview: clip(`To: ${to || '(not given)'}\n\n${str(i.body)}`),
+        ...(str(i.threadId) ? { refId: str(i.threadId) } : {}),
+      }
+    }
     case 'calendar_propose_event':
       return { title: ev.title ?? `Add "${truncate(oneLine(str(i.title)), 60)}" to your calendar`, detail: ev.description ?? 'Adds an event to your calendar.', preview: clip(`${str(i.title)} (${str(i.start)} to ${str(i.end)})`) }
     case 'brain_upsert_note':

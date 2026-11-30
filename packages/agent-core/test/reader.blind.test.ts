@@ -405,6 +405,58 @@ describe('Reader lane: it fails closed on any attempt to use a tool', () => {
   })
 })
 
+describe('Reader lane: what a session may have spent always reaches the budget (wave 3)', () => {
+  it('a timed-out session is charged its whole per-session cap, not 0', async () => {
+    const s = scripted(() => 'hang')
+    const r = rig(s.backend)
+    const out = await r.lane.read(task({ timeoutMs: 30, maxBudgetUsd: 0.04 }))
+    expect(out.ok).toBe(false)
+    if (!out.ok) {
+      expect(out.error).toBe('timeout')
+      expect(out.costUsd).toBeCloseTo(0.04, 6)
+    }
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.04 }])
+  })
+
+  it('a session whose stream ends without an answer (or its cost) is charged its cap too', async () => {
+    // A session whose event stream simply ends (the process died) with no turn_end and so no cost.
+    const backend: AgentBackend = {
+      kind: 'fake',
+      async open() {
+        return {
+          id: 's-dead',
+          send() {},
+          async interrupt() {},
+          resolvePermission() {},
+          events: { async *[Symbol.asyncIterator]() {} },
+          async close() {},
+        }
+      },
+    }
+    const r = rig(backend)
+    const out = await r.lane.read(task({ maxBudgetUsd: 0.03 }))
+    expect(out.ok).toBe(false)
+    if (!out.ok) expect(out.costUsd).toBeCloseTo(0.03, 6)
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.03 }])
+  })
+
+  it('the retry asks the budget again: a budget spent by the first session opens no second one', async () => {
+    const s = scripted(() => answer({ nope: 1 }, 0.02))
+    const r = rig(s.backend)
+    let checks = 0
+    r.budget.check = () => (++checks === 1 ? { ok: true } : { ok: false, reason: 'daily budget for reader used up' })
+    const out = await r.lane.read(task())
+    expect(out.ok).toBe(false)
+    if (!out.ok) {
+      expect(out.error).toBe('budget')
+      expect(out.costUsd).toBeCloseTo(0.02, 6)
+    }
+    expect(s.calls.length).toBe(1)
+    expect(checks).toBe(2)
+    expect(r.records).toEqual([{ lane: 'reader', cost: 0.02 }])
+  })
+})
+
 describe('Reader lane: budget and switches come before any backend call', () => {
   it('checks the reader budget before opening, and a refusal makes NO backend call', async () => {
     const s = scripted(() => answer(GOOD))

@@ -351,6 +351,7 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
     secrets,
     announceReset,
     publishSettings: () => commands?.publishSettings(),
+    renewConversation: () => void lane?.startFresh({ keepSeed: true }).catch(() => undefined),
     ...(opts.accounts?.fetch ? { fetch: opts.accounts.fetch } : {}),
     ...(opts.accounts?.mailIntervalMs !== undefined ? { mailIntervalMs: opts.accounts.mailIntervalMs } : {}),
     ...(opts.accounts?.calendarIntervalMs !== undefined ? { calendarIntervalMs: opts.accounts.calendarIntervalMs } : {}),

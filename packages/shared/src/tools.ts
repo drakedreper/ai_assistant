@@ -60,7 +60,7 @@ export const TOOL_SURFACE: ToolSpec[] = [
   { name: 'mail_search', server: 'mail', description: 'Search mail (snippets by default; full bodies on demand).', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: q },
   // Phase 6: the full bodies of one thread go to the tool-less Reader lane only (on demand, audited); she gets its summary.
   { name: 'mail_summarize_thread', server: 'mail', description: 'Summarise one mail thread (read on demand by the tool-less Reader; you get the summary, never the raw text).', lanes: ['secretary'], tier: 'T1', readOnly: true, input: z.object({ threadId: z.string().min(1).max(200) }) },
-  { name: 'mail_draft_reply', server: 'mail', description: 'Create a draft reply. Sending is a separate approval.', lanes: ['secretary'], tier: 'T4', readOnly: false, input: z.object({ threadId: z.string(), body: z.string() }) },
+  { name: 'mail_draft_reply', server: 'mail', description: 'Create a draft reply. Sending is a separate approval. Give "to": the address the reply goes to, exactly as mail_search shows it, so the user sees it on the approval card.', lanes: ['secretary'], tier: 'T4', readOnly: false, input: z.object({ threadId: z.string(), body: z.string(), to: z.string().max(320).optional() }) },
   { name: 'mail_send', server: 'mail', description: 'Send a drafted email.', lanes: ['secretary'], tier: 'T4', readOnly: false, input: z.object({ draftId: z.string() }) },
   { name: 'contacts_find', server: 'contacts', description: 'Find people.', lanes: ['secretary', 'reader'], tier: 'T0', readOnly: true, input: z.object({ query: z.string() }) },
   // --- finance (Atlas), read-only ---

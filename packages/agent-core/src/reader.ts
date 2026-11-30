@@ -195,12 +195,14 @@ export function createReaderLane(deps: ReaderDeps, options: ReaderLaneOptions = 
               break
           }
         }
-        return { kind: 'fail', error: 'backend', message: 'The Reader session ended without an answer.', costUsd }
+        // The stream ended without its cost: charge the session's cap (what it may have spent), never nothing.
+        return { kind: 'fail', error: 'backend', message: 'The Reader session ended without an answer.', costUsd: Math.max(costUsd, open.maxBudgetUsd ?? 0) }
       })()
       const out = await Promise.race([run, timeout])
       if (out === 'timeout') {
         void run.catch(() => undefined)
-        return { kind: 'fail', error: 'timeout', message: 'The Reader took too long.', costUsd }
+        // The session is closed before it reports its cost: charge its cap, so slow reads still reach the budget.
+        return { kind: 'fail', error: 'timeout', message: 'The Reader took too long.', costUsd: Math.max(costUsd, open.maxBudgetUsd ?? 0) }
       }
       return out
     } catch (err) {
@@ -252,6 +254,15 @@ export function createReaderLane(deps: ReaderDeps, options: ReaderLaneOptions = 
       let usage: TokenUsage | undefined
       try {
         for (let n = 0; n < 2; n++) {
+          if (n > 0) {
+            // The first session spent: the retry asks the budget again.
+            const again = deps.budget.check('reader')
+            if (!again.ok) {
+              lastError = truncate(again.reason, 160)
+              audit(anyTask, 'blocked', 'reader budget used up before the retry', spent)
+              return { ok: false, error: 'budget', message: lastError, costUsd: spent }
+            }
+          }
           // A second session gets the same tool-less options; only the turn says "try again".
           const a = await attempt(bounded, { ...open }, n > 0, timeoutMs)
           spent += a.costUsd

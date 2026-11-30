@@ -20,6 +20,11 @@ import { composeReaderBriefing, composeRuleBriefing, gatherFacts, situationText,
 export interface BriefingCommsSource {
   mail(): MailThread[] | null
   calendar(): CalendarEvent[] | null
+  /**
+   * The owner's "Claude reads mail and calendar" switch (CommsService.claudeReads). The situation line rides on every
+   * Secretary turn, so it carries calendar and mail facts only while this is true; absent counts as off.
+   */
+  claudeReads?(): boolean
 }
 
 export interface BriefingFeatureOptions {
@@ -131,7 +136,10 @@ export function createBriefingFeature(deps: FeatureDeps, opts: BriefingFeatureOp
 
     situation() {
       const src = sources()
-      return situationText(gatherFacts(src), src.now, src.moneyAlerts)
+      // Every Secretary turn carries this line to Claude: no calendar or mail fact unless the owner let Claude read them.
+      const c = safe(() => opts.comms?.(), undefined)
+      const reads = c ? safe(() => c.claudeReads?.() === true, false) : false
+      return situationText(gatherFacts(reads ? src : { ...src, events: null, mail: null }), src.now, src.moneyAlerts)
     },
 
     snapshotFragment: (): SnapshotFragment => {

@@ -121,6 +121,34 @@ describe('Claude reads mail and calendar: one switch, off by default', () => {
     expect(s.comms?.claudeReads).toBeUndefined()
   })
 
+  it('switching it OFF ends the Secretary conversation (it may quote gists and summaries); on, or off again, does not', async () => {
+    const { t } = await connected()
+    const fresh = t.lane.freshStarts
+    await t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: true } })
+    expect(t.lane.freshStarts).toBe(fresh)
+    await t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: false } })
+    expect(t.lane.freshStarts).toBe(fresh + 1)
+    // Already off: nothing to end (no token spent on a new conversation).
+    await t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: false } })
+    await t.call('/api/settings/comms', { method: 'PUT', json: { vips: ['boss@example.com'] } })
+    expect(t.lane.freshStarts).toBe(fresh + 1)
+  })
+
+  it('signing out of Google while Claude may read ends the Secretary conversation; while it may not, nothing to end', async () => {
+    const a = await connected()
+    await a.t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: true } })
+    const fresh = a.t.lane.freshStarts
+    expect((await a.t.call('/api/accounts/google', { method: 'DELETE' })).status).toBe(204)
+    expect(a.t.lane.freshStarts).toBe(fresh + 1)
+    await a.t.cleanup()
+    td = undefined
+
+    const b = await connected()
+    const before = b.t.lane.freshStarts
+    expect((await b.t.call('/api/accounts/google', { method: 'DELETE' })).status).toBe(204)
+    expect(b.t.lane.freshStarts).toBe(before)
+  })
+
   it('the switch is audited and refuses a non-boolean', async () => {
     const { t } = await connected()
     expect((await t.call('/api/settings/comms', { method: 'PUT', json: { claudeReads: 'yes' } })).status).toBe(400)

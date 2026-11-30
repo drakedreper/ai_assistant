@@ -102,6 +102,7 @@ export class CommsService {
   updateSettings(patch: { vips?: string[]; quickLinks?: QuickLink[]; claudeReads?: boolean }): string[] {
     const s = this.settings()
     const changes: string[] = []
+    const wasReading = s.claudeReads === true
     if (patch.claudeReads !== undefined) {
       if (patch.claudeReads) s.claudeReads = true
       else delete s.claudeReads
@@ -127,6 +128,8 @@ export class CommsService {
       changes.push(`Quick links set (${s.quickLinks.length})`)
     }
     this.saveSettings(s)
+    // Switched off: the Claude conversation may hold mail-derived text (gists, summaries) from while it was on.
+    if (wasReading && s.claudeReads !== true) this.readsRevoked()
     return changes
   }
 
@@ -144,6 +147,8 @@ export class CommsService {
 
   /** Forget a provider's data (signed out, or a new app registration). Derived caches (the Reader gists) go too. */
   drop(p: Provider): void {
+    // While Claude may read mail, her conversation may quote this account's mail: it must not outlive the account.
+    const wasReading = this.claudeReads()
     const c = this.cache()
     delete c[p]
     if (c.errors) delete c.errors[p]
@@ -153,6 +158,29 @@ export class CommsService {
         fn(p)
       } catch {
         // a listener must never stop the sign-out
+      }
+    }
+    if (wasReading) this.readsRevoked()
+  }
+
+  private readonly revokedListeners = new Set<() => void>()
+
+  /**
+   * Called when mail text Claude may have read must leave the Claude conversation: "Claude reads mail and calendar" was
+   * switched off, or an account was dropped (signed out, a new registration, another account) while it was on. The
+   * integrator ends the Secretary conversation (lane.startFresh). Returns the unsubscribe.
+   */
+  onReadsRevoked(fn: () => void): () => void {
+    this.revokedListeners.add(fn)
+    return () => this.revokedListeners.delete(fn)
+  }
+
+  private readsRevoked(): void {
+    for (const fn of [...this.revokedListeners]) {
+      try {
+        fn()
+      } catch {
+        // a listener must never stop the change
       }
     }
   }
@@ -377,10 +405,23 @@ export class CommsService {
     return { id, subject: raw.subject, account: p, ...(raw.webLink ? { webLink: raw.webLink } : {}), messages }
   }
 
-  /** Save a reply as a DRAFT in the account's own drafts (never sent; you send it from Gmail or Outlook). */
-  async draft(id: string, body: string): Promise<{ webLink?: string; provider: Provider; to?: string }> {
+  /** The address a reply draft for this thread goes to (the newest incoming message's Reply-To, else its From), if any. */
+  replyAddress(id: string): string | undefined {
+    try {
+      return this.find(id).raw.reply?.toEmail
+    } catch {
+      return undefined
+    }
+  }
+
+  /**
+   * Save a reply as a DRAFT in the account's own drafts (never sent; you send it from Gmail or Outlook). `expectTo` is
+   * the recipient the owner approved (the assistant's draft tool): any other recipient now refuses, nothing is saved.
+   */
+  async draft(id: string, body: string, expectTo?: string): Promise<{ webLink?: string; provider: Provider; to?: string }> {
     const { p, raw, me } = this.find(id)
     if (!raw.reply) throw new ProviderError('There is no message from someone else to reply to in this thread.', 409)
+    if (expectTo !== undefined && expectTo.trim().toLowerCase() !== raw.reply.toEmail.toLowerCase()) throw new ProviderError('The reply address of this thread changed since it was approved; nothing was saved.', 409, 'recipient_changed')
     if (!this.d.oauth.can(p, 'drafts')) throw new ProviderError('Drafts were not allowed when you signed in to Google. Sign in again in Settings and tick "Manage drafts" to save replies there.', 409, 'drafts_not_allowed')
     const reply = raw.reply
     if (p === 'google') {

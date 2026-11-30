@@ -29,6 +29,7 @@ type GMsg = {
   from?: GAddr
   toRecipients?: GAddr[]
   ccRecipients?: GAddr[]
+  replyTo?: GAddr[]
   body?: { contentType?: string; content?: string }
 }
 
@@ -42,7 +43,7 @@ export async function microsoftProfile(f: HttpFetch, token: string): Promise<str
   return (me.mail ?? me.userPrincipalName ?? '').toLowerCase()
 }
 
-const SELECT = 'id,conversationId,subject,bodyPreview,receivedDateTime,sentDateTime,isRead,isDraft,importance,flag,webLink,inferenceClassification,from,toRecipients,ccRecipients'
+const SELECT = 'id,conversationId,subject,bodyPreview,receivedDateTime,sentDateTime,isRead,isDraft,importance,flag,webLink,inferenceClassification,from,toRecipients,ccRecipients,replyTo'
 
 /** Group inbox and sent messages into threads. Exported for tests. */
 export function groupGraphMessages(inbox: GMsg[], sent: GMsg[], me: string): RawThread[] {
@@ -64,7 +65,8 @@ export function groupGraphMessages(inbox: GMsg[], sent: GMsg[], me: string): Raw
       if (e && e !== me) participants.add(e)
     }
     const link = safeHttpUrl(lastIn.m.webLink)
-    const replyTo = addr(lastIn.m.from).email
+    // Outlook's createReply addresses the draft to the message's Reply-To when it has one: so does the app (shown first).
+    const replyTo = addr(lastIn.m.replyTo?.find((a) => a.emailAddress?.address) ?? lastIn.m.from).email
     out.push({
       id: `m:${conv}`,
       provider: 'microsoft',

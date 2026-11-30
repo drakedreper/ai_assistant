@@ -34,7 +34,9 @@ function comms(now: () => number) {
     { id: 'm-2', from: 'Ann', fromEmail: 'ann@example.org', subject: 'Lunch?', snippet: 'lunch', receivedAt: new Date(now() - 7_200_000).toISOString(), unread: true, triage: 'needs_reply', sensitivity: 'normal', account: 'google' },
     { id: 'm-3', from: 'Private', fromEmail: 'p@example.org', subject: 'Private', snippet: 'x', receivedAt: new Date(now() - 7_200_000).toISOString(), unread: true, triage: 'needs_reply', sensitivity: 'private', account: 'google' },
   ]
-  return { mail: () => mail, calendar: () => events }
+  // The owner's "Claude reads mail and calendar" switch; tests flip it through `reads.on`.
+  const reads = { on: false }
+  return { mail: () => mail, calendar: () => events, claudeReads: () => reads.on, reads }
 }
 
 interface FakeReader extends ReaderLane {
@@ -64,7 +66,7 @@ function fakeReader(): FakeReader {
  * among the feature tools), with test sources through CreateDaemonOptions.briefing: real runner, real SQLite, the real
  * snapshot builder and lane extras. Only the jobs' time zone is pinned through the factory seam.
  */
-async function daemon(reader?: ReaderLane, onDisk = false): Promise<TestDaemon & { briefing: BriefingFeature }> {
+async function daemon(reader?: ReaderLane, onDisk = false): Promise<TestDaemon & { briefing: BriefingFeature; source: () => ReturnType<typeof comms> }> {
   // onDisk: a real SQLite file (the default test database is in memory), so the disk can be searched.
   const tmp = onDisk ? makeTmp('briefing-disk-') : undefined
   if (tmp) dirs.push(tmp.cleanup)
@@ -88,7 +90,7 @@ async function daemon(reader?: ReaderLane, onDisk = false): Promise<TestDaemon &
   })
   open.push(d)
   await d.daemon.features.jobs.start()
-  return Object.assign(d, { briefing: d.daemon.features.briefing })
+  return Object.assign(d, { briefing: d.daemon.features.briefing, source: () => (source ??= comms(holder.clock!)) })
 }
 const put = (d: TestDaemon, path: string, body: unknown) => d.call(path, { method: 'PUT', json: body })
 async function runBriefing(d: TestDaemon): Promise<void> {
@@ -186,9 +188,24 @@ describe('jobs on, Claude not allowed: the rule briefing', () => {
     expect(JSON.stringify(list)).not.toMatch(/Boss|urgent-example|Quokkafund/)
   })
 
+  it('situation while Claude may NOT read mail and calendar (the default): no calendar or mail fact at all', async () => {
+    const d = await daemon()
+    await put(d, JobsRoutes.jobsSettings, { enabled: true })
+    expect(d.source().reads.on).toBe(false)
+    const s = d.laneExtras.situation?.() ?? ''
+    expect(s).not.toMatch(/Next event|events|mail/i)
+    expect(s).not.toContain('Zebracorn')
+    // Switched on, the facts come (and go again when switched off).
+    d.source().reads.on = true
+    expect(d.laneExtras.situation?.() ?? '').toContain('2 mails need a reply.')
+    d.source().reads.on = false
+    expect(d.laneExtras.situation?.() ?? '').not.toMatch(/mail/i)
+  })
+
   it('situation: next event and needs-reply counts, no title or subject; it changes only with the facts', async () => {
     const d = await daemon()
     await put(d, JobsRoutes.jobsSettings, { enabled: true })
+    d.source().reads.on = true
     const s = d.laneExtras.situation?.() ?? ''
     expect(s).toContain(`Next event today at ${hhmm(new Date(d.clock.now() + 2 * 3_600_000))}.`)
     expect(s).toContain('2 mails need a reply.')
