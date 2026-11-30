@@ -469,6 +469,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   }
   commands = new Commands(ctx)
   commands.onInterrupt = () => void stage?.hub.bargeIn()
+  // Brain (phase 5): proposal decisions go to the live vault while it is open, the fixture proposals otherwise.
+  commands.brainProposals = () => features.brain.proposalDecider()
   terminals = createTerminalFeature({
     config,
     store,

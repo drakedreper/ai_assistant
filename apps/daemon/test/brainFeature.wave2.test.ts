@@ -20,12 +20,11 @@ afterEach(async () => {
   for (const t of tmps.splice(0)) rmSync(t, { recursive: true, force: true })
 })
 
-/** A vault daemon whose watcher waits a minute (so only what the test does reaches git), with the proposal route wired. */
+/** A vault daemon whose watcher waits a minute (so only what the test does reaches git). The proposal route is wired by
+ * app.ts itself (commands.brainProposals), so these tests prove that wiring too. */
 async function daemon(files: Record<string, string> = BASE_VAULT): Promise<VaultDaemon> {
   const d = await vaultDaemon(files, { featureFactories: { brain: (deps, o) => createBrainFeature(deps, { ...o, watchDebounceMs: 60_000 }) } })
   open.push(d)
-  // The one line app.ts needs (needs_from_integrator): the core proposal route asks the brain feature first.
-  d.daemon.commands.brainProposals = () => d.daemon.features.brain.proposalDecider()
   return d
 }
 const read = (d: VaultDaemon, rel: string): string => readFileSync(join(d.vaultDir, ...rel.split('/')), 'utf8')
@@ -225,6 +224,19 @@ describe('the tools', () => {
     expect(text).toContain('title: Beta')
     const refused = await runTool(d, 'brain_upsert_note', { path: '30-knowledge/beta.md', frontmatterPatch: { sensitivity: 'normal' } })
     expect(refused.refused).toBe(true)
+  })
+
+  // The blind tests refuse an upsert on an EXISTING journal or inbox note, which the vault policy refuses too (no assistant
+  // replace there). A NEW note in those folders is a create, which the policy allows the assistant (appendJournal and
+  // writeCapture create files there), so only the tool's own folder rule stops a forged older day or an inbox note that
+  // skips the capture path (and its mail-to-quarantine rule).
+  it('brain_upsert_note refuses to create a new journal day or a new inbox note', async () => {
+    const d = await daemon()
+    for (const path of ['20-journal/2025/2025-01-01.md', '50-inbox/forged.md']) {
+      const r = await runTool(d, 'brain_upsert_note', { path, bodyPatch: `${CANARY} forged` })
+      expect(r.refused, `${path}: ${r.text}`).toBe(true)
+      expect(() => read(d, path)).toThrow()
+    }
   })
 
   it('brain_journal_append creates today with its heading and keeps entries as indented bullets', async () => {
