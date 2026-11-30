@@ -318,6 +318,15 @@ export function restoreBackup(backupFile: string, destFile: string): void {
     rmSync(tmp, { force: true })
     try {
       src.prepare('VACUUM INTO ?').run(tmp)
+      // Backups made before the scrub existed still hold a Claude conversation id: drop it here too, before the rename.
+      const out = new Database(tmp)
+      try {
+        out.pragma('secure_delete = ON')
+        if (hasTable(out, 'kv')) out.prepare(`DELETE FROM kv WHERE key LIKE 'lane.%.backendSessionId'`).run()
+        out.exec('VACUUM')
+      } finally {
+        out.close()
+      }
       renameSync(tmp, destFile)
     } finally {
       rmSync(tmp, { force: true })

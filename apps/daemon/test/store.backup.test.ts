@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Approval } from '@ai-assistant/shared'
+import { createLaneStore } from '../src/store/laneStore'
+import { restoreBackup } from '../src/store/backup'
 import { BACKUP_EXCLUSIONS, LATEST_VERSION, MIGRATIONS, StageStore, migrate, openStore, writeScrubbedBackup } from '../src/store'
 import { HISTORY_KV } from '../src/money/history'
 import { makeTmp } from './helpers'
@@ -99,8 +101,10 @@ describe('backups never hold her memory, the mail cache or a private preview', (
     const dir = tmpDir()
     const s = openStore({ file: join(dir, 'app.db') })
     cleanups.push(() => s.close())
-    s.kvSet('lane.secretary.backendSessionId', 'session-canary-7f3k9q2m')
-    s.kvSet('lane.reader.backendSessionId', 'session-canary-b1x8c4n6')
+    // the real write path: saveBackendSessionId also writes lane_sessions
+    const lanes = createLaneStore(s, { now: () => new Date('2026-11-30T10:00:00.000Z'), newId: () => 'id' as never })
+    lanes.saveBackendSessionId('secretary', 'session-canary-7f3k9q2m')
+    lanes.saveBackendSessionId('reader', 'session-canary-b1x8c4n6')
     s.kvSet('control', CONTROL)
     const dest = join(dir, 'backups', 'sess.db')
     await s.backup(dest)
@@ -111,8 +115,36 @@ describe('backups never hold her memory, the mail cache or a private preview', (
     } finally {
       copy.close()
     }
-    expect(readFileSync(dest).includes('session-canary-7f3k9q2m')).toBe(false)
+    expect(lanes.loadBackendSessionId('secretary')).toBe('session-canary-7f3k9q2m')
+    const restored = join(dir, 'restored', 'app.db')
+    restoreBackup(dest, restored)
+    const rdb = new Database(restored, { readonly: true })
+    try {
+      expect(rdb.prepare("SELECT COUNT(*) AS n FROM kv WHERE key LIKE 'lane.%.backendSessionId'").get()).toEqual({ n: 0 })
+    } finally {
+      rdb.close()
+    }
     expect(s.kvGet('lane.secretary.backendSessionId')).toBe('session-canary-7f3k9q2m') // the live database keeps it
+  })
+
+  it('restoring a backup made before the scrub existed drops the conversation id too (Wave 3)', () => {
+    const dir = tmpDir()
+    const file = join(dir, 'old.db')
+    const old = new Database(file)
+    migrate(old, MIGRATIONS)
+    old.prepare("INSERT INTO kv (key, value_json, updated_at) VALUES ('lane.secretary.backendSessionId', ?, 'now')").run(JSON.stringify('legacy-session-canary-q9w2e7'))
+    old.prepare("INSERT INTO kv (key, value_json, updated_at) VALUES ('control', ?, 'now')").run(JSON.stringify(CONTROL))
+    old.close()
+    const dest = join(dir, 'restored', 'app.db')
+    restoreBackup(file, dest)
+    const r = new Database(dest, { readonly: true })
+    try {
+      expect(r.prepare("SELECT COUNT(*) AS n FROM kv WHERE key LIKE 'lane.%.backendSessionId'").get()).toEqual({ n: 0 })
+      expect(r.prepare("SELECT 1 FROM kv WHERE key = 'control'").get()).toBeDefined()
+    } finally {
+      r.close()
+    }
+    expect(readFileSync(dest).includes('legacy-session-canary-q9w2e7')).toBe(false)
   })
 
   it('the pre-migration backup is scrubbed the same way', () => {
