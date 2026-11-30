@@ -88,11 +88,6 @@ describe('swMayStore: what the worker may keep', () => {
     expect(rules.mayStore({ status: 200, type: 'basic', headers: headers(js) }, 'cache-first')).toBe(true)
   })
 
-  it('never keeps a response that sets a cookie', () => {
-    expect(rules.mayStore({ status: 200, type: 'basic', headers: headers({ ...html, 'set-cookie': 'aia_sid_7421=x; HttpOnly' }) }, 'network-first')).toBe(false)
-    expect(rules.mayStore({ status: 200, type: 'basic', headers: headers({ ...js, 'set-cookie': 'a=b' }) }, 'cache-first')).toBe(false)
-  })
-
   it('never keeps no-store or private answers, errors, redirects, opaque or non-HTML pages', () => {
     expect(rules.mayStore({ status: 200, type: 'basic', headers: headers({ ...html, 'cache-control': 'no-store' }) }, 'network-first')).toBe(false)
     expect(rules.mayStore({ status: 200, type: 'basic', headers: headers({ ...js, 'cache-control': 'private, no-cache' }) }, 'cache-first')).toBe(false)
@@ -109,6 +104,12 @@ describe('swMayStore: what the worker may keep', () => {
     expect(rules.shellKey(`${O}/index.html`)).toBe('/')
     expect(rules.shellKey(`${O}/settings`)).toBeNull()
   })
+
+  it('never stores a page load that has a query string (the one-time ?code= sign-in link)', () => {
+    expect(rules.shellKey(`${O}/?code=abc`)).toBeNull()
+    expect(rules.shellKey(`${O}/index.html?code=abc`)).toBeNull()
+    expect(rules.shellKey(`${O}/?x=1`)).toBeNull()
+  })
 })
 
 // ------------------------------------------------------------------ the whole generated worker, against a fake worker global
@@ -118,6 +119,8 @@ interface FakeRes {
   type: string
   headers: { get(n: string): string | null; has(n: string): boolean }
   body: string
+  /** Like Response.url: the URL it was fetched from (set by the fake fetch), kept by clone() and by the cache. */
+  url: string
   clone(): FakeRes
 }
 const res = (body: string, h: Record<string, string>, status = 200): FakeRes => {
@@ -127,7 +130,8 @@ const res = (body: string, h: Record<string, string>, status = 200): FakeRes => 
     type: 'basic',
     headers: { get: (n) => lower[n.toLowerCase()] ?? null, has: (n) => n.toLowerCase() in lower },
     body,
-    clone: () => res(body, h, status),
+    url: '',
+    clone: () => Object.assign(res(body, h, status), { url: r.url }),
   }
   return r
 }
@@ -158,6 +162,7 @@ function runWorker(network: (url: string) => FakeRes | Error) {
     fetched.push(url)
     const out = network(url)
     if (out instanceof Error) throw out
+    out.url = url
     return out
   }
   const listeners: Record<string, (e: unknown) => void> = {}
@@ -212,9 +217,47 @@ describe('the generated worker', () => {
     expect([...w.store.keys()]).toEqual([w.built.cacheName])
   })
 
-  it('a precache answer that sets a cookie fails the install (nothing with a cookie is ever kept)', async () => {
-    const w = runWorker((url) => (new URL(url).pathname === '/' ? res(INDEX, { 'content-type': 'text/html', 'set-cookie': 'aia_sid_7421=x' }) : shellNet(url)))
+  it('a precache answer that is not storable (no-store) fails the install', async () => {
+    const w = runWorker((url) => (new URL(url).pathname === '/' ? res(INDEX, { 'content-type': 'text/html', 'cache-control': 'no-store' }) : shellNet(url)))
     await expect(w.lifecycle('install')).rejects.toThrow(/not storable/)
+  })
+
+  it('the path allow-list: a same-origin GET 200 that is not "/" or a hashed asset is never stored, HTML or JSON', async () => {
+    // Every answer here is a storable-looking plain 200 (no no-store, no private): only the path keeps it out.
+    const w = runWorker((url) => {
+      const p = new URL(url).pathname
+      if (p === '/' || p.startsWith('/assets/index-')) return shellNet(url)
+      if (p.endsWith('.json')) return res('{"private":"data"}', { 'content-type': 'application/json' })
+      return res('<!doctype html><p>other page</p>', { 'content-type': 'text/html; charset=utf-8' })
+    })
+    await w.lifecycle('install')
+    const shell = ['/', '/assets/index-B9x_k2Qa.js', '/assets/index-Dk3l9aZz.css']
+    for (const path of ['/settings', '/communication', '/data.json', '/theme-init.js', '/icons/icon-192.png', '/assets/model.vrm', '/assets/x.json']) {
+      await w.request(path, 'navigate')
+      await w.request(path)
+      await w.request(path, 'same-origin')
+    }
+    await new Promise((r) => setTimeout(r, 0))
+    expect([...(w.store.get(w.built.cacheName) as Map<string, FakeRes>).keys()].sort()).toEqual(shell)
+    for (const v of (w.store.get(w.built.cacheName) as Map<string, FakeRes>).values()) expect(v.body).not.toMatch(/private|other page/)
+  })
+
+  it('a page load with the one-time ?code= leaves no cached response whose URL contains code=', async () => {
+    const w = runWorker(shellNet)
+    await w.lifecycle('install')
+    const answer = await w.request('/?code=abc', 'navigate')
+    expect(answer).not.toBe('bypass')
+    expect((answer as FakeRes).url).toContain('code=abc')
+    await w.request('/index.html?code=abc', 'navigate')
+    await new Promise((r) => setTimeout(r, 0))
+    for (const m of w.store.values()) {
+      for (const [k, v] of m) {
+        expect(k).not.toContain('code=')
+        expect(v.url).not.toContain('code=')
+      }
+    }
+    // The shell itself is still there (from the install), untouched by the page load.
+    expect((w.store.get(w.built.cacheName) as Map<string, FakeRes>).get('/')?.url).toBe(`${O}/`)
   })
 
   it('never answers /api, /ws, /oauth or /hooks requests, and none of them ever lands in a cache', async () => {
@@ -242,18 +285,18 @@ describe('the generated worker', () => {
     expect((offline as FakeRes).body).toContain('v2')
   })
 
-  it('assets come from the cache once kept; a fresh one is kept only without Set-Cookie', async () => {
+  it('assets come from the cache once kept; a fresh one is kept unless it says no-store', async () => {
     const w = runWorker((url) =>
-      new URL(url).pathname === '/assets/lazy-Cookie12.js' ? res('lazy', { 'content-type': 'text/javascript', 'set-cookie': 'a=b' }) : shellNet(url),
+      new URL(url).pathname === '/assets/lazy-NoStore1.js' ? res('lazy', { 'content-type': 'text/javascript', 'cache-control': 'no-store' }) : shellNet(url),
     )
     await w.lifecycle('install')
     const before = w.fetched.length
     await w.request('/assets/index-B9x_k2Qa.js')
     expect(w.fetched.length).toBe(before)
     await w.request('/assets/chunk-AbCdEf12.js')
-    await w.request('/assets/lazy-Cookie12.js')
+    await w.request('/assets/lazy-NoStore1.js')
     const keys = [...(w.store.get(w.built.cacheName) as Map<string, FakeRes>).keys()]
     expect(keys).toContain('/assets/chunk-AbCdEf12.js')
-    expect(keys).not.toContain('/assets/lazy-Cookie12.js')
+    expect(keys).not.toContain('/assets/lazy-NoStore1.js')
   })
 })

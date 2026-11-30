@@ -58,23 +58,32 @@ function swDecide(req, origin) {
   return 'bypass'
 }
 
-/** The cache key a network-first answer is stored under, or null when that page load is not stored (only "/" is). */
+/**
+ * The cache key a network-first answer is stored under, or null when that page load is not stored. Only "/" (or
+ * /index.html) with NO query string is stored: a page load like /?code=... (the one-time sign-in link) is answered from the
+ * network but never kept, so the code cannot end up in Cache Storage (a cached Response keeps its request URL).
+ */
 function swShellKey(url) {
-  var p = new URL(url).pathname
+  var u = new URL(url)
+  if (u.search !== '') return null
+  var p = u.pathname
   return p === '/' || p === '/index.html' ? '/' : null
 }
 
 /**
- * May this response be stored? Only a plain 200 from this origin ('basic'), never one that sets a cookie or asks not to be
- * stored, and index.html only when it is HTML.
+ * May this response be stored? Only a plain 200 from this origin ('basic') that does not ask not to be stored, and
+ * index.html only when it is HTML.
  *   res: { status, type, headers: { get(name) } }   kind: 'network-first' | 'cache-first'
+ * There is no Set-Cookie check on purpose: Set-Cookie is a forbidden response header, so a worker never sees it
+ * (headers.get('set-cookie') is always null there). What keeps cookies and private answers out of the cache is the path
+ * allow-list: only "/" (swShellKey) and hashed /assets/* files (swDecide) are ever stored, and the daemon sets cookies only
+ * under /api/auth/*, which the worker never intercepts (SW_NEVER).
  */
 function swMayStore(res, kind) {
   if (!res || res.status !== 200) return false
   if (res.type !== undefined && res.type !== 'basic') return false
   var h = res.headers
   if (!h || typeof h.get !== 'function') return false
-  if (h.get('set-cookie') !== null && h.get('set-cookie') !== undefined) return false
   var cc = (h.get('cache-control') || '').toLowerCase()
   if (cc.indexOf('no-store') !== -1 || cc.indexOf('private') !== -1) return false
   if (kind === 'network-first') return (h.get('content-type') || '').toLowerCase().indexOf('text/html') === 0
