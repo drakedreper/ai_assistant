@@ -1,12 +1,12 @@
-// Fails when the entry chunk of a web build is over the budget (default 500 KB, i.e. 500 * 1000 bytes).
+// Fails when the first-screen JavaScript of a web build is over the budget (default 700 KB, i.e. 700 * 1000 bytes).
 // Usage: node scripts/check-bundle-budget.mjs [distDir] [budgetKB]   (run after `vite build`, wired into verify.sh).
-// The entry chunk is the module script named by dist/index.html: the code every first screen pays for. Views, three.js,
-// xterm and the charts are lazy chunks and are not counted here.
+// First-screen JS = the module script named by dist/index.html plus every <link rel="modulepreload"> chunk it lists (the
+// entry's static imports). Views, three.js, xterm and the charts are lazy chunks and are not counted here.
 import { readFileSync, statSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const dist = resolve(process.argv[2] ?? 'dist')
-const budgetKB = Number(process.argv[3] ?? 500)
+const budgetKB = Number(process.argv[3] ?? 700)
 if (!Number.isFinite(budgetKB) || budgetKB <= 0) {
   console.error('bundle budget: the budget must be a positive number of KB')
   process.exit(2)
@@ -24,9 +24,16 @@ if (!m) {
   console.error('bundle budget: index.html names no module script')
   process.exit(2)
 }
-const bytes = statSync(join(dist, m[1].replace(/^\//, ''))).size
-const kb = bytes / 1000
-console.log(`bundle budget: entry ${m[1]} is ${kb.toFixed(1)} KB (budget ${budgetKB} KB)`)
+const sizeOf = (href) => statSync(join(dist, href.replace(/^\//, ''))).size
+const entryKB = sizeOf(m[1]) / 1000
+// The first screen also downloads every chunk the entry imports statically, which index.html lists as modulepreload.
+const preloads = [...html.matchAll(/<link[^>]*>/g)]
+  .map((l) => l[0])
+  .filter((tag) => /rel="modulepreload"/.test(tag))
+  .map((tag) => /href="([^"]+)"/.exec(tag)?.[1])
+  .filter(Boolean)
+const kb = (sizeOf(m[1]) + preloads.reduce((n, h) => n + sizeOf(h), 0)) / 1000
+console.log(`bundle budget: entry ${m[1]} is ${entryKB.toFixed(1)} KB; first-screen JS with ${preloads.length} preloaded chunks is ${kb.toFixed(1)} KB (budget ${budgetKB} KB)`)
 if (kb > budgetKB) {
   console.error('bundle budget: FAILED. Lazy-load the new heavy code (React.lazy / import()) instead of raising the budget.')
   process.exit(1)

@@ -1,5 +1,5 @@
 import { Info } from 'lucide-react'
-import { Suspense, lazy } from 'react'
+import { Suspense } from 'react'
 import { Notifications } from '../components/Notifications'
 import { useStore } from '../state/store'
 import { TodayView } from '../views/today'
@@ -8,18 +8,20 @@ import { ConnectionBanner, useLinkDown } from './ConnectionBanner'
 import { HerSpace, MiniDock } from './HerSpace'
 import { Rail } from './Rail'
 import { TopBar } from './TopBar'
+import { lazyView } from './lazyView'
+import { ViewBoundary } from './ViewBoundary'
 
 const VIEW_SECTION = { today: 'briefing', brain: 'brain', life: 'life', money: 'money', world: 'world' } as const
 
 // Today is the first screen and stays in the entry chunk; every other view (with recharts, dnd-kit and its own
 // components) is a chunk fetched the first time its rail button is used.
-const BrainView = lazy(() => import('../views/brain').then((m) => ({ default: m.BrainView })))
-const LifeView = lazy(() => import('../views/life').then((m) => ({ default: m.LifeView })))
-const MoneyView = lazy(() => import('../views/money').then((m) => ({ default: m.MoneyView })))
-const SettingsView = lazy(() => import('../views/settings').then((m) => ({ default: m.SettingsView })))
-const WorkView = lazy(() => import('../views/work').then((m) => ({ default: m.WorkView })))
-const WorldView = lazy(() => import('../views/world').then((m) => ({ default: m.WorldView })))
-const CommunicationView = lazy(() => import('../views/communication').then((m) => ({ default: m.CommunicationView })))
+const BrainView = lazyView(() => import('../views/brain').then((m) => ({ default: m.BrainView })))
+const LifeView = lazyView(() => import('../views/life').then((m) => ({ default: m.LifeView })))
+const MoneyView = lazyView(() => import('../views/money').then((m) => ({ default: m.MoneyView })))
+const SettingsView = lazyView(() => import('../views/settings').then((m) => ({ default: m.SettingsView })))
+const WorkView = lazyView(() => import('../views/work').then((m) => ({ default: m.WorkView })))
+const WorldView = lazyView(() => import('../views/world').then((m) => ({ default: m.WorldView })))
+const CommunicationView = lazyView(() => import('../views/communication').then((m) => ({ default: m.CommunicationView })))
 
 function ViewFallback() {
   return <div className="grid h-full place-items-center py-16 text-sm text-muted">Loading…</div>
@@ -75,7 +77,7 @@ export function Shell() {
           {roomMode !== 'full' && (
             <main key={view} className="fade-up min-h-0 min-w-0 flex-1 overflow-y-auto pr-1" aria-label={view}>
               <SampleDataNote />
-              <Suspense fallback={<ViewFallback />}><Stage /></Suspense>
+              <ViewBoundary key={view}><Suspense fallback={<ViewFallback />}><Stage /></Suspense></ViewBoundary>
             </main>
           )}
         </div>
