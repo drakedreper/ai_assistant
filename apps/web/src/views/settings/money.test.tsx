@@ -14,7 +14,7 @@ function switches(html: string): string[] {
   return html.match(/<button[^>]*role="switch"[^>]*>/g) ?? []
 }
 
-describe('Settings, Money (placeholder)', () => {
+describe('Settings, Money', () => {
   it('is in the navigation once, right after Integrations, and reachable by its friendly names', () => {
     expect(SECTIONS.filter((s) => s === 'money')).toHaveLength(1)
     expect(SECTIONS[SECTIONS.indexOf('integrations') + 1]).toBe('money')
@@ -23,25 +23,43 @@ describe('Settings, Money (placeholder)', () => {
     expect(toSection('finance')).toBe('money')
   })
 
-  it('says it is not built, shows what the daemon reports, and every control is disabled', () => {
+  it('without a Phase 3 daemon: says so, shows nothing as reported, and the switch is disabled', () => {
     const bare = renderToStaticMarkup(<MoneySectionView />)
-    expect(bare).toContain('Not built yet (plan phase 3)')
-    expect(bare).toContain('Not reported by this daemon: off.')
+    expect(bare).toContain('This daemon does not report Money')
+    expect(bare).toContain('Not reported')
     expect(switches(bare)).toHaveLength(1)
     for (const s of switches(bare)) expect(s).toContain('disabled=""')
+  })
 
-    const reported = renderToStaticMarkup(<MoneySectionView settings={{ enabled: false, state: 'atlas_open', atlasHomeOk: false, lastError: 'ATLAS_HOME must be an absolute folder path' }} />)
+  it('shows what the daemon reports, and the switch works once it does', () => {
+    const reported = renderToStaticMarkup(<MoneySectionView settings={{ enabled: false, state: 'atlas_open', atlasHomeOk: false, lastError: 'ATLAS_HOME must be an absolute folder path' }} onToggle={() => undefined} />)
     expect(reported).toContain('Atlas.exe is open: close it to let Mira read Atlas')
     expect(reported).toContain('Not set up (ATLAS_HOME)')
     expect(reported).toContain('ATLAS_HOME must be an absolute folder path')
     expect(reported).toContain('Samples')
-    for (const s of switches(reported)) expect(s).toContain('disabled=""')
+    expect(reported).not.toContain('This daemon does not report Money')
+    for (const s of switches(reported)) expect(s).not.toContain('disabled=\"\"')
+    const busy = renderToStaticMarkup(<MoneySectionView settings={{ enabled: true, state: 'running', atlasHomeOk: true }} busy onToggle={() => undefined} onOpen={() => undefined} />)
+    for (const s of switches(busy)) expect(s).toContain('disabled=""')
+  })
+
+  it('offers no field for the Atlas folder (it comes from ATLAS_HOME only)', () => {
+    const html = renderToStaticMarkup(<MoneySectionView settings={{ enabled: true, state: 'running', atlasHomeOk: true }} onToggle={() => undefined} onOpen={() => undefined} />)
+    expect(html).not.toMatch(/<input/)
+    expect(html).toContain('cannot be changed from this page')
+  })
+
+  it('renders live and stale numbers with their age', () => {
+    const now = new Date('2026-11-30T10:00:00.000Z')
+    const live = renderToStaticMarkup(<MoneySectionView now={now} settings={{ enabled: true, state: 'running', atlasHomeOk: true }} source={{ state: 'live', updatedAt: '2026-11-30T08:00:00.000Z' }} />)
+    expect(live).toContain('Live from Atlas, read 2 h ago')
+    const stale = renderToStaticMarkup(<MoneySectionView now={now} settings={{ enabled: false, state: 'off', atlasHomeOk: true }} source={{ state: 'stale', updatedAt: '2026-11-30T08:00:00.000Z' }} />)
+    expect(stale).toContain('Stale: the last good numbers')
   })
 
   it('renders the sample Settings as off', () => {
-    const html = renderToStaticMarkup(<MoneySectionView settings={snap.settings.money} source={snap.finance.source} />)
+    const html = renderToStaticMarkup(<MoneySectionView settings={snap.settings.money} source={snap.finance.source} onToggle={() => undefined} />)
     expect(html).toContain('aria-checked="false"')
-    expect(html).toContain('Saved as off')
   })
 })
 

@@ -3,7 +3,7 @@ import { AlertTriangle, Check, PieChart } from 'lucide-react'
 import { useMemo } from 'react'
 import { Badge, Gauge, Panel } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
-import { fmtWhole, monthLong, num } from '../lib'
+import { DEFAULT_CURRENCY, fmtWhole as fmtWholeN, monthLong, num } from '../lib'
 
 interface Row {
   id: string
@@ -31,7 +31,8 @@ const BAR: Record<State, string> = {
   over: 'var(--color-bad)',
 }
 
-function BudgetRow({ r }: { r: Row }) {
+function BudgetRow({ r, currency }: { r: Row; currency: string }) {
+  const fmtWhole = (n: number) => fmtWholeN(n, { currency })
   const st = stateOf(r)
   const left = r.remaining
   return (
@@ -74,7 +75,8 @@ function BudgetRow({ r }: { r: Row }) {
 }
 
 /** The current period as one bar per category: planned against actual, and what is left. */
-export function BudgetCard({ budget, categories, className }: { budget: BudgetLine[]; categories: Category[]; className?: string }) {
+export function BudgetCard({ budget, categories, currency = DEFAULT_CURRENCY, className }: { budget: BudgetLine[]; categories: Category[]; currency?: string; className?: string }) {
+  const fmtWhole = (n: number) => fmtWholeN(n, { currency })
   const rows = useMemo<Row[]>(
     () =>
       budget.map((b) => {
@@ -114,7 +116,7 @@ export function BudgetCard({ budget, categories, className }: { budget: BudgetLi
       <div className="@container flex flex-1 flex-col">
         <ul aria-label={summary} className="grid grid-cols-1 gap-x-8 gap-y-3.5 @2xl:grid-cols-2">
           {rows.map((r) => (
-            <BudgetRow key={r.id} r={r} />
+            <BudgetRow key={r.id} r={r} currency={currency} />
           ))}
         </ul>
         <div className="mt-auto pt-4">

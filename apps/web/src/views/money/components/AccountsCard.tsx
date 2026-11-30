@@ -5,7 +5,7 @@ import { Panel } from '../../../components/ui'
 import { cn } from '../../../lib/cn'
 import { timeAgo } from '../../../lib/format'
 import { useStore } from '../../../state/store'
-import { GROUP_LABEL, accountRows, fmt, groupOf, type AccountGroup, type AccountRow } from '../lib'
+import { DEFAULT_CURRENCY, GROUP_LABEL, accountRows, fmt as fmtN, groupOf, type AccountGroup, type AccountRow } from '../lib'
 import { Tip } from './Tip'
 
 const KIND_ICON: Record<Account['kind'], LucideIcon> = {
@@ -21,6 +21,9 @@ const KIND_ICON: Record<Account['kind'], LucideIcon> = {
 const ORDER: AccountGroup[] = ['cash', 'investments', 'liabilities']
 
 function Row({ row }: { row: AccountRow }) {
+  // An account is shown in its own currency (its balance's), so a USD account in a NOK portfolio is never relabelled.
+  const currency = row.balance?.current.currency ?? row.account.currency
+  const fmt = (n: number, o: { sign?: boolean } = {}) => fmtN(n, { ...o, currency })
   const Icon = KIND_ICON[row.account.kind]
   const { change } = row
   return (
@@ -50,7 +53,7 @@ function Row({ row }: { row: AccountRow }) {
 }
 
 /** Accounts grouped as Cash, Investments and Liabilities, each with a subtotal. */
-export function AccountsCard({ accounts, balances, className }: { accounts: Account[]; balances: BalanceSnapshot[]; className?: string }) {
+export function AccountsCard({ accounts, balances, currency = DEFAULT_CURRENCY, className }: { accounts: Account[]; balances: BalanceSnapshot[]; currency?: string; className?: string }) {
   const now = useStore((s) => s.now)
   const groups = useMemo(() => {
     const rows = accountRows(accounts, balances)
@@ -75,7 +78,7 @@ export function AccountsCard({ accounts, balances, className }: { accounts: Acco
             <div className="flex items-baseline justify-between border-b border-line px-1.5 pb-1">
               <h3 className="text-[11px] font-semibold tracking-wide text-faint uppercase">{GROUP_LABEL[g.id]}</h3>
               <span className="text-[12px] font-medium text-muted tabular-nums" data-sensitive>
-                {fmt(g.total)}
+                {fmtN(g.total, { currency })}
               </span>
             </div>
             <ul className="mt-1">

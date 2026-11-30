@@ -9,10 +9,11 @@ import { SourceBadge } from './SourceBadge'
 export function MarketsCard() {
   const markets = useSnap((d) => d.world.markets)
   const src = useSnap((d) => d.world.sources?.markets)
+  const fromAtlas = markets.some((m) => m.source === 'atlas')
   const summary = markets.map((m) => `${m.label} ${fmtPrice(m.price)}, ${fmtChange(m.changePct)}`).join('; ')
 
   return (
-    <Panel title="Markets" subtitle="Sample quotes, last 7 sessions. Mira only reads, she never trades." icon={LineChart} area="world" actions={<SourceBadge src={src} />}>
+    <Panel title="Markets" subtitle={fromAtlas ? 'Your positions from Atlas, end of day prices. Mira only reads, she never trades.' : 'Sample quotes, last 7 sessions. Mira only reads, she never trades.'} icon={LineChart} area="world" actions={<SourceBadge src={src} />}>
       <ul className="grid grid-cols-2 gap-2 @2xl/world:grid-cols-3 @4xl/world:grid-cols-5" aria-label={`Markets: ${summary}`}>
         {markets.map((m) => {
           const up = isUp(m)
@@ -29,10 +30,15 @@ export function MarketsCard() {
                 <Arrow className="size-3.5" aria-hidden />
                 {fmtChange(m.changePct)}
                 <span className="sr-only">{up ? 'up' : 'down'}</span>
+                {m.changeBasis === 'cost' && <span className="font-normal text-faint">vs cost</span>}
               </div>
-              <div className="mt-0.5 [&>svg]:h-auto [&>svg]:w-full">
-                <Sparkline values={m.series} width={160} height={32} color={color} />
-              </div>
+              {m.series.length >= 2 ? (
+                <div className="mt-0.5 [&>svg]:h-auto [&>svg]:w-full">
+                  <Sparkline values={m.series} width={160} height={32} color={color} />
+                </div>
+              ) : (
+                m.asOf && <div className="mt-0.5 text-[11px] text-faint">as of {m.asOf}</div>
+              )}
             </li>
           )
         })}
