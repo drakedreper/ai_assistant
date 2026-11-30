@@ -490,6 +490,8 @@ export function createDaemon(opts: CreateDaemonOptions): Daemon {
   commands.onInterrupt = () => void stage?.hub.bargeIn()
   // Brain (phase 5): proposal decisions go to the live vault while it is open, the fixture proposals otherwise.
   commands.brainProposals = () => features.brain.proposalDecider()
+  // Voice (phase 4): a transcript becomes a chat message with modality 'voice', stored like typed text. Voice is off by default.
+  features.voice.attachChat?.((text) => commands!.sendChat({ text, modality: 'voice' }))
   terminals = createTerminalFeature({
     config,
     store,

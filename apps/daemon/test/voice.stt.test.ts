@@ -270,13 +270,18 @@ async function live(o: { stt: FakeServerHandler; attachChat?: boolean }): Promis
     config: { port: 0 },
     log,
     voice: { enabled: true, fakeStt: o.stt },
-    // the real voice feature; only its utterance path is under test (no onUtterance override)
-    featureFactories: { voice: (deps, opts) => createVoiceFeature(deps, opts) },
+    // the real voice feature; only its utterance path is under test (no onUtterance override). app.ts hands it the chat;
+    // attachChat: false stands for a daemon that never did (the hand-over is dropped).
+    featureFactories: {
+      voice: (deps, opts) => {
+        const f = createVoiceFeature(deps, opts)
+        if (o.attachChat === false) f.attachChat = () => undefined
+        return f
+      },
+    },
   })
   open.push(d)
   const info = await d.daemon.start()
-  // What app.ts does once Commands exists (handoff to the integrator): transcripts go to the lane as voice messages.
-  if (o.attachChat !== false) d.daemon.features.voice.attachChat!((text) => d.daemon.commands.sendChat({ text, modality: 'voice' }))
   const origin = `http://127.0.0.1:${info.port}`
   const cookie = await signInOverHttp(info.port, info.code, origin)
   d.cookie = cookie
