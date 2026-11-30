@@ -571,7 +571,10 @@ export function createSecurity(opts: SecurityOptions): Security {
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self' 'unsafe-inline'",
-        `connect-src 'self' ws://127.0.0.1:${p} ws://localhost:${p}`,
+        // blob: lets three.js's GLTFLoader fetch the textures embedded in a room GLB or a VRM (it unpacks each into a blob URL and
+        // reads it with fetch through ImageBitmapLoader). Only this page's own script can make a blob URL, and fetching one never
+        // touches the network, so this opens no way out. Measured on the owner's PC: without it every room texture failed.
+        `connect-src 'self' blob: ws://127.0.0.1:${p} ws://localhost:${p}`,
         "img-src 'self' data: blob:",
         "worker-src 'self' blob:",
         "media-src 'self' blob:",

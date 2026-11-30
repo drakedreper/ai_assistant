@@ -1,0 +1,20 @@
+{
+    "name": "Mira.RoomExport.Editor",
+    "rootNamespace": "Mira.Tools",
+    "references": [
+        "UniGLTF",
+        "UniGLTF.Editor",
+        "UniGLTF.Utils"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

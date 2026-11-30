@@ -123,7 +123,7 @@ Threats: any web page can reach `127.0.0.1` (DNS rebinding, CSRF, cross-site Web
 
 ```
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-connect-src 'self' ws://127.0.0.1:PORT ws://localhost:PORT; img-src 'self' data: blob:;
+connect-src 'self' blob: ws://127.0.0.1:PORT ws://localhost:PORT; img-src 'self' data: blob:;
 worker-src 'self' blob:; media-src 'self' blob:; font-src 'self' data:; object-src 'none';
 form-action 'self'; frame-ancestors 'none'; base-uri 'none'
 ```

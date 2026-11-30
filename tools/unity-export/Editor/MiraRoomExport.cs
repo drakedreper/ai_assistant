@@ -3,13 +3,17 @@
 // WHERE THIS RUNS: on the owner's PC, by the integrator, after the Unity Editor has been closed on the NeuMoon project.
 // It is NOT part of the Mira repository build and it never touches the NeuMoon project's files except for the one
 // temporary copy below:
-//   1. copy this file to <NeuMoon>/Assets/Editor/MiraRoomExport.cs  (git status in NeuMoon first, or take a backup)
+//   1. copy this file AND Mira.RoomExport.Editor.asmdef into a new folder <NeuMoon>/Assets/Editor/MiraRoomExport/ (git status
+//      in NeuMoon first, or take a backup). The asmdef is needed: UniGLTF.Editor (EditorTextureSerializer) is not
+//      auto-referenced, so the script does not compile in Assembly-CSharp-Editor (seen on the owner's PC, 2026-11-30).
 //   2. run it (batch mode, no Editor window):
 //        "C:\Program Files\Unity\Hub\Editor\<version>\Editor\Unity.exe" -batchmode -nographics -quit ^
 //          -projectPath "D:\Unityprojects\NeuMoon Beta01" -logFile "%TEMP%\mira-room-export.log" ^
 //          -executeMethod Mira.Tools.MiraRoomExport.Run ^
 //          -miraScene Assets/Scenes/NeuMoonBase.unity -miraOut "%USERPROFILE%\Mira\content\raw\living-room.glb"
-//   3. delete the copied file (and its .meta) from NeuMoon again
+//   3. delete the copied folder (and its .meta) from NeuMoon again. The texture export makes Unity rewrite the .meta files of
+//      the textures it reads to the newer import format (about 200 on 2026-11-30; isReadable is unchanged): restore the ones
+//      that were clean before with git checkout, so the project is left as it was
 //   4. node scripts/content/optimize-room.mjs <raw glb> %USERPROFILE%\Mira\content\rooms\living-room.glb
 //
 // What it does: opens the scene (batch mode only: it never saves, and it never discards an open Editor's changes),

@@ -448,7 +448,7 @@ describe('Content-Security-Policy value', () => {
       "default-src 'self'",
       "script-src 'self'",
       "style-src 'self' 'unsafe-inline'",
-      'connect-src \'self\' ws://127.0.0.1:7421 ws://localhost:7421',
+      'connect-src \'self\' blob: ws://127.0.0.1:7421 ws://localhost:7421',
       "img-src 'self' data: blob:",
       "worker-src 'self' blob:",
       "frame-ancestors 'none'",
