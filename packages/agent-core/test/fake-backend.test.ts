@@ -328,6 +328,59 @@ describe('permission requests', () => {
     })
   })
 
+  describe('"propose a change: ..." offers a change to a protected note (e2e-brain drives this)', () => {
+    const brain = () => {
+      const calls: Array<{ tool: string; input: unknown }> = []
+      const bind = (name: string, text: (input: unknown) => string): ToolBinding => ({
+        spec: TOOL_SURFACE.find((s) => s.name === name)!,
+        handler: async (input) => (calls.push({ tool: name, input }), { text: text(input) }),
+      })
+      const tools = [
+        bind('brain_list', () => '1 notes:\n- 10-strategy/positioning.md | Positioning (strategy/strategy/active, updated 2026-11-02)'),
+        bind('brain_read', () => '10-strategy/positioning.md | Positioning (strategy/strategy, active, updated 2026-11-02)\n# Positioning\n\nWe sell calm.\n'),
+        bind('brain_propose', () => 'Proposal p-1 is waiting for review.'),
+      ]
+      return { calls, tools }
+    }
+
+    it('lists the strategy notes, reads the first, and asks before proposing its last line plus the request', async () => {
+      const b = brain()
+      const { session } = await start({}, {}, b.tools)
+      session.send(turn('Propose a change: we also sell focus'))
+      const { request } = await untilRequest(session)
+      expect(b.calls.map((c) => c.tool)).toEqual(['brain_list', 'brain_read'])
+      expect(b.calls[0]!.input).toEqual({ layer: 'strategy' })
+      expect(b.calls[1]!.input).toEqual({ path: '10-strategy/positioning.md' })
+      expect(request).toMatchObject({
+        tool: 'brain_propose',
+        input: { targetPath: '10-strategy/positioning.md', rationale: 'You asked: we also sell focus', replacements: [{ old: 'We sell calm.', new: 'We sell calm.\n\nwe also sell focus' }] },
+      })
+      session.resolvePermission(request.requestId, { behavior: 'allow' })
+      const rest = await collect(session, isTerminal)
+      expect(b.calls.map((c) => c.tool)).toEqual(['brain_list', 'brain_read', 'brain_propose'])
+      expect(deltas(rest)).toMatch(/in your proposals now/)
+    })
+
+    it('denied: nothing is proposed; only the imperative at the start counts; core when it says so', async () => {
+      const b = brain()
+      const { session } = await start({}, {}, b.tools)
+      session.send(turn('please propose a change: the core identity line'))
+      const { request } = await untilRequest(session)
+      expect(b.calls[0]!.input).toEqual({ layer: 'core' })
+      session.resolvePermission(request.requestId, { behavior: 'deny', message: 'no' })
+      const rest = await collect(session, isTerminal)
+      expect(b.calls.map((c) => c.tool)).not.toContain('brain_propose')
+      expect(deltas(rest)).toMatch(/will not propose that/)
+      for (const text of ['Could you propose a change: x?', 'I might propose a change: later']) {
+        const c = brain()
+        const s2 = (await start({}, {}, c.tools)).session
+        const events = await say(s2, text)
+        expect(kinds(events), text).not.toContain('permission_request')
+        expect(c.calls.map((x) => x.tool), text).not.toContain('brain_propose')
+      }
+    })
+  })
+
   it('"delete" and "remove" and "rm" ask to edit a note', async () => {
     for (const word of ['delete', 'remove', 'rm']) {
       const { session } = await start()

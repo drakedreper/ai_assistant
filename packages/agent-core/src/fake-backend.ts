@@ -242,11 +242,53 @@ class FakeSession implements AgentSession {
     return { outcome: 'ran', result }
   }
 
-  private plan(text: string): { reads: ReadCall[]; action?: 'send' | 'edit' | 'spend' | 'remember'; reply?: Array<[Emotion, string]> } {
+  /**
+   * The "propose a change" script: brain_list finds the first note of the layer, brain_read gives its last line, and
+   * brain_propose (T3, so it asks first) offers that line plus the requested text as one replacement. The proposal lands
+   * in the proposals queue; nothing is written to the note until the owner approves it there.
+   */
+  private async proposeChange(t: TurnCtl, say: (emotion: Emotion, s: string) => Promise<boolean>, addition: string): Promise<void> {
+    const layer = /\bcore\b/i.test(addition) ? 'core' : 'strategy'
+    if (!['brain_list', 'brain_read', 'brain_propose'].every((n) => this.byName.has(n))) {
+      await say('sad', 'I do not have the tools to propose a change to a note right now.')
+      return
+    }
+    if (!(await say('thinking', `Let me find your ${layer} note first.`))) return
+    const list = await this.callTool(t, 'brain_list', { layer })
+    if (t.interrupted) return
+    const target = list.outcome === 'ran' && !list.result.isError ? /^- (\S+\.md) \|/m.exec(list.result.text)?.[1] : undefined
+    if (!target) {
+      await say('sad', `I could not find a ${layer} note to change.`)
+      return
+    }
+    const read = await this.callTool(t, 'brain_read', { path: target })
+    if (t.interrupted) return
+    // brain_read answers a header line, then the body.
+    const lines = read.outcome === 'ran' && !read.result.isError ? read.result.text.split('\n').slice(1).map((l) => l.trimEnd()).filter((l) => l.trim() !== '') : []
+    const last = lines.at(-1)
+    if (!last || last.endsWith('...')) {
+      await say('sad', 'I could not read that note well enough to propose a change.')
+      return
+    }
+    const input = { targetPath: target, rationale: `You asked: ${addition}`, replacements: [{ old: last, new: `${last}\n\n${addition}` }] }
+    if (!(await say('thinking', 'That change needs your okay before it goes to your proposals.'))) return
+    const out = await this.callTool(t, 'brain_propose', input, { title: `Propose a change to ${target}`, description: 'The assistant wants to add a change to your proposals queue for review.' })
+    if (t.interrupted) return
+    if (out.outcome === 'ran') await say(out.result.isError ? 'sad' : 'happy', out.result.isError ? `That did not work: ${truncate(firstLine(out.result.text), 120)}` : 'It is in your proposals now. Approve or reject it in Brain, Proposals.')
+    else if (out.outcome === 'denied') await say('neutral', 'Okay, I will not propose that.')
+    else await say('sad', 'I cannot do that one at all.')
+  }
+
+  private plan(text: string): { reads: ReadCall[]; action?: 'send' | 'edit' | 'spend' | 'remember'; propose?: string; reply?: Array<[Emotion, string]> } {
     const lower = text.toLowerCase()
     const now = this.opts.now()
     const reads: ReadCall[] = []
     const has = (re: RegExp) => re.test(lower)
+
+    // "(please) propose a change: <what>": a proposal for a protected (strategy, or core when it says so) note. Only the
+    // imperative at the start of a message, like "remember that".
+    const propose = /^\s*(?:(?:please|pls),?\s+)?propose a change:\s*(\S[\s\S]*)$/i.exec(text)
+    if (propose) return { reads, propose: propose[1]!.replace(/\s+/g, ' ').trim().slice(0, 200) }
 
     if (has(/\b(calendar|agenda|schedule|meetings?|today|tomorrow|this week)\b/)) {
       const from = has(/\btomorrow\b/) ? addDays(now, 1) : now
@@ -341,6 +383,8 @@ class FakeSession implements AgentSession {
 
     if (plan.reply) {
       for (const [emotion, s] of plan.reply) if (!(await say(emotion, s))) break
+    } else if (plan.propose !== undefined) {
+      await this.proposeChange(t, say, plan.propose)
     } else {
       const ack = plan.reads.length > 0 ? `Let me check ${plan.reads.map((r) => r.label).join(' and ')}.` : 'That one needs your okay first.'
       let go = await say('thinking', ack)

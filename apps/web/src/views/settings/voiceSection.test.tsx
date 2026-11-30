@@ -20,10 +20,15 @@ describe('VoiceSectionView', () => {
     expect(html).toMatch(/<select[^>]*aria-label="Speech to text"[^>]*disabled=""/)
   })
 
-  it('against a daemon that reports nothing: still off and disabled', () => {
+  // A fresh daemon reports no voice settings while voice is off (src/voice/feature.ts settingsFragment), so the switch must
+  // still be usable there: otherwise voice can never be switched on from Settings (found by e2e-voice).
+  it('against a daemon that reports nothing yet: off, the switch can turn it on, the STT choice waits', () => {
     const html = renderToStaticMarkup(<VoiceSectionView persona={persona} canEdit />)
     expect(html).toContain('Not reported by this daemon')
-    expect(switches(html)[0]).toContain('disabled=""')
+    const sw = switches(html)[0]!
+    expect(sw).toContain('aria-checked="false"')
+    expect(sw).not.toContain('disabled=""')
+    expect(html).toMatch(/<select[^>]*aria-label="Speech to text"[^>]*disabled=""/)
   })
 
   it('against the daemon with voice on: the switch and the STT choice are usable, and the server health shows', () => {

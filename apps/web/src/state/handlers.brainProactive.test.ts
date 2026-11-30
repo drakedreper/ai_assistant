@@ -1,6 +1,7 @@
 import { ServerEvent, type AppNotification, type VaultStatus } from '@ai-assistant/shared'
 import { buildSnapshot } from '@ai-assistant/shared/fixtures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { brainRefresh } from './handlers/brain'
 import { MAX_TOASTS, TOAST_MS, wantsToast } from './handlers/proactive'
 import { useStore } from './store'
 
@@ -58,6 +59,30 @@ describe('brain.update', () => {
     const after = useStore.getState().data
     expect(after?.notes).toBe(before?.notes)
     expect(after?.proposals).toBe(before?.proposals)
+  })
+
+  // A new proposal is announced only as a brain.update (its diff text may not ride in an event) and the vault opens lazily,
+  // so without a refetch the Brain screen kept 0 notes and never showed a proposal (found by e2e-brain).
+  it('fetches the snapshot once per burst and takes the notes, proposals, status and sample sections from it', async () => {
+    const fresh = buildSnapshot(new Date(ts))
+    const live = { ...fresh, notes: fresh.notes.slice(0, 2), proposals: fresh.proposals.slice(0, 1), mockSections: [] as typeof fresh.mockSections, brain: status({ notes: 2 }) }
+    const fetch = vi.fn(async () => live)
+    const saved = brainRefresh.fetch
+    brainRefresh.fetch = fetch
+    try {
+      useStore.getState().applyEvent(brainEvent(status()))
+      useStore.getState().applyEvent(brainEvent(status(), ['10-strategy/x.md']))
+      expect(fetch).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(brainRefresh.delayMs + 1)
+      expect(fetch).toHaveBeenCalledTimes(1)
+      const d = useStore.getState().data!
+      expect(d.notes.map((n) => n.path)).toEqual(live.notes.map((n) => n.path))
+      expect(d.proposals.map((p) => p.id)).toEqual(live.proposals.map((p) => p.id))
+      expect(d.mockSections).toEqual([])
+      expect(d.brain?.notes).toBe(2)
+    } finally {
+      brainRefresh.fetch = saved
+    }
   })
 })
 

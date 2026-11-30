@@ -57,6 +57,9 @@ export function VoiceSectionView({ settings, persona, status, canEdit = false, s
   const reported = settings !== undefined
   const on = settings?.enabled === true
   const usable = canEdit && reported
+  // The daemon reports voice settings only once voice was switched on (or saved) once, so a fresh daemon reports none: the
+  // switch must still work there, or voice could never be turned on from here. The other controls wait for the report.
+  const canSwitch = canEdit
 
   const run = async (patch: VoiceSettingsPatch) => {
     setBusy(true)
@@ -83,7 +86,7 @@ export function VoiceSectionView({ settings, persona, status, canEdit = false, s
       )}
       {canEdit && !reported && (
         <Callout tone="info" icon={Mic} title="Not reported by this daemon">
-          This daemon does not report voice settings yet: voice is off.
+          Voice is off. Switch the voice loop on to start; the other choices appear once it is on.
         </Callout>
       )}
       {error && (
@@ -95,7 +98,7 @@ export function VoiceSectionView({ settings, persona, status, canEdit = false, s
       <Panel title="Voice service" subtitle={on ? 'On' : 'Off'} icon={AudioLines} area="life">
         <div className="divide-y divide-line">
           <SettingRow label="Voice loop" hint="Speech to text and text to speech, both on this PC. Nothing listens until you hold the mic.">
-            <Switch checked={on} onChange={(next) => void run({ enabled: next })} label="Voice loop" disabled={!usable || busy} />
+            <Switch checked={on} onChange={(next) => void run({ enabled: next })} label="Voice loop" disabled={!canSwitch || busy} />
           </SettingRow>
           <SettingRow label="Hearing you" hint="Speech to text: the local Whisper server (docker/stt/compose.yml).">
             <select
