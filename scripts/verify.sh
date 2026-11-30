@@ -40,9 +40,15 @@ e2e() { # e2e <name> <script> : counts the PASS and FAIL lines the script prints
 }
 
 run typecheck pnpm -r typecheck
+# ESLint: errors fail the run; warnings are only counted (the rules start as warnings, see eslint.config.js).
+LINT_START=$(wc -l < "$LOG")
+run lint pnpm exec eslint .
+row "  lint warnings" "$(tail -n +$((LINT_START + 1)) "$LOG" | grep -cE ' warning ')"
 run unit pnpm test
-# per-package test counts, from the log
-UNIT=$(grep -E 'test: +Tests +[0-9]+ passed' "$LOG" | sed -E 's/.*Tests +([0-9]+) passed.*/\1/' | awk '{s+=$1; n=n" "$1} END{print s" (" n " )"}')
+# the web package is not in `pnpm -r test` (no test script): run its vitest suite on its own
+run unit-web pnpm --filter @ai-assistant/web exec vitest run
+# per-package test counts, from the log (shared, agent-core, stage-core, daemon, then web)
+UNIT=$(grep -E 'Tests +[0-9]+ passed' "$LOG" | sed -E 's/.*Tests +([0-9]+) passed.*/\1/' | awk '{s+=$1; n=n" "$1} END{print s" (" n " )"}')
 row "  unit tests" "$UNIT"
 
 # the C# stage client for Unity (unity/Packages/com.mira.stage): needs the .NET 8 SDK, and node for its live tests, which

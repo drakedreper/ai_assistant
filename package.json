@@ -11,10 +11,16 @@
     "dev": "pnpm --filter @ai-assistant/web dev",
     "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "lint": "eslint .",
+    "test:web": "pnpm --filter @ai-assistant/web exec vitest run"
   },
   "devDependencies": {
     "@gltf-transform/cli": "catalog:",
-    "playwright": "catalog:"
+    "eslint": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "globals": "catalog:",
+    "playwright": "catalog:",
+    "typescript-eslint": "catalog:"
   }
 }

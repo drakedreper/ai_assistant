@@ -95,42 +95,41 @@
 -->
 <script type="application/json" id="progress-data">
 {
-  "updated": "2026-11-30T00:37:26+01:00",
+  "updated": "2026-11-30T01:53:31+01:00",
   "updateEveryMin": 30,
   "now": {
     "phase": 4,
-    "title": "Wave 0 committed (4177802). Wave 0b (Phase 3 contracts) building now; then Wave 1 builders start",
+    "title": "Wave 1 running: 10 builders in their own worktrees + 4 blind security test writers (models chosen per role)",
     "steps": [
       {
-        "t": "Wave 0: contracts, feature slots, store safety, secret isolation (4177802); verify matches baseline, about 95 mutation checks caught",
+        "t": "Wave 0 (4177802) and Wave 0b (e946895) committed; baseline unchanged (3,232 unit tests, C# 165, e2e as before)",
         "s": "done"
       },
       {
-        "t": "Speech-to-text verified on your GPU; Reader structured output works under your login",
+        "t": "Atlas one-time links pushed (036c49e); Atlas.exe rebuilt and running",
         "s": "done"
       },
       {
-        "t": "Atlas: one-time sign-in links and headless lock, pushed (036c49e); synthetic test data recorded",
+        "t": "Strongest model: voice server, vault core, mail Reader + live tools, Atlas sidecar + client (all built, 13 to 31 mutation checks each)",
         "s": "done"
       },
       {
-        "t": "Wave 0b built (44/44 mutations, daemon 1,253 tests green); small review fixes by a Sonnet builder, recheck by the strong model",
+        "t": "Sonnet: room export tooling, 3D avatar, jobs + notifications, Brain and Money screens, CI + lint (all built)",
+        "s": "done"
+      },
+      {
+        "t": "Sonnet: blind security tests for the voice socket, vault, Reader and Atlas sidecar",
+        "s": "done",
+        "min": 40
+      },
+      {
+        "t": "Batch 1 merged (vault, Reader, jobs, voice, avatar, Money screens): wiring done, consent switch for Claude reading mail (off), vault path gap fixed. Batch 2 merging now (Atlas sidecar, room export, Brain screens); platform last",
         "s": "active",
-        "min": 25
+        "min": 90
       },
       {
-        "t": "Verify and commit Wave 0b; create worktrees and install",
-        "s": "todo",
-        "min": 30
-      },
-      {
-        "t": "Wave 1: builders for voice, room export, avatar, vault core, Reader and live tools, jobs, new screens, Money sidecar and screens, platform",
-        "s": "todo",
-        "min": 240
-      },
-      {
-        "t": "Atlas.exe rebuilt with the patch and running again (no action needed from you)",
-        "s": "done"
+        "t": "Wave 2: speech-to-text + mic, room scene, real brain tools, briefing, Money service",
+        "s": "todo"
       }
     ]
   },
@@ -174,7 +173,7 @@
       "name": "Money: Atlas sidecar and IBKR",
       "c": "--money",
       "status": "active",
-      "pct": 10,
+      "pct": 35,
       "est": [
         4,
         6.5
@@ -212,7 +211,7 @@
       "name": "Athena in the living room, voice",
       "c": "--mira",
       "status": "active",
-      "pct": 12,
+      "pct": 35,
       "est": [
         4,
         6
@@ -236,7 +235,7 @@
       "name": "Independent second brain",
       "c": "--brain",
       "status": "active",
-      "pct": 12,
+      "pct": 35,
       "est": [
         2.5,
         3.5
@@ -257,7 +256,7 @@
       "name": "One brain, continuous assistant",
       "c": "--world",
       "status": "active",
-      "pct": 12,
+      "pct": 35,
       "est": [
         2.5,
         3.5
@@ -293,6 +292,26 @@
   ],
   "log": [
     {
+      "at": "2026-11-30T01:48:03+01:00",
+      "text": "Merge batch 1 done: 6 branches in, no conflicts, all packages typecheck. Batch 2 running."
+    },
+    {
+      "at": "2026-11-30T01:39:54+01:00",
+      "text": "Wave 1: all 14 agents done (about 175 mutation checks caught). Merge batch 1 running; batch 2 (Atlas sidecar, room export, Brain screens) next."
+    },
+    {
+      "at": "2026-11-30T01:28:03+01:00",
+      "text": "Wave 1: 11 of 14 agents done; merging the first 6 branches now (integrator agent, fresh context)."
+    },
+    {
+      "at": "2026-11-30T01:24:13+01:00",
+      "text": "Wave 1 finished so far: blind:p4v-blind (sonnet), blind:p6r-blind (sonnet), blind:p5-blind (sonnet), blind:p3d-blind (sonnet), build:p6r, build:p5, build:p6j (sonnet), build:p4v, build:p4w (sonnet)."
+    },
+    {
+      "at": "2026-11-30T00:53:49+01:00",
+      "text": "Wave 0b committed (e946895, fixed a hidden 2,403-deep loop in the Claude chooser). Wave 1 launched: 10 builders + 4 blind test writers."
+    },
+    {
       "at": "2026-11-30T00:37:26+01:00",
       "text": "Wave 0b (Phase 3 contracts) built and reviewed; small fixes running on a cheaper model (Sonnet)."
     },
@@ -303,26 +322,6 @@
     {
       "at": "2026-11-30T00:08:16+01:00",
       "text": "Wave 0 committed and pushed (4177802): 3,179 unit tests, C# 165, e2e baseline unchanged. Atlas patch pushed (036c49e). Wave 0b started."
-    },
-    {
-      "at": "2026-11-29T23:48:57+01:00",
-      "text": "Wave 0 builds done (all mutation checks caught); review fixes running. Atlas one-time-token patch built; test data recorded."
-    },
-    {
-      "at": "2026-11-29T23:43:00+01:00",
-      "text": "Speech-to-text verified on your RTX 5070 Ti (speaches, distil-small.en, ~0.5 s warm). ZONOS3 was not running."
-    },
-    {
-      "at": "2026-11-29T23:30:21+01:00",
-      "text": "ATLAS_HOME set for your account; Atlas one-time-token patch and synthetic test data started (approved)."
-    },
-    {
-      "at": "2026-11-29T23:27:47+01:00",
-      "text": "Your decisions: the app runs Atlas; Docker started (GPU speech-to-text test running)."
-    },
-    {
-      "at": "2026-11-29T23:23:49+01:00",
-      "text": "Wave 0: shared contracts, store safety, secret isolation and the Reader test finished; daemon and web seams building now."
     }
   ]
 }
