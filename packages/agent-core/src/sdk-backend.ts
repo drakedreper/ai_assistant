@@ -183,7 +183,18 @@ export interface SdkMapState {
   assistantError?: string
   /** The model refused and no fallback ran; the turn's result turns it into the terminal error. */
   refused?: boolean
+  /**
+   * The session asked for structured output (OpenSessionOptions.outputFormat). The SDK then delivers the answer through
+   * its own end-turn tool (STRUCTURED_OUTPUT_TOOL): that tool_use and its tool_result are the answer's carrier, not a tool
+   * the model chose, so they are not reported as tool_start/tool_end; the parsed answer goes on turn_end.structured.
+   */
+  structured?: boolean
+  /** Tool use ids of structured-output carriers (their tool_result is swallowed too). */
+  carrierTools?: Set<string>
 }
+
+/** The SDK's built-in end-turn tool that carries a structured answer (verified on the owner's PC, 2026-11-29). */
+export const STRUCTURED_OUTPUT_TOOL = 'StructuredOutput'
 
 export function createSdkMapState(toolNames: Iterable<[string, string]> = []): SdkMapState {
   return {
@@ -314,6 +325,11 @@ export function mapSdkMessage(msg: SDKMessage, state: SdkMapState): BackendEvent
           // that carries an error holds an API error string, not something she said.
           if (!msg.error && block.text && !state.streamedMessages.has(msg.message.id) && !state.interruptRequested) out.push({ type: 'text_delta', text: block.text })
         } else if (block.type === 'tool_use') {
+          // Only in a structured-output session, and only the SDK's own carrier: the answer, not a tool call.
+          if (state.structured && block.name === STRUCTURED_OUTPUT_TOOL) {
+            ;(state.carrierTools ??= new Set()).add(block.id)
+            continue
+          }
           if (state.startedTools.has(block.id)) continue
           state.startedTools.add(block.id)
           out.push({ type: 'tool_start', toolUseId: block.id, tool: state.toolNames.get(block.name) ?? block.name, input: block.input })
@@ -328,6 +344,7 @@ export function mapSdkMessage(msg: SDKMessage, state: SdkMapState): BackendEvent
       if (!Array.isArray(content)) return out
       for (const block of content) {
         if (typeof block !== 'object' || block === null || block.type !== 'tool_result') continue
+        if (state.carrierTools?.has(block.tool_use_id)) continue
         if (state.endedTools.has(block.tool_use_id)) continue
         state.endedTools.add(block.tool_use_id)
         const ok = block.is_error !== true
@@ -359,7 +376,9 @@ export function mapSdkMessage(msg: SDKMessage, state: SdkMapState): BackendEvent
         return out
       }
       if (msg.subtype === 'success' && !msg.is_error) {
-        out.push({ type: 'turn_end', costUsd, ...(usage ? { usage } : {}) })
+        // The structured answer is untrusted model output: handed on as is, the session's owner validates it.
+        const structured = state.structured ? (msg as { structured_output?: unknown }).structured_output : undefined
+        out.push({ type: 'turn_end', costUsd, ...(usage ? { usage } : {}), ...(structured !== undefined ? { structured } : {}) })
         return out
       }
 
@@ -446,6 +465,9 @@ class SdkSession implements AgentSession {
   }
 
   readonly canUseTool: CanUseTool = (toolName, input, ctx) => {
+    // The structured-output carrier is how the answer arrives, not an action: allowed without a question, only in a
+    // session that asked for structured output. Anything else still becomes a permission_request.
+    if (this.state.structured && toolName === STRUCTURED_OUTPUT_TOOL && !this.closing) return Promise.resolve({ behavior: 'allow', updatedInput: input })
     const requestId = ctx.toolUseID || `perm-${++this.seq}`
     if (this.closing) return Promise.resolve({ behavior: 'deny', message: 'The session is closing.' })
     return new Promise<PermissionResult>((resolve) => {
@@ -604,9 +626,12 @@ export function createSdkBackend(opts: SdkBackendOptions = {}): AgentBackend {
         // The SDK counts maxTurns per user message in a streaming session (num_turns starts again at 1 for every message), so
         // this caps the tool round trips of one reply, not the length of the conversation.
         ...((open.maxTurnsPerMessage ?? opts.maxTurns) !== undefined ? { maxTurns: open.maxTurnsPerMessage ?? opts.maxTurns } : {}),
+        // Structured output (the Reader): the SDK answers through its end-turn tool and result.structured_output.
+        ...(open.outputFormat ? { outputFormat: { type: 'json_schema', schema: open.outputFormat.schema } } : {}),
       }
 
       const state = createSdkMapState([...entries.map((e) => [e.sdkName, e.specName] as [string, string]), ...external.toolNames])
+      if (open.outputFormat) state.structured = true
       const session = new SdkSession(state, { permissionTimeoutMs, interruptGraceMs }, open.resumeSessionId ?? 'pending')
       session.start(queryFn, options)
       return session

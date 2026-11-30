@@ -130,12 +130,51 @@ export class CommsService {
     this.d.store.kvSet(COMMS_KV.cache, c, this.d.now().toISOString())
   }
 
-  /** Forget a provider's data (signed out, or a new app registration). */
+  /** Forget a provider's data (signed out, or a new app registration). Derived caches (the Reader gists) go too. */
   drop(p: Provider): void {
     const c = this.cache()
     delete c[p]
     if (c.errors) delete c.errors[p]
     this.saveCache(c)
+    for (const fn of [...this.dropListeners]) {
+      try {
+        fn(p)
+      } catch {
+        // a listener must never stop the sign-out
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- read helpers (phase 6 live tools; no network)
+  private readonly dropListeners = new Set<(p: Provider) => void>()
+
+  /** Called after drop(p): caches built from this provider's mail must forget it. Returns the unsubscribe. */
+  onDropped(fn: (p: Provider) => void): () => void {
+    this.dropListeners.add(fn)
+    return () => this.dropListeners.delete(fn)
+  }
+
+  /**
+   * A key that changes whenever the thread changes (the Reader gist cache key): Gmail's history id when there is one,
+   * else the newest message time and the message count. Undefined for a thread not in the cache.
+   */
+  threadVersion(id: string): string | undefined {
+    const p: Provider | undefined = id.startsWith('g:') ? 'google' : id.startsWith('m:') ? 'microsoft' : undefined
+    const raw = p ? this.cache()[p]?.threads.find((t) => t.id === id) : undefined
+    if (!raw) return undefined
+    return raw.version ? `v:${raw.version}` : `t:${raw.lastAt}:${raw.messageCount}`
+  }
+
+  /** Thread participants (lower-case emails) from the cache, for contacts. Empty for an unknown thread. */
+  participants(id: string): string[] {
+    const p: Provider | undefined = id.startsWith('g:') ? 'google' : id.startsWith('m:') ? 'microsoft' : undefined
+    return (p ? this.cache()[p]?.threads.find((t) => t.id === id)?.participants : undefined) ?? []
+  }
+
+  /** The signed-in addresses of the connected providers (so contacts can leave the user out). */
+  ownAddresses(): string[] {
+    const c = this.cache()
+    return this.connectedProviders().map((p) => c[p]?.me?.toLowerCase()).filter((m): m is string => Boolean(m))
   }
 
   // ---------------------------------------------------------------- sync
