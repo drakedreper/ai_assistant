@@ -52,13 +52,14 @@ export function maskCredentialShapes(line: string): string {
     .replace(/([?&]token=)[^\s&#;,"']+/gi, '$1***')
 }
 
-function metaToString(meta: Record<string, unknown> | undefined): string {
+function metaToString(meta: Record<string, unknown> | undefined, literals: string[]): string {
   if (!meta) return ''
   const parts: string[] = []
   for (const [k, v] of Object.entries(meta)) {
-    // Only primitives are logged, and strings are cut short: logs are not a place for payloads.
+    // Only primitives are logged, and strings are cut short: logs are not a place for payloads. A string is masked BEFORE the
+    // cut (a secret that straddles it would no longer match whole), and a key that names a secret drops its value (as in JSON).
     if (v === undefined || v === null) continue
-    if (typeof v === 'string') parts.push(`${k}=${JSON.stringify(v.length > 120 ? `${v.slice(0, 120)}...` : v)}`)
+    if (typeof v === 'string') parts.push(`${k}=${JSON.stringify(isSensitiveKey(k) ? '***' : redactText(maskCredentialShapes(v), 120, literals))}`)
     else if (typeof v === 'number' || typeof v === 'boolean') parts.push(`${k}=${v}`)
   }
   return parts.length ? ` ${parts.join(' ')}` : ''
@@ -89,7 +90,7 @@ export function createLogger(opts: LoggerOptions = {}): Logger {
     const literals = opts.literals?.() ?? []
     const out = json
       ? jsonLine(level, msg, meta, literals)
-      : redactText(maskCredentialShapes(`${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ${msg}${metaToString(meta)}`), 600, literals)
+      : redactText(maskCredentialShapes(`${new Date().toISOString()} ${level.toUpperCase().padEnd(5)} ${msg}${metaToString(meta, literals)}`), 600, literals)
     sink(out)
     if (opts.fileSink) {
       try {

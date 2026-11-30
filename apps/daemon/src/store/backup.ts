@@ -46,6 +46,9 @@ export function scrubBackupCopy(copy: Database.Database): void {
     if (hasTable(copy, 'kv')) {
       const del = copy.prepare('DELETE FROM kv WHERE key = ?')
       for (const k of BACKUP_EXCLUSIONS.kvKeys) del.run(k)
+      // A Claude conversation id (CLAUDE_CONVERSATION=resume) points at a transcript that holds what she was told to remember:
+      // a restore must start a fresh conversation, never resume one that Forget already ended.
+      copy.prepare(`DELETE FROM kv WHERE key LIKE 'lane.%.backendSessionId'`).run()
     }
     if (hasColumn(copy, 'approvals', 'sensitive')) {
       copy.prepare('UPDATE approvals SET preview = NULL WHERE sensitive = 1').run()
@@ -315,6 +318,15 @@ export function restoreBackup(backupFile: string, destFile: string): void {
     rmSync(tmp, { force: true })
     try {
       src.prepare('VACUUM INTO ?').run(tmp)
+      // Backups made before the scrub existed still hold a Claude conversation id: drop it here too, before the rename.
+      const out = new Database(tmp)
+      try {
+        out.pragma('secure_delete = ON')
+        if (hasTable(out, 'kv')) out.prepare(`DELETE FROM kv WHERE key LIKE 'lane.%.backendSessionId'`).run()
+        out.exec('VACUUM')
+      } finally {
+        out.close()
+      }
       renameSync(tmp, destFile)
     } finally {
       rmSync(tmp, { force: true })

@@ -245,3 +245,48 @@ describe('the real daemon behind the request log: nothing private reaches the fi
     expect(existsSync(join(dir, 'logs', 'mira.log'))).toBe(true)
   })
 })
+
+describe('text mode masks before it cuts, and drops sensitive keys (Wave 3)', () => {
+  const LIT = 'literal-canary-Zx9Qw3Er5Ty7Ui1Op'
+  for (const format of ['text', 'json'] as const) {
+    it(`${format}: a literal, a session cookie and a ?code= that start near the 120-char cut never reach the line`, () => {
+      const lines: string[] = []
+      const log = createLogger({ format, sink: (l) => lines.push(l), literals: () => [LIT] })
+      log.error('x', {
+        a: 'a'.repeat(100) + LIT,
+        b: 'b'.repeat(95) + 'https://x/?code=ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+        c: 'c'.repeat(105) + 'aia_sid_7421=sessionvalue12345678',
+        d: 'd'.repeat(110) + 'https://x/?token=tokenvalue9876543210',
+      })
+      const out = lines.join('\n')
+      for (const part of [LIT.slice(0, 8), 'code=ABCDEF', 'sessionvalue', 'tokenvalue', 'ABCDEFGHI']) {
+        expect(out, `${format} line holds ${part}`).not.toContain(part)
+      }
+    })
+  }
+
+  it('text: a value under a sensitive meta key is dropped, as in json', () => {
+    const lines: string[] = []
+    const log = createLogger({ format: 'text', sink: (l) => lines.push(l) })
+    log.info('x', { cookie: 'plain-cookie-canary-1', authorization: 'plain-session-canary-2', note: 'visible-note' })
+    expect(lines[0]).not.toContain('plain-cookie-canary-1')
+    expect(lines[0]).not.toContain('plain-session-canary-2')
+    expect(lines[0]).toContain('visible-note')
+  })
+})
+
+describe('an unhandled route error logs the route template only (Wave 3)', () => {
+  it('a 500 with a canary id in the URL leaves the id out of the log file', async () => {
+    const dir = tmpDir()
+    const d = await makeDaemon({ dataDir: dir, keepDir: true, config: { logLevel: 'info', logFile: true, logFormat: 'json' } })
+    cleanups.push(() => d.cleanup())
+    // a closed database makes the next route that touches it throw a plain Error (not an HttpError)
+    d.daemon.store.close()
+    const r = await d.call('/api/tasks/path-canary-id-k4m8v2', { method: 'DELETE' })
+    expect(r.status).toBe(500)
+    const text = read(join(dir, 'logs', 'mira.log'))
+    expect(text).toContain('unhandled error in route')
+    expect(text).toContain('/api/tasks/:id')
+    expect(text).not.toContain('path-canary-id-k4m8v2')
+  })
+})

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { homedir } from 'node:os'
+import { homedir, userInfo } from 'node:os'
 import * as nodePath from 'node:path'
 import { resolveDataDir } from '../config'
 
@@ -211,6 +211,15 @@ export function createOsSecretStore(
   }
 }
 
+/** The account's home folder (the OS user database), not the HOME or USERPROFILE variable a process can redirect. */
+function accountHomedir(): string {
+  try {
+    return userInfo().homedir || homedir()
+  } catch {
+    return homedir()
+  }
+}
+
 /**
  * The daemon's own store (app.ts, when no store is injected): the OS store with the data-folder isolation on. The default
  * data folder is worked out here from the same environment (resolveDataDir with DATA_DIR unset), so a throwaway daemon
@@ -226,7 +235,9 @@ export function createDaemonSecretStore(opts: {
 }): SecretStore {
   const env = opts.env ?? process.env
   const platform = opts.platform ?? process.platform
-  const defaultDataDir = resolveDataDir({ ...env, DATA_DIR: '' }, platform, opts.homedir ?? homedir())
+  // The default folder comes from the ACCOUNT's home, not from APPDATA, XDG_DATA_HOME or HOME: a throwaway daemon that redirects
+  // those to keep its data apart must not look like the real install (Credential Manager is per user, not per APPDATA).
+  const defaultDataDir = resolveDataDir({ DATA_DIR: '' }, platform, opts.homedir ?? accountHomedir())
   return createOsSecretStore({
     env,
     platform,
