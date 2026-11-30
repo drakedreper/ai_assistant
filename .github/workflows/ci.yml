@@ -1,0 +1,77 @@
+# Linux CI (Wave 1): frozen install, typecheck, every unit suite (the web app's too), the web build, the C# stage client and
+# lint, on the minimum Node (22.14.0, what start.cmd users may have) and the current line (26.x, what the owner's PC runs).
+# windows.yml covers the Windows path; this file covers the fast, cheap checks on every push. No e2e here (verify.sh runs those).
+name: ci
+
+on:
+  push:
+    branches: [main, 'claude/**', 'wt/**']
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.14.0', '26.x']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: pnpm
+
+      - name: Install (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Native addons load
+        run: pnpm --filter @ai-assistant/daemon check-native
+
+      - name: Typecheck
+        run: pnpm -r typecheck
+
+      - name: Unit tests (shared, agent-core, stage-core, daemon)
+        run: pnpm -r test
+
+      # the web app has no test script: apps/web/vitest.config.ts sets what runs
+      - name: Unit tests (web)
+        run: pnpm --filter @ai-assistant/web exec vitest run
+
+      - name: Web build
+        run: pnpm --filter @ai-assistant/web build
+
+      - name: Lint
+        run: pnpm exec eslint .
+
+  csharp:
+    name: C# stage client
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+          cache: pnpm
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      # four of the tests start the real daemon, which needs its dependencies
+      - run: pnpm install --frozen-lockfile
+      - name: dotnet test
+        run: dotnet test unity/Packages/com.mira.stage/Tests~/Tests/Mira.Stage.Tests.csproj -nologo -v q

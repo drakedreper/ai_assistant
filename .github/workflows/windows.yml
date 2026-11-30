@@ -147,9 +147,9 @@ jobs:
           pnpm --version
           exit 0
 
-      - name: Typecheck (information)
+      # Gating (Wave 1): a typecheck or unit failure turns the run red. The steps around it stay information.
+      - name: Typecheck
         if: ${{ !cancelled() }}
-        continue-on-error: true
         timeout-minutes: 15
         run: |
           pnpm -r typecheck
@@ -157,16 +157,17 @@ jobs:
           Add-Content -Path (Join-Path $env:RUNNER_TEMP 'summary.txt') -Value "typecheck: exit $code"
           exit $code
 
-      - name: Unit tests per package (information)
+      - name: Unit tests per package
         if: ${{ !cancelled() }}
-        continue-on-error: true
         timeout-minutes: 40
         run: |
           $ErrorActionPreference = 'Continue'
           $sum = Join-Path $env:RUNNER_TEMP 'summary.txt'
           $bad = 0
-          foreach ($p in 'shared', 'agent-core', 'stage-core', 'daemon') {
-            $out = pnpm --filter "@ai-assistant/$p" test 2>&1 | Out-String
+          foreach ($p in 'shared', 'agent-core', 'stage-core', 'daemon', 'web') {
+            # the web app has no test script (its vitest.config.ts sets the scope), so run vitest through exec
+            if ($p -eq 'web') { $out = pnpm --filter "@ai-assistant/web" exec vitest run 2>&1 | Out-String }
+            else { $out = pnpm --filter "@ai-assistant/$p" test 2>&1 | Out-String }
             $code = $LASTEXITCODE
             $out = $out -replace "$([char]27)\[[0-9;]*m", ''   # vitest colours its summary, which defeats the line patterns below
             $lines = $out -split "`r?`n"
