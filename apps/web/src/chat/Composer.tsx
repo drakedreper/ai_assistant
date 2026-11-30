@@ -75,10 +75,10 @@ export function ActionButton({ canSend, onSend, size = 'md' }: { canSend: boolea
   )
 }
 
-/** The strip that replaces the text field while she listens (the key is held) and while the daemon transcribes. */
+/** The strip that replaces the text field (not a live region: the shell's VoiceAnnouncer says each state once) while she listens (the key is held) and while the daemon transcribes. */
 export function ListeningStrip({ compact, phase = 'listening' }: { compact?: boolean; phase?: 'listening' | 'transcribing' }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5" role="status" aria-live="polite" data-voice-phase={phase}>
+    <div className="flex min-w-0 flex-1 items-center gap-2 px-1.5" data-voice-phase={phase}>
       <LevelBars active={phase === 'listening'} bars={compact ? 14 : 26} height={22} className="min-w-0 flex-1 justify-center gap-[3px]" />
       <span className="shrink-0 text-xs font-medium text-mira">{phase === 'listening' ? 'Listening…' : 'Transcribing…'}</span>
     </div>
@@ -95,7 +95,7 @@ function useTalkPhase() {
 /** One short line when voice failed (mic blocked, speech-to-text off, nothing heard). */
 export function VoiceErrorLine({ detail }: { detail: string }) {
   return (
-    <p role="alert" className="px-1.5 pt-0.5 text-[11.5px] text-bad" data-voice-phase="error">
+    <p className="px-1.5 pt-0.5 text-[11.5px] text-bad" data-voice-phase="error">
       {detail}
     </p>
   )

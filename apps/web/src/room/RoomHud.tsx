@@ -367,13 +367,13 @@ export function RoomHud({ mode, width }: { mode: RoomMode; width: number }) {
 function ListeningChip({ phase }: { phase: ReturnType<typeof talkPhase> }) {
   if (phase.kind === 'error') {
     return (
-      <div role="alert" data-voice-phase="error" className="pointer-events-auto max-w-xs rounded-full border border-bad/50 bg-canvas/80 px-3 py-1 text-xs font-medium text-bad backdrop-blur-md">
+      <div data-voice-phase="error" className="pointer-events-auto max-w-xs rounded-full border border-bad/50 bg-canvas/80 px-3 py-1 text-xs font-medium text-bad backdrop-blur-md">
         {phase.detail}
       </div>
     )
   }
   return (
-    <div role="status" data-voice-phase={phase.kind} className="pointer-events-auto flex items-center gap-2 rounded-full border border-mira/40 bg-canvas/75 px-3 py-1 text-xs font-medium text-mira backdrop-blur-md">
+    <div data-voice-phase={phase.kind} className="pointer-events-auto flex items-center gap-2 rounded-full border border-mira/40 bg-canvas/75 px-3 py-1 text-xs font-medium text-mira backdrop-blur-md">
       <LevelBars active={phase.kind === 'listening'} bars={7} height={14} />
       {phase.kind === 'listening' ? 'Listening…' : 'Transcribing…'}
     </div>

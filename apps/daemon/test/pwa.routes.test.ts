@@ -41,7 +41,7 @@ describe('GET /sw.js', () => {
     expect(r.headers.get('x-content-type-options')).toBe('nosniff')
     expect(r.headers.get('set-cookie')).toBeNull()
     const body = await r.text()
-    expect(body).toContain('var SW_PRECACHE = ["/","/assets/index-B9x_k2Qa.js"]')
+    expect(body).toContain('var SW_PRECACHE = ["/","/assets/index-B9x_k2Qa.js","/theme-init.js"]')
     expect(body).toMatch(/var SW_CACHE = "athena-shell-[0-9a-f]{16}"/)
     expect(body).toContain('function swDecide(')
   })
