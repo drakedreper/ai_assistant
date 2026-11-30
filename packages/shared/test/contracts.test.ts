@@ -467,14 +467,14 @@ describe('tool surface', () => {
 // ---------------------------------------------------------------------------------------------------------------
 
 describe('Wave 0 stubs', () => {
-  it('vrmExpressions: the presets match the C# list, and the functions throw "not implemented"', () => {
+  it('vrmExpressions: the presets match the C# list (the functions are filled in: see vrmExpressions.golden.test.ts)', () => {
     const cs = readFileSync(fileURLToPath(new URL('../../../unity/Packages/com.mira.stage/Runtime/Vrm1Expressions.cs', import.meta.url)), 'utf8')
     const block = /Presets\s*=\s*\{([^}]*)\}/.exec(cs)?.[1] ?? ''
     const csPresets = [...block.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1])
     expect([...VRM1_PRESETS]).toEqual(csPresets)
     expect(PERFECT_SYNC_MINIMUM).toBe(Number(/PerfectSyncMinimum\s*=\s*(\d+)/.exec(cs)?.[1]))
-    expect(() => buildExpressionMap(['happy'])).toThrow(/not implemented/)
-    expect(() => presetWeightsFromAffect({ valence: 0, arousal: 0, dominance: 0, label: 'happy' })).toThrow(/not implemented/)
+    expect(buildExpressionMap(['happy']).driven).toEqual(['happy'])
+    expect(presetWeightsFromAffect({ valence: 0, arousal: 0, dominance: 0, label: 'happy' })).toEqual({ happy: 0.35 })
   })
 
   it('brain/links: filled in by phase 5 (full tests: apps/daemon/test/brain.links.test.ts)', () => {
