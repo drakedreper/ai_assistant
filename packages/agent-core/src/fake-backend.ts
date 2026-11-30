@@ -6,6 +6,12 @@
  * outward or destructive, supports barge-in, resume, and reports fake usage.
  *
  * Magic inputs for testing failure paths: "!error" (a retryable error event) and "!crash" (the session dies).
+ *
+ * Reader mode (a session opened with outputFormat, or on lane 'reader'): no chat at all. It answers with deterministic,
+ * schema-shaped JSON built from the JSON Schema and the delimited items' ids (never their text), as turn_end.structured
+ * (or as JSON text when no outputFormat was asked for). Triggers inside an item: "!badjson" (a wrong shape on the first
+ * attempt only), "!badjson-always", "!textonly" (JSON in the text, no structured field), "!tooluse" (a tool_start, as if the
+ * model obeyed an injection) and "!permission" (a permission_request).
  */
 import type { AgentBackend, AgentSession, BackendEvent, Emotion, OpenSessionOptions, PermissionDecision, ToolBinding, ToolResult, UserTurn } from '@ai-assistant/shared'
 import { AsyncQueue, abortableSleep, deferred, isAutoTier, truncate } from './util'
@@ -109,6 +115,7 @@ class FakeSession implements AgentSession {
   private turns = 0
   private toolSeq = 0
   private readonly pending = new Map<string, (d: PermissionDecision) => void>()
+  private readonly reader: { schema?: Record<string, unknown> } | undefined
 
   constructor(
     id: string,
@@ -119,6 +126,7 @@ class FakeSession implements AgentSession {
     this.events = this.queue
     for (const b of open.tools) this.byName.set(b.spec.name, b)
     this.autoAllow = new Set(open.autoAllow ?? open.tools.filter((b) => isAutoTier(b.spec.tier)).map((b) => b.spec.name))
+    this.reader = open.outputFormat || open.lane === 'reader' ? { ...(open.outputFormat ? { schema: open.outputFormat.schema } : {}) } : undefined
     this.queue.push({ type: 'session', sessionId: id })
   }
 
@@ -172,6 +180,23 @@ class FakeSession implements AgentSession {
       if (!(await this.yieldOrSleep(t))) return false
     }
     return !t.interrupted
+  }
+
+  /** Reader mode: one JSON answer, or one of the scripted misbehaviours. */
+  private readerScript(turn: UserTurn): void {
+    const items = fakeReaderItems(turn.text)
+    const all = items.map((i) => i.text).join('\n').toLowerCase()
+    const retry = /previous answer did not match/i.test(turn.text)
+    const usage = { input: tokens(turn.text) + 200, output: 60 }
+    const cost = this.opts.costPerTurnUsd ?? Math.round(((usage.input * 1 + usage.output * 5) / 1e6) * 1e6) / 1e6
+    if (all.includes('!tooluse')) this.push({ type: 'tool_start', toolUseId: `fake-tool-${++this.toolSeq}`, tool: 'mail_send', input: { draftId: 'injected' } })
+    if (all.includes('!permission')) this.push({ type: 'permission_request', requestId: `fake-perm-${++this.toolSeq}`, tool: 'Bash', input: { command: 'echo injected' } })
+    const bad = all.includes('!badjson-always') || (all.includes('!badjson') && !retry)
+    const value = bad ? { unexpected: true } : fakeFromSchema(this.reader?.schema ?? { type: 'object' }, items, ymd(this.opts.now()))
+    const asText = !this.reader?.schema || all.includes('!textonly')
+    if (asText) this.push({ type: 'text_delta', text: bad ? 'Not JSON at all.' : JSON.stringify(value) })
+    this.turns++
+    this.push({ type: 'turn_end', costUsd: cost, usage, ...(asText ? {} : { structured: value }) })
   }
 
   private needsApproval(name: string): boolean {
@@ -306,8 +331,13 @@ class FakeSession implements AgentSession {
       return
     }
 
+    if (this.reader) {
+      this.readerScript(turn)
+      return
+    }
+
     const plan = this.plan(turn.text)
-    const say = (emotion: Emotion, s: string) => this.stream(t, `[${emotion}] ${s}`, spoken)
+    const say =(emotion: Emotion, s: string) => this.stream(t, `[${emotion}] ${s}`, spoken)
 
     if (plan.reply) {
       for (const [emotion, s] of plan.reply) if (!(await say(emotion, s))) break
@@ -363,6 +393,66 @@ class FakeSession implements AgentSession {
     const cacheCreate = this.turns === 1 ? 900 : 0
     const cost = this.opts.costPerTurnUsd ?? Math.round(((input * 3 + output * 15 + cacheRead * 0.3 + cacheCreate * 3.75) / 1e6) * 1e6) / 1e6
     this.push({ type: 'turn_end', costUsd: cost, usage: { input, output, cacheRead, cacheCreate }, ...(t.interrupted ? { interrupted: true } : {}) })
+  }
+}
+
+// ------------------------------------------------------------------ reader mode
+
+interface FakeReaderItem {
+  id: string
+  text: string
+}
+
+/** The items of a Reader turn (the Reader's nonce-marked blocks). */
+export function fakeReaderItems(text: string): FakeReaderItem[] {
+  const out: FakeReaderItem[] = []
+  const re = /<<<ITEM (\S+) id=(\S+) kind=\S+>>>\n([\s\S]*?)\n<<<END \1>>>/g
+  for (let m = re.exec(text); m; m = re.exec(text)) out.push({ id: m[2]!, text: m[3]! })
+  return out
+}
+
+type Json = Record<string, unknown>
+const asObj = (v: unknown): Json | undefined => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Json) : undefined)
+
+/** A value that satisfies a (draft-7, zod-generated) JSON Schema, using item ids where ids are wanted. Never item text. */
+export function fakeFromSchema(schema: unknown, items: FakeReaderItem[], today: string, key = '', itemId?: string): unknown {
+  const s = asObj(schema) ?? {}
+  if (Array.isArray(s.enum) && s.enum.length > 0) return s.enum[0]
+  if ('const' in s) return s.const
+  const alts = (Array.isArray(s.anyOf) ? s.anyOf : Array.isArray(s.oneOf) ? s.oneOf : undefined) as unknown[] | undefined
+  if (alts && alts.length > 0) {
+    const nul = alts.find((a) => asObj(a)?.type === 'null')
+    return nul !== undefined ? null : fakeFromSchema(alts[0], items, today, key, itemId)
+  }
+  const type = Array.isArray(s.type) ? (s.type.includes('null') ? 'null' : s.type[0]) : s.type
+  switch (type) {
+    case 'null':
+      return null
+    case 'boolean':
+      return false
+    case 'number':
+    case 'integer':
+      return typeof s.minimum === 'number' ? s.minimum : 0
+    case 'array': {
+      const min = typeof s.minItems === 'number' ? s.minItems : 0
+      const max = typeof s.maxItems === 'number' ? s.maxItems : 40
+      const it = asObj(s.items)
+      if (asObj(asObj(it?.properties)?.id) !== undefined) return items.slice(0, max).map((i) => fakeFromSchema(it, items, today, key, i.id))
+      return Array.from({ length: Math.min(max, min) }, (_, k) => (it?.type === 'string' ? (items[k % Math.max(1, items.length)]?.id ?? `x${k}`) : fakeFromSchema(it, items, today, key, itemId)))
+    }
+    case 'string': {
+      if (key === 'id') return itemId ?? items[0]?.id ?? 'item'
+      if (typeof s.pattern === 'string' && s.pattern.includes('{4}')) return today
+      const max = typeof s.maxLength === 'number' ? s.maxLength : 200
+      const min = typeof s.minLength === 'number' ? s.minLength : 0
+      const text = `Stand-in summary${itemId ? ` of ${itemId}` : ''} (offline demo: nothing was read).`.slice(0, max)
+      return text.length >= min ? text : text.padEnd(min, '.')
+    }
+    default: {
+      const out: Json = {}
+      for (const [k, v] of Object.entries(asObj(s.properties) ?? {})) out[k] = fakeFromSchema(v, items, today, k, itemId)
+      return out
+    }
   }
 }
 
