@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Athena 12: how it fits together</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12161f; --panel2:#171c27; --line:#273042; --text:#e6e9ef; --muted:#9aa3b5;
+    --you:#e9b949; --web:#5ab0ff; --core:#a98bff; --local:#4fd1a5; --net:#ff8a65; --atlas:#ffd166;
+    --ok:#4fd1a5; --built:#5ab0ff; --plan:#8a93a6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#1b2133 0%,var(--bg) 60%);color:var(--text);
+       font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+  main{max-width:1180px;margin:0 auto;padding:40px 24px 80px}
+  h1{font-size:30px;margin:0 0 6px;letter-spacing:.2px}
+  h2{font-size:20px;margin:56px 0 14px}
+  h3{font-size:15px;margin:0 0 6px}
+  p.lead{color:var(--muted);max-width:780px;margin:0 0 24px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:22px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
+
+  /* The big map: horizontal layers, top (you) to bottom (internet) */
+  .layer{position:relative;border:1px solid var(--line);border-left:4px solid var(--c);background:var(--panel);
+         border-radius:12px;padding:16px 18px 18px}
+  .layer>.tag{font-size:12px;text-transform:uppercase;letter-spacing:1.4px;color:var(--c);font-weight:600;margin-bottom:10px;
+              display:flex;justify-content:space-between;gap:12px}
+  .layer>.tag em{font-style:normal;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:400}
+  .boxes{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 12px;position:relative}
+  .box b{display:block;font-size:14px;margin-bottom:2px}
+  .box small{color:var(--muted);font-size:12.5px;display:block}
+  .box i{position:absolute;top:10px;right:10px;width:9px;height:9px;border-radius:50%;background:var(--s)}
+  .ok{--s:var(--ok)} .built{--s:var(--built)} .plan{--s:var(--plan);opacity:.8;border-style:dashed}
+
+  .link{display:flex;align-items:center;gap:12px;padding:6px 0 6px 28px;color:var(--muted);font-size:13px}
+  .link::before{content:"";width:2px;height:30px;background:linear-gradient(var(--line),var(--c,#556));margin-right:4px}
+  .link b{color:var(--text);font-weight:600}
+
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:860px){.split{grid-template-columns:1fr}}
+
+  .atlas{border:1px solid #5a4a1c;background:linear-gradient(180deg,#1d1a10,#14130d);border-radius:10px;padding:12px;margin-top:10px}
+  .atlas .boxes{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+
+  /* Journey */
+  .journey{display:grid;grid-template-columns:repeat(6,1fr);gap:0;counter-reset:s}
+  @media (max-width:900px){.journey{grid-template-columns:1fr 1fr}}
+  .step{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin:0 8px 8px 0}
+  .step::before{counter-increment:s;content:counter(s);display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;
+                background:var(--c);color:#111;font-weight:700;font-size:13px;margin-bottom:8px}
+  .step p{margin:0;color:var(--muted);font-size:13.5px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;border-top:3px solid var(--c)}
+  .card p{margin:0;color:var(--muted);font-size:13.5px}
+  .card ul{margin:6px 0 0;padding-left:18px;color:var(--muted);font-size:13.5px}
+
+  table{width:100%;border-collapse:collapse;font-size:14px;background:var(--panel);border-radius:10px;overflow:hidden}
+  th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12.5px;text-transform:uppercase;letter-spacing:.8px}
+  td.s::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:var(--s)}
+  footer{margin-top:50px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Athena 12: how it all fits together</h1>
+  <p class="lead">A plain-language map of the app: what runs where, what talks to what, and where your data lives.
+  Everything except a few clearly marked outside services runs on your own PC.</p>
+
+  <div class="legend">
+    <span style="--c:var(--ok)">Working and checked on your PC</span>
+    <span style="--c:var(--built)">Built and tested, not yet tried for real</span>
+    <span style="--c:var(--plan)">Planned or optional</span>
+  </div>
+
+  <!-- ============ THE MAP ============ -->
+  <div class="layer" style="--c:var(--you)">
+    <div class="tag">You <em>at the PC, in Chrome or the installed app</em></div>
+    <div class="boxes">
+      <div class="box ok"><i></i><b>Sign in</b><small>Password today; Windows Hello passkey ready but not tried yet</small></div>
+      <div class="box ok"><i></i><b>Type or click</b><small>Chat, dashboards, settings</small></div>
+      <div class="box built"><i></i><b>Talk</b><small>Push to talk works; hands-free not tried yet</small></div>
+    </div>
+  </div>
+
+  <div class="link" style="--c:var(--web)">talks only to your own PC (<b>127.0.0.1</b>) with a sign-in cookie</div>
+
+  <div class="layer" style="--c:var(--web)">
+    <div class="tag">The app you see <em>web app, runs in the browser</em></div>
+    <div class="boxes">
+      <div class="box ok"><i></i><b>Today</b><small>Morning briefing, what's next</small></div>
+      <div class="box ok"><i></i><b>Communication</b><small>Gmail and Outlook inboxes, priority sorting</small></div>
+      <div class="box ok"><i></i><b>Life</b><small>Calendar and people</small></div>
+      <div class="box built"><i></i><b>Money</b><small>Your Atlas finances, read only</small></div>
+      <div class="box ok"><i></i><b>World</b><small>Weather and news</small></div>
+      <div class="box built"><i></i><b>Brain</b><small>Your second-brain notes</small></div>
+      <div class="box ok"><i></i><b>Work</b><small>Built-in terminal, Claude Code activity</small></div>
+      <div class="box ok"><i></i><b>Athena's room</b><small>3D living room with her in it, 60 fps</small></div>
+    </div>
+  </div>
+
+  <div class="link" style="--c:var(--core)">requests and live updates go to the <b>daemon</b>, the program that runs in the background</div>
+
+  <div class="layer" style="--c:var(--core)">
+    <div class="tag">The daemon: the brain of the app <em>a background program on your PC, port 7421, refuses anything from outside the PC</em></div>
+    <div class="boxes">
+      <div class="box ok"><i></i><b>Gatekeeper</b><small>Checks sign-in on every request; holds the door</small></div>
+      <div class="box ok"><i></i><b>Assistant (Claude)</b><small>Athena's thinking: answers, uses tools, asks before risky actions</small></div>
+      <div class="box built"><i></i><b>Reader</b><small>A second Claude with no tools that only summarises mail, so an email can't trick her</small></div>
+      <div class="box ok"><i></i><b>Memory</b><small>What she remembers about you; "Forget" really erases it</small></div>
+      <div class="box ok"><i></i><b>Accounts</b><small>Gmail, Google Calendar, Outlook sign-ins; replies saved as drafts, never sent</small></div>
+      <div class="box ok"><i></i><b>World</b><small>The only part allowed to fetch from the internet</small></div>
+      <div class="box built"><i></i><b>Money</b><small>Starts Atlas quietly in the background and reads from it</small></div>
+      <div class="box built"><i></i><b>Brain</b><small>Indexes and searches your notes folder</small></div>
+      <div class="box built"><i></i><b>Voice</b><small>Turns speech to text and her text to speech</small></div>
+      <div class="box built"><i></i><b>Jobs and briefing</b><small>Scheduled tasks like the morning summary</small></div>
+      <div class="box ok"><i></i><b>Stage</b><small>Tells the 3D room what she does: mood, outfit, speech</small></div>
+      <div class="box ok"><i></i><b>Terminal</b><small>Your shell in the browser; Athena can never touch it</small></div>
+    </div>
+  </div>
+
+  <div class="link" style="--c:var(--local)">talks to helper programs and folders <b>on the same PC</b></div>
+
+  <div class="layer" style="--c:var(--local)">
+    <div class="tag">On your PC, next to the daemon <em>nothing here leaves the machine</em></div>
+    <div class="split">
+      <div>
+        <div class="boxes">
+          <div class="box ok"><i></i><b>App database</b><small>One SQLite file: chats, memory, settings, mail cache. Daily backups.</small></div>
+          <div class="box ok"><i></i><b>Windows Credential Manager</b><small>Passwords, API key and sign-in tokens. Never in a file.</small></div>
+          <div class="box built"><i></i><b>Notes vault</b><small>Your second-brain folder of Markdown notes</small></div>
+          <div class="box ok"><i></i><b>Voice engines</b><small>ZONOS3 for her voice (Docker) and a speech-to-text engine</small></div>
+          <div class="box plan"><i></i><b>Unity room</b><small>The future, more realistic 3D stage. Being built on the PC.</small></div>
+        </div>
+      </div>
+      <div class="atlas">
+        <div class="tag" style="color:var(--atlas);font-size:12px;letter-spacing:1.4px;text-transform:uppercase;font-weight:600;margin-bottom:8px">Atlas: your finance app</div>
+        <small style="color:var(--muted);display:block;margin-bottom:10px">A separate Python app. The daemon starts it hidden, with a fresh one-time key each time, and only reads from it. If you have Atlas open yourself, it waits for you.</small>
+        <div class="boxes">
+          <div class="box built"><i></i><b>atlas.db</b><small>Accounts, transactions, holdings</small></div>
+          <div class="box built"><i></i><b>File imports</b><small>Bank CSVs and statements</small></div>
+          <div class="box built"><i></i><b>Bank link</b><small>Enable Banking (open banking, Norway included)</small></div>
+          <div class="box built"><i></i><b>IBKR Flex</b><small>Broker reports</small></div>
+          <div class="box built"><i></i><b>Coinbase</b><small>Crypto</small></div>
+          <div class="box plan"><i></i><b>SpareBank 1</b><small>Direct link, if Enable Banking isn't enough</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="link" style="--c:var(--net)">the only traffic that <b>leaves your PC</b>, each one switched on by you</div>
+
+  <div class="layer" style="--c:var(--net)">
+    <div class="tag">Outside services <em>over the internet</em></div>
+    <div class="boxes">
+      <div class="box ok"><i></i><b>Claude (Anthropic)</b><small>Her thinking. Your subscription or an API key.</small></div>
+      <div class="box ok"><i></i><b>claude.ai connectors</b><small>IBKR so far; ordering trades is locked</small></div>
+      <div class="box ok"><i></i><b>Google</b><small>Gmail and Calendar, signed in by you</small></div>
+      <div class="box built"><i></i><b>Microsoft</b><small>Outlook mail and calendar; real sign-in not tried yet</small></div>
+      <div class="box ok"><i></i><b>Weather and news</b><small>Open-Meteo, Hacker News, your RSS feeds</small></div>
+      <div class="box built"><i></i><b>Banks and brokers</b><small>Reached by Atlas, not by the daemon</small></div>
+    </div>
+  </div>
+
+  <!-- ============ JOURNEY ============ -->
+  <h2>What happens when you ask "What's on my plate today?"</h2>
+  <div class="journey">
+    <div class="step" style="--c:var(--you)"><h3>You ask</h3><p>By typing or speaking. Speech is turned into text on your PC.</p></div>
+    <div class="step" style="--c:var(--web)"><h3>The app sends it</h3><p>To the daemon on your own PC, with your sign-in cookie.</p></div>
+    <div class="step" style="--c:var(--core)"><h3>Athena thinks</h3><p>The daemon sends your question and what she remembers to Claude.</p></div>
+    <div class="step" style="--c:var(--core)"><h3>She looks things up</h3><p>Calendar, mail summaries from the Reader, money, notes. Anything risky waits for your OK.</p></div>
+    <div class="step" style="--c:var(--local)"><h3>She answers</h3><p>The text appears in chat and is spoken by the local voice engine.</p></div>
+    <div class="step" style="--c:var(--you)"><h3>She acts it out</h3><p>The 3D room plays her mood and movements while she talks.</p></div>
+  </div>
+
+  <!-- ============ RULES ============ -->
+  <h2>The house rules that keep it safe</h2>
+  <div class="cards">
+    <div class="card" style="--c:var(--core)"><h3>Only your PC can reach it</h3><p>The daemon refuses connections from other machines. Every page and request needs your sign-in.</p></div>
+    <div class="card" style="--c:var(--atlas)"><h3>Money is look, don't touch</h3><p>Athena can read balances and transactions. Moving money is permanently locked, and so are trades.</p></div>
+    <div class="card" style="--c:var(--net)"><h3>Emails can't give orders</h3><p>Mail is read by a separate Claude that has no tools, so a sneaky email can't make Athena do anything. Replies are only drafts.</p></div>
+    <div class="card" style="--c:var(--local)"><h3>Secrets stay in Windows</h3><p>Passwords and tokens live in Credential Manager, never in files, logs or the database.</p></div>
+    <div class="card" style="--c:var(--you)"><h3>Forget means forget</h3><p>What she remembers is stored in one place only. Forgetting deletes it and starts a fresh conversation.</p></div>
+    <div class="card" style="--c:var(--web)"><h3>Your terminal is yours</h3><p>Athena and her tools can never see or type into your terminal.</p></div>
+  </div>
+
+  <!-- ============ STATUS ============ -->
+  <h2>Where each part stands</h2>
+  <table>
+    <tr><th>Part</th><th>Status</th><th>What's left</th></tr>
+    <tr><td>Chat with real Claude, memory, room</td><td class="s" style="--s:var(--ok)">Working on your PC</td><td>Unity version of the room</td></tr>
+    <tr><td>Gmail and Google Calendar</td><td class="s" style="--s:var(--ok)">Working on your PC</td><td>Let Athena read mail for real (the Reader switch)</td></tr>
+    <tr><td>Outlook</td><td class="s" style="--s:var(--built)">Built and tested</td><td>Your Azure app registration and a real sign-in</td></tr>
+    <tr><td>Money (Atlas)</td><td class="s" style="--s:var(--built)">Checked on a copy of atlas.db</td><td>Real accounts in Atlas, then a bank link (Enable Banking or SpareBank 1)</td></tr>
+    <tr><td>Voice</td><td class="s" style="--s:var(--ok)">Round trip works (0.6 s to first sound)</td><td>Hands-free listening</td></tr>
+    <tr><td>Notes, briefing, scheduled jobs</td><td class="s" style="--s:var(--built)">Built and tested</td><td>Switch on in Settings and use for a few days</td></tr>
+    <tr><td>Passkey login, autostart</td><td class="s" style="--s:var(--built)">Built and tested</td><td>Try once at the PC</td></tr>
+  </table>
+
+  <footer>Athena 12 (working name Mira). Made 1 December 2026 from the code on branch claude/funny-allen-fpoupb. Technical details: docs/ARCHITECTURE.md.</footer>
+</main>
+</body>
+</html>

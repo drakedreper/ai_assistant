@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Athena 12: technical architecture</title>
+<style>
+  :root{
+    --bg:#0b0d12; --panel:#12161f; --panel2:#171c27; --line:#273042; --text:#e6e9ef; --muted:#9aa3b5;
+    --you:#e9b949; --web:#5ab0ff; --core:#a98bff; --local:#4fd1a5; --net:#ff8a65; --atlas:#ffd166; --pkg:#f78fb3;
+    --ok:#4fd1a5; --built:#5ab0ff; --plan:#8a93a6;
+    --mono:"Cascadia Code",Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#1b2133 0%,var(--bg) 60%);color:var(--text);
+       font:14.5px/1.55 "Segoe UI",system-ui,sans-serif}
+  main{max-width:1240px;margin:0 auto;padding:40px 24px 80px}
+  h1{font-size:28px;margin:0 0 6px}
+  h2{font-size:19px;margin:54px 0 14px;display:flex;align-items:baseline;gap:10px}
+  h2 small{font-size:13px;color:var(--muted);font-weight:400}
+  h3{font-size:14px;margin:0 0 6px}
+  p.lead{color:var(--muted);max-width:860px;margin:0 0 20px}
+  a{color:var(--web)}
+  code,.m{font-family:var(--mono);font-size:12.5px}
+  code{background:#0d1018;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-bottom:20px}
+  .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;background:var(--c)}
+
+  .layer{border:1px solid var(--line);border-left:4px solid var(--c);background:var(--panel);border-radius:12px;padding:14px 16px 16px}
+  .tag{font-size:12px;text-transform:uppercase;letter-spacing:1.3px;color:var(--c);font-weight:600;margin-bottom:10px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .tag em{font-style:normal;text-transform:none;letter-spacing:0;color:var(--muted);font-weight:400;font-family:var(--mono);font-size:12px}
+  .boxes{display:grid;gap:9px;grid-template-columns:repeat(auto-fit,minmax(185px,1fr))}
+  .box{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;position:relative}
+  .box b{display:block;font-size:13.5px;margin-bottom:2px;padding-right:14px}
+  .box small{color:var(--muted);font-size:12px;display:block}
+  .box .m{color:#c9d1e3;display:block;margin-top:3px;font-size:11.5px}
+  .box i{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--s)}
+  .ok{--s:var(--ok)} .built{--s:var(--built)} .plan{--s:var(--plan);border-style:dashed;opacity:.85}
+
+  .wire{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 14px;padding:8px 6px 8px 26px;position:relative}
+  .wire::before{content:"";position:absolute;left:10px;top:4px;bottom:4px;width:2px;background:linear-gradient(var(--line),var(--c))}
+  .wire div{font-size:12px;color:var(--muted)}
+  .wire div b{font-family:var(--mono);color:var(--text);font-weight:500}
+
+  .grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  @media (max-width:960px){.grid2,.grid3{grid-template-columns:1fr}}
+  .sub{border:1px solid var(--line);border-radius:10px;padding:12px;background:#0f131b}
+  .sub.atlas{border-color:#5a4a1c;background:linear-gradient(180deg,#1d1a10,#14130d)}
+
+  table{width:100%;border-collapse:collapse;font-size:13.5px;background:var(--panel);border-radius:10px;overflow:hidden}
+  th,td{text-align:left;padding:8px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.7px;background:#0f131b}
+  td.s::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;background:var(--s)}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 15px;border-top:3px solid var(--c)}
+  .card p,.card li{color:var(--muted);font-size:13px}
+  .card p{margin:0}
+  .card ul{margin:4px 0 0;padding-left:18px}
+  svg text{font-family:"Segoe UI",system-ui,sans-serif}
+  .svgwrap{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;overflow-x:auto}
+  footer{margin-top:50px;color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Athena 12: technical architecture</h1>
+  <p class="lead">Processes, ports, protocols, packages and trust boundaries, taken from the code on branch
+  <code>claude/funny-allen-fpoupb</code>. A plain-language version is in <a href="architecture.html">architecture.html</a>;
+  the decisions behind it are in <code>docs/adr/</code>.</p>
+
+  <div class="legend">
+    <span style="--c:var(--ok)">Verified on the owner's PC</span>
+    <span style="--c:var(--built)">Unit- and e2e-tested, not run for real</span>
+    <span style="--c:var(--plan)">Planned / external work</span>
+  </div>
+
+  <!-- ================= SYSTEM MAP ================= -->
+  <h2>1. System map <small>top to bottom: client, daemon, local processes, internet</small></h2>
+
+  <div class="layer" style="--c:var(--web)">
+    <div class="tag">Client: apps/web <em>Vite · React 19 · Tailwind 4 · zustand · react-three-fiber · installable PWA</em></div>
+    <div class="boxes">
+      <div class="box ok"><i></i><b>Views</b><small>today, communication, life, money, world, brain, work, settings</small><span class="m">src/views/*</span></div>
+      <div class="box ok"><i></i><b>State</b><small>zustand store, feature slices + WS event handlers</small><span class="m">src/state/{slices,handlers}</span></div>
+      <div class="box ok"><i></i><b>Chat + approvals</b><small>streamed replies, approve/deny cards</small><span class="m">src/chat</span></div>
+      <div class="box ok"><i></i><b>Room (draft stage)</b><small>three.js living room, VRM avatar, GLB furniture</small><span class="m">src/room · src/stage/draftStage.ts</span></div>
+      <div class="box built"><i></i><b>Voice client</b><small>mic capture, push to talk, audio playback</small><span class="m">src/voice</span></div>
+      <div class="box ok"><i></i><b>Terminal</b><small>xterm over a ticketed WebSocket</small><span class="m">views/work</span></div>
+    </div>
+  </div>
+
+  <div class="wire" style="--c:var(--core)">
+    <div><b>HTTP /api/*</b> REST, zod-typed (<code>shared/daemon.ts</code>)</div>
+    <div><b>WS /ws/</b> event bus: chat stream, snapshots, approvals</div>
+    <div><b>WS /ws/terminal/</b> ticket + pairing proof</div>
+    <div>Host + Origin + session cookie checked on every route</div>
+  </div>
+
+  <div class="layer" style="--c:var(--core)">
+    <div class="tag">Daemon: apps/daemon <em>Node ≥ 22.14 · Hono · ws · better-sqlite3 · node-pty · 127.0.0.1:7421</em></div>
+    <div class="grid2">
+      <div>
+        <div class="boxes">
+          <div class="box ok"><i></i><b>HTTP + guards</b><small>loopback bind, Host/Origin/cookie, OPEN_AUTH_ROUTES allow-list</small><span class="m">http/guards.ts · security.ts</span></div>
+          <div class="box ok"><i></i><b>Auth</b><small>password (hash in secrets.json), WebAuthn passkeys, sessions</small><span class="m">auth/</span></div>
+          <div class="box ok"><i></i><b>Secrets</b><small>Windows Credential Manager; memory store for tests</small><span class="m">secrets/store.ts · MIRA_SECRETS</span></div>
+          <div class="box ok"><i></i><b>Bus + snapshot</b><small>in-process event bus, WS fan-out, replayable snapshot</small><span class="m">bus.ts · ws.ts · snapshot.ts</span></div>
+          <div class="box ok"><i></i><b>Claude lanes</b><small>SecretaryLane over agent-core; fake or SDK backend, switchable at runtime</small><span class="m">claude/ · backendChoice.ts</span></div>
+          <div class="box ok"><i></i><b>Tools + broker</b><small>tool registry, permission broker, approvals, trust rules, turn cap</small><span class="m">tools/ · agent-core/permissions.ts</span></div>
+          <div class="box ok"><i></i><b>Connectors</b><small>claude.ai MCP proxy, per-tool policy, unknown = locked</small><span class="m">connectors/policies.ts</span></div>
+          <div class="box ok"><i></i><b>Hooks monitor</b><small>Claude Code hook events → roster, separate hook token</small><span class="m">hooks/ · POST /hooks/:event</span></div>
+          <div class="box ok"><i></i><b>Terminal</b><small>node-pty shells; unreachable from any lane or tool</small><span class="m">terminal/</span></div>
+          <div class="box ok"><i></i><b>Store</b><small>SQLite, one file per migration, scrubbed backup before each</small><span class="m">store/ · migrations/</span></div>
+        </div>
+      </div>
+      <div class="sub">
+        <div class="tag" style="--c:var(--core)">Feature seams <em>src/features.ts · off by default</em></div>
+        <div class="boxes" style="grid-template-columns:1fr 1fr">
+          <div class="box ok"><i></i><b>accounts</b><small>Gmail, GCal, Outlook; PKCE OAuth, drafts only</small></div>
+          <div class="box built"><i></i><b>reader</b><small>tool-less lane for mail text; in-memory gist cache</small></div>
+          <div class="box ok"><i></i><b>world</b><small>weather, HN, RSS; the only internet fetcher</small></div>
+          <div class="box built"><i></i><b>money</b><small>Atlas sidecar supervisor + client + mapper</small></div>
+          <div class="box built"><i></i><b>brain</b><small>vault watcher, indexer, search, proposals</small></div>
+          <div class="box built"><i></i><b>voice</b><small>STT/TTS sessions to loopback engines</small></div>
+          <div class="box built"><i></i><b>jobs</b><small>catalog, scheduler, runner, job_runs table</small></div>
+          <div class="box built"><i></i><b>briefing</b><small>morning summary composed from the others</small></div>
+          <div class="box ok"><i></i><b>stage</b><small>hub for mira-stage/1 clients, characters, wardrobe</small></div>
+          <div class="box built"><i></i><b>notify · pwa · autostart</b><small>toasts, manifest, opt-in logon start</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wire" style="--c:var(--local)">
+    <div><b>stdin JSON + 127.0.0.1:random</b> Atlas sidecar, one-time token</div>
+    <div><b>VOICE_TTS_URL / VOICE_STT_URL</b> loopback-only HTTP</div>
+    <div><b>WS /ws/stage</b> mira-stage/1, stage token</div>
+    <div><b>fs</b> SQLite file, notes vault, backups</div>
+  </div>
+
+  <div class="layer" style="--c:var(--local)">
+    <div class="tag">Local processes and storage <em>same PC, never exposed</em></div>
+    <div class="grid2">
+      <div class="boxes">
+        <div class="box ok"><i></i><b>SQLite (DATA_DIR)</b><small>chats, memory, approvals, mail cache, stage, job_runs · schema 5</small></div>
+        <div class="box ok"><i></i><b>Credential Manager</b><small>API key, OAuth refresh tokens · MIRA_SECRET_SERVICE</small></div>
+        <div class="box ok"><i></i><b>secrets.json</b><small>password hash, passkey records</small></div>
+        <div class="box ok"><i></i><b>backups/</b><small>daily + pre-migration; memory, mail, private previews excluded</small></div>
+        <div class="box built"><i></i><b>Notes vault</b><small>Markdown + frontmatter, watched and indexed</small></div>
+        <div class="box ok"><i></i><b>ZONOS3 TTS</b><small>Docker, 127.0.0.1:1919</small></div>
+        <div class="box ok"><i></i><b>speaches STT</b><small>local speech-to-text</small></div>
+        <div class="box ok"><i></i><b>Claude Code</b><small>sends hook events to the daemon</small></div>
+        <div class="box plan"><i></i><b>Unity stage</b><small>C# client com.mira.stage; scene built on the PC</small></div>
+      </div>
+      <div class="sub atlas">
+        <div class="tag" style="--c:var(--atlas)">Atlas v2 sidecar <em>FastAPI · SQLite · ADR 0013</em></div>
+        <div class="boxes" style="grid-template-columns:1fr 1fr">
+          <div class="box built"><i></i><b>atlas_sidecar.py</b><small>started with the venv python -I, env allow-list, holds Atlas's single-instance lock</small></div>
+          <div class="box built"><i></i><b>Atlas REST /api</b><small>token → session cookie (memory only), version check 2.0.0</small></div>
+          <div class="box built"><i></i><b>atlas.db</b><small>%APPDATA%\Atlas · accounts, txns, holdings</small></div>
+          <div class="box built"><i></i><b>Ingest pipeline</b><small>CSV/statement readers, dedupe, categorise, undo</small></div>
+          <div class="box built"><i></i><b>Connectors</b><small>Enable Banking (PSD2), IBKR Flex, Coinbase; sync every 6 h</small></div>
+          <div class="box plan"><i></i><b>sparebank1.py</b><small>possible direct OAuth connector</small></div>
+        </div>
+        <small style="color:var(--muted);display:block;margin-top:8px">Exit codes: 3 = Atlas.exe already open (wait for the owner), 2 = bad launch line, otherwise restart with backoff 2→32 s. The stop is a pipe close plus a process-tree kill as backup.</small>
+      </div>
+    </div>
+  </div>
+
+  <div class="wire" style="--c:var(--net)">
+    <div><b>Agent SDK</b> subscription login or API key</div>
+    <div><b>requestJson</b> timeout, size cap, redirect: error</div>
+    <div><b>fetchText</b> generic UA, safeHttpUrl, no local addresses</div>
+    <div>Atlas's own HTTPS (outside Mira's code)</div>
+  </div>
+
+  <div class="layer" style="--c:var(--net)">
+    <div class="tag">Internet <em>each one switched on by the owner</em></div>
+    <div class="boxes">
+      <div class="box ok"><i></i><b>Anthropic / Claude</b><small>Secretary + Reader lanes</small></div>
+      <div class="box ok"><i></i><b>claude.ai connectors</b><small>claudeai-proxy, strictMcpConfig · IBKR</small></div>
+      <div class="box ok"><i></i><b>Google APIs</b><small>Gmail, Calendar · redirect 127.0.0.1</small></div>
+      <div class="box built"><i></i><b>Microsoft Graph</b><small>Outlook · redirect localhost</small></div>
+      <div class="box ok"><i></i><b>Open-Meteo · HN · RSS</b><small>world feature</small></div>
+      <div class="box built"><i></i><b>Enable Banking · IBKR · Coinbase</b><small>reached by Atlas only</small></div>
+    </div>
+  </div>
+
+  <!-- ================= SEQUENCE ================= -->
+  <h2>2. One chat turn, end to end <small>including a tool that needs approval</small></h2>
+  <div class="svgwrap">
+  <svg viewBox="0 0 1180 520" width="100%" role="img" aria-label="Sequence diagram of one chat turn">
+    <defs>
+      <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#9aa3b5"/></marker>
+    </defs>
+    <g font-size="13" fill="#e6e9ef" text-anchor="middle">
+      <g>
+        <rect x="20"  y="10" width="140" height="34" rx="7" fill="#12161f" stroke="#5ab0ff"/><text x="90"  y="32">Browser</text>
+        <rect x="190" y="10" width="140" height="34" rx="7" fill="#12161f" stroke="#a98bff"/><text x="260" y="32">HTTP guard / WS</text>
+        <rect x="360" y="10" width="140" height="34" rx="7" fill="#12161f" stroke="#a98bff"/><text x="430" y="32">SecretaryLane</text>
+        <rect x="530" y="10" width="140" height="34" rx="7" fill="#12161f" stroke="#ff8a65"/><text x="600" y="32">Claude (SDK)</text>
+        <rect x="700" y="10" width="140" height="34" rx="7" fill="#12161f" stroke="#a98bff"/><text x="770" y="32">Permission broker</text>
+        <rect x="870" y="10" width="140" height="34" rx="7" fill="#12161f" stroke="#4fd1a5"/><text x="940" y="32">Tool / feature</text>
+        <rect x="1030" y="10" width="130" height="34" rx="7" fill="#12161f" stroke="#e9b949"/><text x="1095" y="32">Stage / voice</text>
+      </g>
+      <g stroke="#273042" stroke-dasharray="4 4">
+        <line x1="90" y1="44" x2="90" y2="510"/><line x1="260" y1="44" x2="260" y2="510"/><line x1="430" y1="44" x2="430" y2="510"/>
+        <line x1="600" y1="44" x2="600" y2="510"/><line x1="770" y1="44" x2="770" y2="510"/><line x1="940" y1="44" x2="940" y2="510"/>
+        <line x1="1095" y1="44" x2="1095" y2="510"/>
+      </g>
+      <g stroke="#9aa3b5" stroke-width="1.4" marker-end="url(#ar)" fill="none">
+        <line x1="90"  y1="80"  x2="256" y2="80"/>
+        <line x1="260" y1="115" x2="426" y2="115"/>
+        <line x1="430" y1="150" x2="596" y2="150"/>
+        <line x1="600" y1="190" x2="766" y2="190"/>
+        <line x1="770" y1="225" x2="264" y2="225"/>
+        <line x1="260" y1="250" x2="94"  y2="250"/>
+        <line x1="90"  y1="285" x2="766" y2="285"/>
+        <line x1="770" y1="320" x2="936" y2="320"/>
+        <line x1="940" y1="355" x2="604" y2="355"/>
+        <line x1="600" y1="395" x2="434" y2="395"/>
+        <line x1="430" y1="430" x2="94"  y2="430"/>
+        <line x1="430" y1="465" x2="1091" y2="465"/>
+      </g>
+      <g font-size="12" fill="#c9d1e3">
+        <text x="173" y="73">POST /api/chat (cookie)</text>
+        <text x="343" y="108">Host/Origin/cookie ok</text>
+        <text x="513" y="143">prompt + memory + persona</text>
+        <text x="683" y="183">tool_use: send_email</text>
+        <text x="517" y="218">risky → approval request on the bus</text>
+        <text x="175" y="243">WS: approval card</text>
+        <text x="428" y="278">POST /api/approvals/:id/decision (approve)</text>
+        <text x="853" y="313">run within policy</text>
+        <text x="772" y="348">result (finance read only, mail = draft)</text>
+        <text x="517" y="388">final text + emotion</text>
+        <text x="262" y="423">WS: streamed reply</text>
+        <text x="762" y="458">mood, gestures, TTS audio (mira-stage/1)</text>
+      </g>
+    </g>
+  </svg>
+  </div>
+
+  <!-- ================= PACKAGES ================= -->
+  <h2>3. Monorepo <small>pnpm 10 workspaces</small></h2>
+  <div class="svgwrap">
+  <svg viewBox="0 0 1180 300" width="100%" role="img" aria-label="Package dependency graph">
+    <defs><marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#9aa3b5"/></marker></defs>
+    <g font-size="13" fill="#e6e9ef" text-anchor="middle">
+      <rect x="110" y="20" width="260" height="62" rx="9" fill="#12161f" stroke="#5ab0ff"/>
+      <text x="240" y="45" font-weight="600">apps/web</text><text x="240" y="66" font-size="11.5" fill="#9aa3b5">React UI, draft stage, PWA</text>
+      <rect x="560" y="20" width="260" height="62" rx="9" fill="#12161f" stroke="#a98bff"/>
+      <text x="690" y="45" font-weight="600">apps/daemon</text><text x="690" y="66" font-size="11.5" fill="#9aa3b5">server, features, store</text>
+      <rect x="900" y="20" width="250" height="62" rx="9" fill="#12161f" stroke="#e9b949" stroke-dasharray="5 4"/>
+      <text x="1025" y="45" font-weight="600">unity/…/com.mira.stage</text><text x="1025" y="66" font-size="11.5" fill="#9aa3b5">C# 9 stage client, 165 tests</text>
+
+      <rect x="430" y="140" width="250" height="62" rx="9" fill="#12161f" stroke="#f78fb3"/>
+      <text x="555" y="165" font-weight="600">packages/agent-core</text><text x="555" y="186" font-size="11.5" fill="#9aa3b5">lanes, broker, fake + SDK backends, Reader</text>
+      <rect x="730" y="140" width="250" height="62" rx="9" fill="#12161f" stroke="#f78fb3"/>
+      <text x="855" y="165" font-weight="600">packages/stage-core</text><text x="855" y="186" font-size="11.5" fill="#9aa3b5">characters, wardrobe, scene, affect, sim</text>
+
+      <rect x="330" y="235" width="520" height="56" rx="9" fill="#12161f" stroke="#f78fb3"/>
+      <text x="590" y="259" font-weight="600">packages/shared</text><text x="590" y="279" font-size="11.5" fill="#9aa3b5">zod contracts: daemon.ts routes · stage.ts (mira-stage/1) · tools.ts · voice, brain, jobs · additive changes only</text>
+    </g>
+    <g stroke="#9aa3b5" stroke-width="1.4" fill="none" marker-end="url(#ar2)">
+      <path d="M240 82 C 240 180, 420 230, 470 235"/>
+      <path d="M640 82 L 570 138"/>
+      <path d="M740 82 L 830 138"/>
+      <path d="M555 202 L 575 233"/>
+      <path d="M855 202 L 760 233"/>
+      <path d="M1025 82 C 1025 200, 900 250, 852 262" stroke-dasharray="5 4"/>
+    </g>
+    <text x="1000" y="235" font-size="11.5" fill="#9aa3b5" text-anchor="middle">golden fixtures keep C# and TS in step</text>
+  </svg>
+  </div>
+
+  <!-- ================= ENDPOINTS ================= -->
+  <h2>4. Entry points and credentials <small>each door has its own key</small></h2>
+  <table>
+    <tr><th>Door</th><th>Who uses it</th><th>Credential</th><th>Notes</th></tr>
+    <tr><td><code>/api/*</code></td><td>web app</td><td>session cookie (password or passkey)</td><td>Host + Origin checked; open routes only in <code>OPEN_AUTH_ROUTES</code></td></tr>
+    <tr><td><code>/ws/</code></td><td>web app</td><td>session cookie</td><td>chat stream, approvals, snapshots</td></tr>
+    <tr><td><code>/ws/terminal/</code></td><td>web app only</td><td>one-time ticket + pairing proof</td><td>never reachable by a lane or tool</td></tr>
+    <tr><td><code>/ws/stage</code></td><td>draft room, simulator, Unity</td><td>stage token</td><td>protocol <code>mira-stage/1</code>; <code>stage/cli.ts token</code></td></tr>
+    <tr><td><code>/hooks/:event</code></td><td>Claude Code</td><td>hook token</td><td>SessionStart, PreToolUse… → roster</td></tr>
+    <tr><td><code>/oauth/{google,microsoft}/callback</code></td><td>browser redirect</td><td>PKCE + one-time state</td><td>refresh token → Credential Manager</td></tr>
+    <tr><td>Atlas <code>127.0.0.1:random</code></td><td>money feature</td><td>one-time launch token → cookie in memory</td><td>token only via stdin, never argv or env</td></tr>
+  </table>
+
+  <!-- ================= TRUST ================= -->
+  <h2>5. Trust boundaries and invariants</h2>
+  <div class="grid3">
+    <div class="card" style="--c:var(--core)"><h3>Network</h3><ul>
+      <li>Daemon binds loopback only; container mode (<code>MIRA_CONTAINER=1</code>) publishes on 127.0.0.1</li>
+      <li>Outbound only via <code>world/fetchText</code>, <code>accounts/requestJson</code>, the SDK</li>
+      <li>Voice URLs must be loopback</li></ul></div>
+    <div class="card" style="--c:var(--pkg)"><h3>Claude lanes</h3><ul>
+      <li>Secretary: tools behind the broker, approvals, turn cap per message</li>
+      <li>Reader: no tools, only untrusted mail text, schema-checked output</li>
+      <li>Conversations short-lived (fresh-daily), memory-first</li></ul></div>
+    <div class="card" style="--c:var(--atlas)"><h3>Money</h3><ul>
+      <li>Read only; money movement permanently locked</li>
+      <li>IBKR orders and feedback locked in connector policy</li>
+      <li>Atlas env built from an allow-list; its logs stay in Atlas's folder</li></ul></div>
+    <div class="card" style="--c:var(--local)"><h3>Secrets</h3><ul>
+      <li>No key in any file; tokens in Credential Manager</li>
+      <li>Never read or proxy Claude OAuth tokens</li>
+      <li>Test daemons: <code>MIRA_SECRETS=memory</code></li></ul></div>
+    <div class="card" style="--c:var(--you)"><h3>Memory</h3><ul>
+      <li><code>character_remember</code> input is <code>privateInput</code>: memory table only</li>
+      <li>Not in approvals, audit, snapshots, logs or backups</li>
+      <li>Forget → <code>SecretaryLane.startFresh</code></li></ul></div>
+    <div class="card" style="--c:var(--net)"><h3>Mail</h3><ul>
+      <li>Untrusted text, never given to a lane with tools</li>
+      <li>Replies saved as drafts, never sent</li>
+      <li>Gists kept in memory only, at most 14 days / 500 entries</li></ul></div>
+  </div>
+
+  <!-- ================= RUN MODES ================= -->
+  <h2>6. How it runs</h2>
+  <table>
+    <tr><th>Mode</th><th>How</th><th>Status</th></tr>
+    <tr><td>Windows, native</td><td><code>start.cmd</code>: install, check-native, build web, start daemon, open browser; optional autostart at logon</td><td class="s" style="--s:var(--ok)">daily use on the PC</td></tr>
+    <tr><td>Installed PWA</td><td>Chrome "Install app" on the daemon's page</td><td class="s" style="--s:var(--ok)">installed 2026-11-30</td></tr>
+    <tr><td>Docker</td><td><code>start-docker.cmd</code> / <code>docker compose up</code> (ADR 0009)</td><td class="s" style="--s:var(--built)">Linux CI runner only</td></tr>
+    <tr><td>Claude backend</td><td><code>CLAUDE_BACKEND=fake|sdk</code>, switchable in Settings</td><td class="s" style="--s:var(--ok)">both checked</td></tr>
+    <tr><td>Tests</td><td><code>scripts/verify.sh</code>: ~4,900 unit, C# 165, smoke, e2e daemon/stage/voice/brain/terminal</td><td class="s" style="--s:var(--ok)">green except 2 known terminal checks</td></tr>
+  </table>
+
+  <footer>Made 1 December 2026. Sources: CLAUDE.md, apps/daemon/src, packages/*, docs/adr 0001–0009 and 0013.</footer>
+</main>
+</body>
+</html>

@@ -2,7 +2,7 @@ import { deflateSync } from 'node:zlib'
 
 /**
  * The installable app's icons, drawn in code at build time (vite.config.ts emits them into dist/icons): an original, simple
- * mark (a white "A" on the accent colour), no third-party art and no binary files in the repository. Node only: the web
+ * mark (a white "A12" on the accent colour), no third-party art and no binary files in the repository. Node only: the web
  * bundle never imports this module.
  */
 
@@ -81,18 +81,39 @@ function roundedBox(x: number, y: number, h: number, r: number): number {
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
 
+type Pt = [number, number]
+
+/** The "A12" mark as line segments in icon units (0..1), centred, before safe-zone scaling. */
+export function a12Segments(): Array<[Pt, Pt]> {
+  const top = 0.25
+  const bottom = 0.75
+  const out: Array<[Pt, Pt]> = []
+  const poly = (pts: Pt[]) => {
+    for (let i = 1; i < pts.length; i++) out.push([pts[i - 1] as Pt, pts[i] as Pt])
+  }
+  // A: two legs and a bar.
+  poly([[0.1, bottom], [0.25, top], [0.4, bottom]])
+  poly([[0.157, 0.56], [0.343, 0.56]])
+  // 1: a flag and a stem.
+  poly([[0.47, top + 0.08], [0.55, top], [0.55, bottom]])
+  // 2: an arc over the top, a diagonal down to the left, and a base.
+  const cx = 0.77
+  const r = 0.13
+  const cy = top + r
+  const arc: Pt[] = []
+  for (let deg = 165; deg >= -35; deg -= 10) arc.push([cx + r * Math.cos((deg * Math.PI) / 180), cy - r * Math.sin((deg * Math.PI) / 180)])
+  poly([...arc, [0.64, bottom], [0.9, bottom]])
+  return out
+}
+
 /** Draw one icon as RGBA pixels. Coordinates are in units of the icon size (0..1), sampled at pixel centres, antialiased. */
 export function renderIcon(spec: IconSpec): Uint8Array {
   const { size, maskable } = spec
   const px = new Uint8Array(size * size * 4)
-  // The "A": two legs and a bar, scaled into the safe zone for maskable icons.
-  const s = maskable ? 0.62 : 0.72
+  // "A12" in strokes, scaled into the safe zone for maskable icons.
+  const s = maskable ? 0.7 : 0.82
   const P = (x: number, y: number): [number, number] => [0.5 + (x - 0.5) * s, 0.5 + (y - 0.5) * s]
-  const apex = P(0.5, 0.16)
-  const left = P(0.2, 0.86)
-  const right = P(0.8, 0.86)
-  const barL = P(0.33, 0.6)
-  const barR = P(0.67, 0.6)
+  const segs = a12Segments().map(([a, b]) => [...P(...a), ...P(...b)] as [number, number, number, number])
   const stroke = 0.075 * s
   const aa = 1 / size
   for (let y = 0; y < size; y++) {
@@ -101,7 +122,8 @@ export function renderIcon(spec: IconSpec): Uint8Array {
       const v = (y + 0.5) / size
       // Background coverage: the whole square (maskable) or a rounded square with transparent corners.
       const bg = maskable ? 1 : clamp01(0.5 - roundedBox(u - 0.5, v - 0.5, 0.5, 0.22) / aa)
-      const d = Math.min(segDist(u, v, ...apex, ...left), segDist(u, v, ...apex, ...right), segDist(u, v, ...barL, ...barR))
+      let d = Infinity
+      for (const sg of segs) d = Math.min(d, segDist(u, v, ...sg))
       const mark = clamp01(0.5 - (d - stroke / 2) / aa) * bg
       const i = (y * size + x) * 4
       for (let k = 0; k < 3; k++) px[i + k] = Math.round((ACCENT[k] as number) * (1 - mark) + (WHITE[k] as number) * mark)

@@ -90,8 +90,8 @@ function Preview({ className }: { className?: string }) {
   return (
     <Panel title="Live preview" subtitle="How she would sound right now" icon={Sparkles} area="brain" className={className}>
       <div className="flex items-center gap-3">
-        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mira to-brain text-[16px] font-black text-canvas" aria-hidden>
-          {(persona.name || 'M').slice(0, 1).toUpperCase()}
+        <span className="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-mira to-brain text-[13px] font-black tracking-tighter text-canvas" aria-hidden>
+          A12
         </span>
         <div className="min-w-0">
           <div className="truncate text-[14px] font-semibold text-fg">{persona.name || 'Unnamed'}</div>

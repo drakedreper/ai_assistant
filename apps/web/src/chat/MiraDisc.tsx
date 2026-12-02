@@ -5,13 +5,13 @@ export function MiraDisc({ size = 24, className }: { size?: number; className?: 
   return (
     <span
       aria-hidden
-      style={{ width: size, height: size, fontSize: Math.max(10, Math.round(size * 0.46)) }}
+      style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.36)), letterSpacing: '-0.05em' }}
       className={cn(
         'grid shrink-0 place-items-center rounded-full bg-gradient-to-br from-mira to-brain font-bold text-canvas shadow-[0_0_0_2px_rgb(255_143_177/0.18)]',
         className,
       )}
     >
-      M
+      A12
     </span>
   )
 }

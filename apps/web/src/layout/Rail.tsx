@@ -39,8 +39,8 @@ export function Rail() {
 
   return (
     <nav aria-label="Main" className="flex w-16 shrink-0 flex-col items-center gap-1 border-r border-line bg-sink/20 py-3">
-      <div className="mb-2 grid size-9 place-items-center rounded-xl bg-gradient-to-br from-mira to-brain text-sm font-black text-canvas" aria-hidden>
-        M
+      <div className="mb-2 grid size-9 place-items-center rounded-xl bg-gradient-to-br from-mira to-brain text-xs font-black tracking-tighter text-canvas" aria-hidden>
+        A12
       </div>
       {VIEWS.map((v) => {
         const active = v.id === view
