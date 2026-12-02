@@ -94,15 +94,35 @@
   counted. "pct" is the share of a phase's work that is done.
 -->
 <script type="application/json" id="progress-data">{
- "updated": "2026-11-30T15:23:40+01:00",
+ "updated": "2026-12-02T23:55:00+01:00",
  "updateEveryMin": 30,
  "now": {
   "phase": 7,
-  "title": "All 7 phases built, reviewed and pushed",
+  "title": "SpareBank 1 in Atlas: connected, transfers between own accounts part of the app",
   "steps": [
    {
-    "t": "Installed as an app on your PC (30 Nov); all 7 phases built, reviewed and pushed",
+    "t": "SpareBank 1 connector in Atlas: the bank's own API with BankID, sync read-only by construction. Signed in and syncing on your PC (SpareBank 1 SMN)",
     "s": "done"
+   },
+   {
+    "t": "Money rule updated: no external payments, ever; transfers between your own accounts allowed by your own confirmed action",
+    "s": "done"
+   },
+   {
+    "t": "Transfers are part of Atlas: one Transfer dialog (Transactions, Accounts, each account), booked in the ledger at once, log on the Accounts page. Two real transfers went through at the bank",
+    "s": "done"
+   },
+   {
+    "t": "Atlas work committed and pushed (branch sparebank1, 156 tests, 96 of 96 deliberate breaks caught)",
+    "s": "done"
+   },
+   {
+    "t": "You: place Brukskonto 2 and Sparekonto under Connections, Change accounts",
+    "s": "todo"
+   },
+   {
+    "t": "Watch the first booked rows arrive: a transaction that shows twice means the bank changed its text (tell me which)",
+    "s": "todo"
    },
    {
     "t": "Turn on Athena and voice in Settings (both are off by default)",
@@ -268,6 +288,26 @@
   }
  ],
  "log": [
+  {
+   "at": "2026-12-02T23:55:00+01:00",
+   "text": "SpareBank 1: updates 4 and 5 installed (new accounts noticed by the sync; transfers moved into the app with ledger booking). Verified against the real bank: sign-in, token renewal, two own-account transfers. Atlas pushed on branch sparebank1."
+  },
+  {
+   "at": "2026-12-02T23:40:00+01:00",
+   "text": "SpareBank 1: client registered for SMN in the developer portal. Rule clarified by you: only external payments are locked. Own-account transfers built and staged as update 3."
+  },
+  {
+   "at": "2026-12-02T22:30:00+01:00",
+   "text": "SpareBank 1 update 2 installed in Atlas and checked."
+  },
+  {
+   "at": "2026-12-02T22:10:00+01:00",
+   "text": "SpareBank 1: independent review (no high finding) and its fixes: stricter request guard, no proxy, token never in messages or logs, long answers re-read in halves, history per account. Staged as update 2; needs Atlas closed to install."
+  },
+  {
+   "at": "2026-12-02T20:50:00+01:00",
+   "text": "Suite plan, finance: SpareBank 1 connector built in Atlas and installed (bank's own API, BankID, read-only by construction). Enable Banking lists SpareBank 1 too, but it is not set up in your Atlas, so it saves no steps."
+  },
   {
    "at": "2026-11-30T13:23:30+01:00",
    "text": "Final polish merged, verified (5,020 unit tests) and pushed (5560f1a); daemon restarted on it."

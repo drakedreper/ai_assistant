@@ -35,6 +35,7 @@ export default tseslint.config(
       '**/dist-single/**',
       '**/coverage/**',
       '**/.worktrees/**',
+      'atlas/**', // the Atlas clone that sits here on the owner's PC (git-ignored): not this project's code
       'unity/**',
       'scripts/**',
       '**/vitest.config.ts',
